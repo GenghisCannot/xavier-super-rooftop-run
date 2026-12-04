@@ -145,20 +145,13 @@ export class Player {
 
   get width() {
     if (this.ridingDaisy) return 96;
-    if (this.character === 'xavier') {
-      return this.hasSuit ? 88 : 58;
-    }
-    return this.hasSuit ? 76 : 66;
+    return this.character === 'xavier' ? 58 : 66;
   }
 
   get height() {
     if (this.ridingDaisy) return 124;
-    if (this.character === 'xavier') {
-      // Venom-Xavier grows dramatically taller & hulking (~148px vs 96px boy Xavier!)
-      return this.hasSuit ? 148 : 96;
-    }
-    // Spider-Isaac grows noticeably taller & athletic (~146px vs 114px boy Isaac!)
-    return this.hasSuit ? 146 : 114;
+    // Exact child sprite height with no scale change when wearing Venom/Spider-Man suit
+    return this.character === 'xavier' ? 96 : 114;
   }
 
   getHitbox() {

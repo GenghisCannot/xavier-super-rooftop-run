@@ -9,25 +9,41 @@
 const INK = '#1a1a2e';
 
 const SPRITE_PATHS = {
-  xavier: 'assets/sprites/xavier.png?v=6',
-  isaac: 'assets/sprites/isaac.png?v=6',
-  daisy: 'assets/sprites/daisy.png?v=6',
-  venom: 'assets/sprites/venom.png?v=6',
-  xavierRig: 'assets/sprites/xavier_rig.png?v=6',
-  isaacRig: 'assets/sprites/isaac_rig.png?v=6',
-  daisyRig: 'assets/sprites/daisy_rig.png?v=6',
-  venomRig: 'assets/sprites/venom_rig.png?v=6',
+  xavier: 'assets/sprites/xavier.png?v=7',
+  isaac: 'assets/sprites/isaac.png?v=7',
+  daisy: 'assets/sprites/daisy.png?v=7',
+  xavierRig: 'assets/sprites/xavier_rig.png?v=7',
+  isaacRig: 'assets/sprites/isaac_rig.png?v=7',
+  daisyRig: 'assets/sprites/daisy_rig.png?v=7',
+  xavierVenomRig: 'assets/sprites/xavier_venom_rig.png?v=7',
+  isaacSpiderRig: 'assets/sprites/isaac_spider_rig.png?v=7',
 };
 
 export const SPRITES = {
   xavier: { img: null, loaded: false, failed: false },
   isaac: { img: null, loaded: false, failed: false },
   daisy: { img: null, loaded: false, failed: false },
-  venom: { img: null, loaded: false, failed: false },
   xavierRig: { img: null, loaded: false, failed: false },
   isaacRig: { img: null, loaded: false, failed: false },
   daisyRig: { img: null, loaded: false, failed: false },
-  venomRig: { img: null, loaded: false, failed: false },
+  xavierVenomRig: { img: null, loaded: false, failed: false },
+  isaacSpiderRig: { img: null, loaded: false, failed: false },
+};
+
+const XAVIER_RIG_PARTS = {
+  backArm:  { sx: 4,   sy: 4, sw: 112, sh: 124, ox: 0,   oy: 225, px: 94,  py: 244 },
+  frontArm: { sx: 120, sy: 4, sw: 147, sh: 111, ox: 225, oy: 148, px: 238, py: 236 },
+  backLeg:  { sx: 271, sy: 4, sw: 131, sh: 126, ox: 16,  oy: 386, px: 124, py: 396 },
+  frontLeg: { sx: 406, sy: 4, sw: 117, sh: 138, ox: 168, oy: 316, px: 182, py: 348 },
+  body:     { sx: 527, sy: 4, sw: 226, sh: 438, ox: 67,  oy: 0,   px: 186, py: 260 },
+};
+
+const ISAAC_RIG_PARTS = {
+  backArm:  { sx: 4,   sy: 4, sw: 134, sh: 116, ox: 52,  oy: 173, px: 170, py: 198 },
+  frontArm: { sx: 142, sy: 4, sw: 123, sh: 109, ox: 287, oy: 174, px: 296, py: 240 },
+  backLeg:  { sx: 269, sy: 4, sw: 169, sh: 100, ox: 0,   oy: 362, px: 154, py: 370 },
+  frontLeg: { sx: 442, sy: 4, sw: 109, sh: 184, ox: 229, oy: 328, px: 242, py: 352 },
+  body:     { sx: 555, sy: 4, sw: 255, sh: 417, ox: 114, oy: 0,   px: 215, py: 260 },
 };
 
 const RIG_META = {
@@ -36,26 +52,28 @@ const RIG_META = {
     srcW: 372,
     srcH: 512,
     order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
-    parts: {
-      backArm:  { sx: 4,   sy: 4, sw: 112, sh: 124, ox: 0,   oy: 225, px: 94,  py: 244 },
-      frontArm: { sx: 120, sy: 4, sw: 147, sh: 111, ox: 225, oy: 148, px: 238, py: 236 },
-      backLeg:  { sx: 271, sy: 4, sw: 131, sh: 126, ox: 16,  oy: 386, px: 124, py: 396 },
-      frontLeg: { sx: 406, sy: 4, sw: 117, sh: 138, ox: 168, oy: 316, px: 182, py: 348 },
-      body:     { sx: 527, sy: 4, sw: 226, sh: 438, ox: 67,  oy: 0,   px: 186, py: 260 },
-    },
+    parts: XAVIER_RIG_PARTS,
+  },
+  xavierVenom: {
+    atlasKey: 'xavierVenomRig',
+    srcW: 372,
+    srcH: 512,
+    order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
+    parts: XAVIER_RIG_PARTS,
   },
   isaac: {
     atlasKey: 'isaacRig',
     srcW: 410,
     srcH: 512,
     order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
-    parts: {
-      backArm:  { sx: 4,   sy: 4, sw: 134, sh: 116, ox: 52,  oy: 173, px: 170, py: 198 },
-      frontArm: { sx: 142, sy: 4, sw: 123, sh: 109, ox: 287, oy: 174, px: 296, py: 240 },
-      backLeg:  { sx: 269, sy: 4, sw: 169, sh: 100, ox: 0,   oy: 362, px: 154, py: 370 },
-      frontLeg: { sx: 442, sy: 4, sw: 109, sh: 184, ox: 229, oy: 328, px: 242, py: 352 },
-      body:     { sx: 555, sy: 4, sw: 255, sh: 417, ox: 114, oy: 0,   px: 215, py: 260 },
-    },
+    parts: ISAAC_RIG_PARTS,
+  },
+  isaacSpider: {
+    atlasKey: 'isaacSpiderRig',
+    srcW: 410,
+    srcH: 512,
+    order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
+    parts: ISAAC_RIG_PARTS,
   },
   daisy: {
     atlasKey: 'daisyRig',
@@ -70,19 +88,6 @@ const RIG_META = {
       frontLegFar:  { sx: 701,  sy: 4, sw: 159, sh: 109, ox: 442, oy: 334, px: 474, py: 378 },
       frontLegNear: { sx: 864,  sy: 4, sw: 148, sh: 142, ox: 370, oy: 370, px: 404, py: 404 },
       body:         { sx: 1016, sy: 4, sw: 522, sh: 451, ox: 64,  oy: 0,   px: 320, py: 280 },
-    },
-  },
-  venom: {
-    atlasKey: 'venomRig',
-    srcW: 356,
-    srcH: 512,
-    order: ['frontArm', 'frontLeg', 'backLeg', 'body', 'backArm'],
-    parts: {
-      backArm:  { sx: 4,   sy: 4, sw: 119, sh: 218, ox: 0,   oy: 80,  px: 86,  py: 140 },
-      frontArm: { sx: 127, sy: 4, sw: 140, sh: 144, ox: 216, oy: 103, px: 238, py: 154 },
-      backLeg:  { sx: 271, sy: 4, sw: 148, sh: 268, ox: 21,  oy: 244, px: 132, py: 280 },
-      frontLeg: { sx: 423, sy: 4, sw: 102, sh: 262, ox: 152, oy: 244, px: 196, py: 280 },
-      body:     { sx: 529, sy: 4, sw: 199, sh: 319, ox: 66,  oy: 0,   px: 178, py: 200 },
     },
   },
 };
@@ -1426,7 +1431,7 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(-4, -38);
     ctx.rotate(0.14); // Leaning joyfully forward into the wind!
-    const riderScale = player.hasSuit ? 0.64 : 0.82;
+    const riderScale = 0.82;
     ctx.scale(riderScale, riderScale);
     drawHeroCharacter(ctx, {
       character: player.character,
@@ -1575,34 +1580,50 @@ export class GameRenderer {
 export function drawHeroCharacter(ctx, opts) {
   const { character, hasSuit, runCycle, inAir, swinging, time = 0, stumbling = false, vy = 0, riding = false } = opts;
 
+  // Exact child sprite heights — zero scale change when putting on Venom / Spider-Man suits!
+  const targetH = character === 'isaac' ? 114 : 96;
+
   if (hasSuit) {
-    // Distinct superhero suit forms — grow unmistakably taller & more powerful than boy sprites!
-    if (character === 'xavier') {
-      const hasVenomRig = Boolean(getReadySprite('venomRig'));
-      const venomImg = getReadySprite('venom');
-      if (hasVenomRig || venomImg) {
-        drawAnimatedVenomSprite(ctx, venomImg, 152, runCycle, inAir, swinging, vy, time, riding);
-        return;
-      }
-      ctx.save();
-      ctx.scale(1.42, 1.42);
-      drawVenomXavier(ctx, runCycle, inAir, swinging, time);
-      ctx.restore();
+    const rigKey = character === 'isaac' ? 'isaacSpider' : 'xavierVenom';
+    const atlasKey = character === 'isaac' ? 'isaacSpiderRig' : 'xavierVenomRig';
+    if (getReadySprite(atlasKey)) {
+      drawAnimatedBoySprite(
+        ctx,
+        rigKey,
+        null,
+        targetH,
+        runCycle,
+        inAir,
+        vy,
+        stumbling,
+        time,
+        {
+          isIsaac: character === 'isaac',
+          swinging,
+          venomTendrils: character === 'xavier' && !riding,
+        }
+      );
       return;
     }
-    ctx.save();
-    ctx.scale(1.44, 1.44);
-    drawSpiderIsaac(ctx, runCycle, inAir, swinging);
-    ctx.restore();
+
+    // Safe 1:1 child-scale fallback while suited rig PNG finishes loading
+    if (character === 'xavier') {
+      drawVenomXavier(ctx, runCycle, inAir, swinging, time);
+    } else {
+      drawSpiderIsaac(ctx, runCycle, inAir, swinging);
+    }
     return;
   }
 
   // Normal boy form: prefer articulated rig (moving arms & legs!), fallback to full PNG
-  const targetH = character === 'isaac' ? 114 : 96;
   const hasRig = Boolean(getReadySprite(character === 'isaac' ? 'isaacRig' : 'xavierRig'));
   const spriteImg = getReadySprite(character);
   if (hasRig || spriteImg) {
-    drawAnimatedBoySprite(ctx, character, spriteImg, targetH, runCycle, inAir, vy, stumbling, time);
+    drawAnimatedBoySprite(ctx, character, spriteImg, targetH, runCycle, inAir, vy, stumbling, time, {
+      isIsaac: character === 'isaac',
+      swinging: false,
+      venomTendrils: false,
+    });
     return;
   }
 
@@ -1615,85 +1636,38 @@ export function drawHeroCharacter(ctx, opts) {
 }
 
 /**
- * Animates the exact extracted Venom sprite (`venom_rig.png`) with pumping muscular
- * legs & arms, swinging symbiote tendrils, and heroic flying/riding posture!
+ * Brings Xavier and Isaac's child sprites (both regular and wearing their Venom / Spider-Man suits)
+ * to life with real swinging arms & pumping legs via their articulated cutout rigs, plus running
+ * bob, jump pitch, swing reach, and stumble wobble.
  */
-function drawAnimatedVenomSprite(ctx, fallbackImg, targetH, runCycle, inAir, swinging, vy, time, riding = false) {
+function drawAnimatedBoySprite(
+  ctx,
+  rigKey,
+  fallbackImg,
+  targetH,
+  runCycle,
+  inAir,
+  vy,
+  stumbling,
+  time,
+  extra = {}
+) {
+  const { isIsaac = rigKey === 'isaac', swinging = false, venomTendrils = false } = extra;
   ctx.save();
 
-  const DEG = Math.PI / 180;
-  let bobY = 0;
-  let sx = 1;
-  let sy = 1;
-  let tilt = 0;
-  let angles;
-
-  // Wriggling black symbiote tendrils streaming behind Venom's broad shoulders
-  if (!riding) {
+  // Playful wriggling black symbiote tendrils behind Venom-suited Xavier
+  if (venomTendrils) {
     for (let i = 0; i < 3; i++) {
-      const wave = Math.sin(time * 13 + i * 2.1) * 9;
+      const wave = Math.sin(time * 13 + i * 2.1) * 7;
       ctx.beginPath();
-      ctx.moveTo(-16, -78 + i * 9);
-      ctx.quadraticCurveTo(-36, -88 + i * 10 + wave, -54, -74 + i * 12 - wave * 0.6);
-      ctx.lineWidth = 5.5 - i * 0.8;
+      ctx.moveTo(-10, -52 + i * 7);
+      ctx.quadraticCurveTo(-26, -60 + i * 8 + wave, -42, -50 + i * 9 - wave * 0.6);
+      ctx.lineWidth = 4.2 - i * 0.6;
       ctx.strokeStyle = '#0d0f18';
       ctx.lineCap = 'round';
       ctx.stroke();
     }
   }
-
-  if (riding) {
-    // Heroic seated flight pose on Super Daisy's back!
-    angles = {
-      backLeg: 18 * DEG,
-      frontLeg: -22 * DEG,
-      backArm: -18 * DEG,
-      frontArm: -28 * DEG,
-      body: 8 * DEG,
-    };
-  } else if (inAir) {
-    tilt = Math.max(-0.18, Math.min(0.14, vy * 0.00022));
-    angles = {
-      backLeg: 28 * DEG,
-      frontLeg: -34 * DEG,
-      backArm: -28 * DEG,
-      frontArm: (swinging ? -62 : -22) * DEG,
-      body: 5 * DEG,
-    };
-  } else {
-    const s = Math.sin(runCycle * 1.15);
-    bobY = -Math.abs(Math.cos(runCycle * 1.15)) * 7.5;
-    const bounceWave = Math.cos(runCycle * 2.3);
-    sx = 1 + bounceWave * 0.04;
-    sy = 1 - bounceWave * 0.04;
-    tilt = 0.05 + s * 0.04;
-    angles = {
-      backLeg: (-s * 34 - 6) * DEG,
-      frontLeg: (s * 34 - 8) * DEG,
-      backArm: -s * 36 * DEG,
-      frontArm: s * 34 * DEG,
-      body: (6 + s * 3) * DEG,
-    };
-  }
-
-  ctx.translate(0, bobY + 2);
-  ctx.rotate(tilt);
-  ctx.scale(sx, sy);
-
-  if (!drawArticulatedRig(ctx, 'venom', targetH, angles) && fallbackImg) {
-    const targetW = targetH * (fallbackImg.naturalWidth / fallbackImg.naturalHeight);
-    ctx.drawImage(fallbackImg, -targetW * 0.5, -targetH, targetW, targetH);
-  }
-
-  ctx.restore();
-}
-
-/**
- * Brings Xavier and Isaac's PNG sprites to life with real swinging arms & pumping legs
- * via their articulated cutout rigs, plus running bob, jump pitch, and stumble wobble.
- */
-function drawAnimatedBoySprite(ctx, character, fallbackImg, targetH, runCycle, inAir, vy, stumbling, time) {
-  ctx.save();
 
   let bobY = 0;
   let sx = 1;
@@ -1727,7 +1701,7 @@ function drawAnimatedBoySprite(ctx, character, fallbackImg, targetH, runCycle, i
       backLeg: (-8 * (1 - rise)) * DEG,
       frontLeg: (-6 * rise + 14 * (1 - rise)) * DEG,
       backArm: (-14 * rise) * DEG,
-      frontArm: (-10 * rise + 16 * (1 - rise)) * DEG,
+      frontArm: (swinging ? -38 : -10 * rise + 16 * (1 - rise)) * DEG,
       body: -3 * rise * DEG,
     };
   } else {
@@ -1740,7 +1714,6 @@ function drawAnimatedBoySprite(ctx, character, fallbackImg, targetH, runCycle, i
     sy = 1 - bounceWave * 0.04;
     tilt = 0.025 + s * 0.04;
 
-    const isIsaac = character === 'isaac';
     angles = {
       backLeg: -t * 54 * DEG,
       frontLeg: t * (isIsaac ? 50 : 52) * DEG,
@@ -1755,7 +1728,7 @@ function drawAnimatedBoySprite(ctx, character, fallbackImg, targetH, runCycle, i
   ctx.rotate(tilt);
   ctx.scale(sx, sy);
 
-  if (!drawArticulatedRig(ctx, character, targetH, angles) && fallbackImg) {
+  if (!drawArticulatedRig(ctx, rigKey, targetH, angles) && fallbackImg) {
     const targetW = targetH * (fallbackImg.naturalWidth / fallbackImg.naturalHeight);
     ctx.drawImage(fallbackImg, -targetW * 0.5, -targetH, targetW, targetH);
   }
