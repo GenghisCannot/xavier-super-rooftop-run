@@ -26,6 +26,7 @@ import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
+  preloadSprites,
 } from './renderer.js';
 
 const BASE_SPEED = 295;
@@ -34,6 +35,7 @@ const PARTY_DURATION = 6.0;
 
 class SuperRooftopGame {
   constructor() {
+    preloadSprites();
     this.canvas = document.getElementById('gameCanvas');
     this.ctx = this.canvas.getContext('2d');
 

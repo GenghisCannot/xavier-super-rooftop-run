@@ -8,8 +8,55 @@
 
 const INK = '#1a1a2e';
 
+const SPRITE_PATHS = {
+  xavier: 'assets/sprites/xavier.png',
+  isaac: 'assets/sprites/isaac.png',
+  daisy: 'assets/sprites/daisy.png',
+};
+
+export const SPRITES = {
+  xavier: { img: null, loaded: false, failed: false },
+  isaac: { img: null, loaded: false, failed: false },
+  daisy: { img: null, loaded: false, failed: false },
+};
+
+let spritesPreloadStarted = false;
+
+/**
+ * Preloads the transparent PNG character sprites once on startup.
+ * Any sprite still loading gracefully falls back to the procedural vector art.
+ */
+export function preloadSprites() {
+  if (spritesPreloadStarted || typeof Image === 'undefined') return;
+  spritesPreloadStarted = true;
+
+  for (const [key, src] of Object.entries(SPRITE_PATHS)) {
+    const img = new Image();
+    img.decoding = 'async';
+    SPRITES[key].img = img;
+    img.onload = () => {
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        SPRITES[key].loaded = true;
+      }
+    };
+    img.onerror = () => {
+      SPRITES[key].failed = true;
+    };
+    img.src = src;
+  }
+}
+
+function getReadySprite(key) {
+  const entry = SPRITES[key];
+  if (entry && entry.loaded && entry.img && entry.img.complete && entry.img.naturalWidth > 0) {
+    return entry.img;
+  }
+  return null;
+}
+
 export class GameRenderer {
   constructor() {
+    preloadSprites();
     this.clouds = Array.from({ length: 7 }, (_, i) => ({
       x: i * 240 + Math.random() * 90,
       y: 65 + (i % 3) * 58,
@@ -101,7 +148,16 @@ export class GameRenderer {
 
     // 9. Daisy the Dog Sidekick (with tiny superhero cape!)
     if (daisy) {
-      drawDaisySprite(ctx, daisy.x, daisy.y, daisy.runCycle, daisy.tailPhase, daisy.barkTimer > 0, !daisy.grounded);
+      drawDaisySprite(
+        ctx,
+        daisy.x,
+        daisy.y,
+        daisy.runCycle,
+        daisy.tailPhase,
+        daisy.barkTimer > 0,
+        !daisy.grounded,
+        daisy.vy
+      );
     }
 
     // 10. Player Character (Xavier / Venom-Xavier / Isaac / Spider-Isaac)
@@ -885,12 +941,22 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(player.x, player.y);
 
+    // Subtle rooftop contact shadow when running on a rooftop
+    if (player.grounded) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(26, 26, 46, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(0, 1, player.width * 0.44, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Transform glow pop!
     if (player.transformTimer > 0) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, player.transformTimer * 1.4);
       ctx.fillStyle = player.character === 'xavier' ? '#38bdf8' : '#facc15';
-      drawStarShape(ctx, 0, -player.height * 0.5, 10, 68, 42);
+      drawStarShape(ctx, 0, -player.height * 0.5, 10, 74, 46);
       ctx.fill();
       ctx.restore();
     }
@@ -901,7 +967,7 @@ export class GameRenderer {
       ctx.strokeStyle = `hsl(${(time * 320) % 360}, 95%, 60%)`;
       ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.ellipse(0, -player.height * 0.5, player.width * 0.72, player.height * 0.58, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -player.height * 0.5, player.width * 0.72, player.height * 0.56, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -909,7 +975,7 @@ export class GameRenderer {
     // Stumble wobble or mid-air spin flip
     if (player.stumbleTimer > 0) {
       ctx.translate(0, -player.height * 0.5);
-      ctx.rotate(Math.sin(time * 36) * 0.28);
+      ctx.rotate(Math.sin(time * 38) * 0.3);
       ctx.translate(0, player.height * 0.5);
     } else if (player.spinAngle > 0) {
       ctx.translate(0, -player.height * 0.5);
@@ -927,6 +993,7 @@ export class GameRenderer {
       swinging: player.swingTimer > 0,
       time,
       stumbling: player.stumbleTimer > 0,
+      vy: player.vy,
     });
 
     ctx.restore();
@@ -1033,19 +1100,79 @@ export class GameRenderer {
    ========================================================================== */
 
 export function drawHeroCharacter(ctx, opts) {
-  const { character, hasSuit, runCycle, inAir, swinging, time = 0, stumbling = false } = opts;
+  const { character, hasSuit, runCycle, inAir, swinging, time = 0, stumbling = false, vy = 0 } = opts;
 
   if (hasSuit) {
+    // Distinct superhero suit forms (NEVER draw plain boy sprite underneath!)
+    ctx.save();
+    ctx.scale(1.16, 1.16);
     if (character === 'xavier') {
       drawVenomXavier(ctx, runCycle, inAir, swinging, time);
     } else {
       drawSpiderIsaac(ctx, runCycle, inAir, swinging);
     }
-  } else if (character === 'xavier') {
+    ctx.restore();
+    return;
+  }
+
+  // Normal boy form: use custom transparent cartoon PNG sprite if loaded!
+  const spriteImg = getReadySprite(character);
+  if (spriteImg) {
+    // Isaac (7yo) is scaled ~18.75% taller than Xavier (4yo): 114px vs 96px
+    const targetH = character === 'isaac' ? 114 : 96;
+    const targetW = targetH * (spriteImg.naturalWidth / spriteImg.naturalHeight);
+    drawAnimatedBoySprite(ctx, spriteImg, targetW, targetH, runCycle, inAir, vy, stumbling, time);
+    return;
+  }
+
+  // Safe fallback while PNG sprites finish loading
+  if (character === 'xavier') {
     drawBoyXavier(ctx, runCycle, inAir, stumbling);
   } else {
     drawBoyIsaac(ctx, runCycle, inAir, stumbling);
   }
+}
+
+/**
+ * Brings the boy PNG sprites to life with rhythmic running bob & squash-stretch,
+ * upward jump pitch, and goofy stumble wobble while keeping feet aligned on rooftops.
+ */
+function drawAnimatedBoySprite(ctx, img, w, h, runCycle, inAir, vy, stumbling, time) {
+  ctx.save();
+
+  let bobY = 0;
+  let sx = 1;
+  let sy = 1;
+  let tilt = 0;
+
+  if (stumbling) {
+    // Goofy rubber wobble/tilt on stumble
+    tilt = Math.sin(time * 34) * 0.14;
+    sx = 1 + Math.sin(time * 28) * 0.08;
+    sy = 1 - Math.sin(time * 28) * 0.08;
+  } else if (inAir) {
+    // Upward superhero pitch on jump/double-jump, leveling smoothly as falling
+    tilt = Math.max(-0.2, Math.min(0.14, vy * 0.00024));
+    const stretch = Math.min(0.08, Math.abs(vy) * 0.00008);
+    sx = 1 - stretch * 0.7;
+    sy = 1 + stretch;
+  } else {
+    // Energetic rhythmic running bob & subtle squash-and-stretch on rooftops
+    const stride = Math.sin(runCycle * 0.85);
+    bobY = -Math.abs(stride) * 7.5;
+    const bounceWave = Math.cos(runCycle * 1.7);
+    sx = 1 + bounceWave * 0.045;
+    sy = 1 - bounceWave * 0.045;
+    tilt = 0.025 + stride * 0.045;
+  }
+
+  // Pivot around feet so shoes kiss the rooftop surface cleanly (+2px cancels 2px PNG margin)
+  ctx.translate(0, bobY + 2);
+  ctx.rotate(tilt);
+  ctx.scale(sx, sy);
+  ctx.drawImage(img, -w * 0.5, -h, w, h);
+
+  ctx.restore();
 }
 
 /**
@@ -1533,9 +1660,64 @@ function drawSpiderIsaac(ctx, runCycle, inAir, swinging) {
 }
 
 /**
- * Daisy the Dog: Cute golden-tan & white cartoon pup wearing a fluttering red superhero cape!
+ * Daisy the Dog: Black Labrador sidekick wearing a superhero cape!
+ * Renders custom `assets/sprites/daisy.png` with bounding animation, leap pitch,
+ * and rooftop contact shadow (falling back to procedural vector art while loading).
  */
-export function drawDaisySprite(ctx, x, y, runCycle, tailPhase, barking, inAir) {
+export function drawDaisySprite(ctx, x, y, runCycle, tailPhase, barking, inAir, vy = 0) {
+  const spriteImg = getReadySprite('daisy');
+  if (spriteImg) {
+    const targetH = 68;
+    const targetW = targetH * (spriteImg.naturalWidth / spriteImg.naturalHeight);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Rooftop contact shadow when grounded
+    if (!inAir) {
+      ctx.fillStyle = 'rgba(26, 26, 46, 0.2)';
+      ctx.beginPath();
+      ctx.ellipse(0, 1, targetW * 0.38, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    let bobY = 0;
+    let sx = 1;
+    let sy = 1;
+    let tilt = 0;
+
+    if (inAir) {
+      tilt = Math.max(-0.24, Math.min(0.18, vy * 0.00028));
+      sx = 1.05;
+      sy = 0.96;
+    } else {
+      const gallop = Math.sin(runCycle * 0.9);
+      bobY = -Math.abs(gallop) * 7.5;
+      const bounceWave = Math.cos(runCycle * 1.8);
+      sx = 1 + bounceWave * 0.05;
+      sy = 1 - bounceWave * 0.05;
+      tilt = gallop * 0.085;
+    }
+
+    if (barking) {
+      // Excited joyful hop-pop when barking!
+      const barkPulse = Math.abs(Math.sin(tailPhase * 1.1));
+      bobY -= barkPulse * 5;
+      sx *= 1 + barkPulse * 0.05;
+      sy *= 1 + barkPulse * 0.05;
+    }
+
+    // Align paws cleanly to rooftop surface (+2px cancels 2px PNG margin)
+    ctx.translate(0, bobY + 2);
+    ctx.rotate(tilt);
+    ctx.scale(sx, sy);
+    ctx.drawImage(spriteImg, -targetW * 0.5, -targetH, targetW, targetH);
+
+    ctx.restore();
+    return;
+  }
+
+  // Fallback procedural drawing while daisy.png loads
   const stride = inAir ? 0.85 : Math.sin(runCycle);
   const bob = inAir ? -4 : Math.abs(Math.cos(runCycle)) * -5;
 
@@ -1761,8 +1943,9 @@ export function drawSpiderIcon(ctx, cx, cy, r) {
 }
 
 /**
- * Draws the live animated character preview inside the Start Screen cards!
- * Xavier is noticeably shorter (4yo) and Isaac is noticeably taller (7yo).
+ * Draws the live animated character portrait inside the Start Screen cards!
+ * Uses xavier.png & isaac.png so the start screen matches the in-game look,
+ * with Isaac ~18% taller than Xavier and bold comic-book energy.
  */
 export function drawCharacterCardPreview(canvas, character, time) {
   if (!canvas) return;
@@ -1771,17 +1954,46 @@ export function drawCharacterCardPreview(canvas, character, time) {
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
+  const phaseOffset = character === 'isaac' ? 1.15 : 0;
+  const wave = Math.sin(time * 3.4 + phaseOffset);
+  const bounce = Math.abs(wave) * 11;
+  const shadowScale = 1 - bounce * 0.015;
+
   // Soft ground shadow oval
-  ctx.fillStyle = 'rgba(26, 26, 46, 0.16)';
+  ctx.fillStyle = 'rgba(26, 26, 46, 0.18)';
   ctx.beginPath();
-  ctx.ellipse(w * 0.5, h - 22, 46, 11, 0, 0, Math.PI * 2);
+  ctx.ellipse(w * 0.5, h - 18, 62 * shadowScale, 12 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Playful bouncing character (use same scale so Isaac is visibly taller than Xavier!)
-  const bounce = Math.abs(Math.sin(time * 3.4 + (character === 'isaac' ? 1.1 : 0))) * 10;
+  const spriteImg = getReadySprite(character);
+  if (spriteImg) {
+    // Keep Isaac noticeably (~18%) taller than Xavier right on the cards too!
+    const targetH = character === 'isaac' ? 228 : 194;
+    const targetW = targetH * (spriteImg.naturalWidth / spriteImg.naturalHeight);
+    const sx = 1 + Math.cos((time * 3.4 + phaseOffset) * 2) * 0.03;
+    const sy = 1 - Math.cos((time * 3.4 + phaseOffset) * 2) * 0.03;
+    const tilt = wave * 0.035;
+
+    ctx.save();
+    ctx.translate(w * 0.5, h - 18 - bounce);
+    ctx.rotate(tilt);
+    ctx.scale(sx, sy);
+
+    // Bold subtle comic drop-shadow behind sprite portrait
+    ctx.shadowColor = 'rgba(26, 26, 46, 0.28)';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 6;
+    ctx.shadowOffsetY = 7;
+
+    ctx.drawImage(spriteImg, -targetW * 0.5, -targetH, targetW, targetH);
+    ctx.restore();
+    return;
+  }
+
+  // Fallback while PNG loads
   ctx.save();
-  ctx.translate(w * 0.5, h - 26 - bounce);
-  ctx.scale(1.62, 1.62);
+  ctx.translate(w * 0.5, h - 24 - bounce);
+  ctx.scale(1.9, 1.9);
   drawHeroCharacter(ctx, {
     character,
     hasSuit: false,

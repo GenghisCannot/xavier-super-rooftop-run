@@ -57,18 +57,18 @@ export class Player {
 
   get width() {
     if (this.character === 'xavier') {
-      return this.hasSuit ? 56 : 46;
+      return this.hasSuit ? 64 : 58;
     }
-    return this.hasSuit ? 54 : 50;
+    return this.hasSuit ? 64 : 66;
   }
 
   get height() {
     if (this.character === 'xavier') {
-      // Venom-Xavier is slightly larger than 4yo Xavier
-      return this.hasSuit ? 92 : 76;
+      // Venom-Xavier is heroically larger than 4yo Xavier (96px sprite)
+      return this.hasSuit ? 108 : 96;
     }
-    // 7yo Isaac is noticeably taller than Xavier
-    return this.hasSuit ? 104 : 98;
+    // 7yo Isaac is ~18.75% taller than Xavier (114px sprite)
+    return this.hasSuit ? 118 : 114;
   }
 
   getHitbox() {
@@ -282,8 +282,8 @@ export class Player {
 
 export class Daisy {
   constructor(playerX, groundY) {
-    this.x = playerX - 88;
-    this.targetOffsetX = -86;
+    this.x = playerX - 98;
+    this.targetOffsetX = -96;
     this.y = groundY;
     this.vy = 0;
     this.grounded = true;
