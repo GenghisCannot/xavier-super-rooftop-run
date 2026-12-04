@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=7';
+import { soundEngine } from './audio.js?v=8';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,17 +22,17 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=7';
+} from './entities.js?v=8';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=7';
+} from './renderer.js?v=8';
 import {
   loadLeaderboard,
   saveLeaderboardEntry,
-} from './leaderboard.js?v=7';
+} from './leaderboard.js?v=8';
 
 const BASE_SPEED = 295;
 const PARTY_DURATION = 6.0;
@@ -540,7 +540,7 @@ class SuperRooftopGame {
       this.level === 1
         ? this.selectedCharacter === 'xavier'
           ? 'GO XAVIER!'
-          : 'GO ISAAC!'
+          : 'GO ISSAC!'
         : `LEVEL ${this.level}: ${this.levelConfig.name}!`;
     this.popups.push(
       new ComicPopup(this.player.x + 80, this.player.y - 120, banner, '#facc15', '#1a1a2e')
@@ -581,7 +581,7 @@ class SuperRooftopGame {
     this.completeBonusValue.textContent = `+${bonus}`;
 
     this.nameEntryForm.classList.remove('hidden');
-    this.playerNameInput.value = this.selectedCharacter === 'isaac' ? 'Isaac' : 'Xavier';
+    this.playerNameInput.value = this.selectedCharacter === 'isaac' ? 'Issac' : 'Xavier';
     this.btnSaveScore.disabled = false;
     this.btnSaveScore.textContent = 'SAVE SCORE';
     this.saveFeedback.classList.add('hidden');
@@ -610,7 +610,7 @@ class SuperRooftopGame {
     soundEngine.playRunOver();
     spawnStarBurst(this.particles, this.player.x, this.player.y - 50, 18, '#facc15');
 
-    const heroName = this.selectedCharacter === 'isaac' ? 'ISAAC' : 'XAVIER';
+    const heroName = this.selectedCharacter === 'isaac' ? 'ISSAC' : 'XAVIER';
     this.completeTitle.textContent = `GREAT RUN, ${heroName}!`;
     this.completeSubtitle.textContent = `REACHED LEVEL ${this.level} — SAVE YOUR SCORE!`;
     this.completeScoreRow.classList.remove('hidden');
@@ -619,7 +619,7 @@ class SuperRooftopGame {
     this.completeScoreValue.textContent = String(this.score);
 
     this.nameEntryForm.classList.remove('hidden');
-    this.playerNameInput.value = this.selectedCharacter === 'isaac' ? 'Isaac' : 'Xavier';
+    this.playerNameInput.value = this.selectedCharacter === 'isaac' ? 'Issac' : 'Xavier';
     this.btnSaveScore.disabled = false;
     this.btnSaveScore.textContent = 'SAVE SCORE';
     this.saveFeedback.classList.add('hidden');
@@ -778,7 +778,7 @@ class SuperRooftopGame {
     } else {
       spawnWebBurst(this.particles, this.player.x, this.player.y - 55, 28);
       this.popups.push(
-        new ComicPopup(this.player.x + 30, this.player.y - 125, 'SPIDER ISAAC!', '#ef4444', '#ffffff')
+        new ComicPopup(this.player.x + 30, this.player.y - 125, 'SPIDER ISSAC!', '#ef4444', '#ffffff')
       );
     }
 

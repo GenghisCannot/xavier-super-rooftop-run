@@ -27,7 +27,7 @@ export function saveLeaderboardEntry({ name, score, level, character }) {
   const cleanName = String(name || '')
     .trim()
     .replace(/\s+/g, ' ')
-    .slice(0, 16) || (character === 'isaac' ? 'Isaac' : 'Xavier');
+    .slice(0, 16) || (character === 'isaac' ? 'Issac' : 'Xavier');
 
   const entry = {
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
