@@ -1820,8 +1820,8 @@ export class GameRenderer {
 
   _drawComicPopup(ctx, pop) {
     const progress = 1 - pop.life / pop.maxLife;
-    const scale = progress < 0.18 ? 0.65 + (progress / 0.18) * 0.45 : 1.1 - progress * 0.12;
-    const alpha = progress > 0.72 ? (1 - progress) / 0.28 : 1;
+    const scale = progress < 0.16 ? 0.68 + (progress / 0.16) * 0.36 : 1.04 - progress * 0.1;
+    const alpha = progress > 0.68 ? (1 - progress) / 0.32 : 1;
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
@@ -1830,26 +1830,26 @@ export class GameRenderer {
     // Sharp kinetic comic skew
     ctx.transform(1, 0, -0.15, 1, 0, 0);
 
-    ctx.font = 'italic 900 26px "Barlow Condensed", Impact, sans-serif';
+    ctx.font = 'italic 900 22px "Barlow Condensed", Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const textW = Math.max(82, ctx.measureText(pop.text).width + 30);
+    const textW = Math.max(66, ctx.measureText(pop.text).width + 24);
 
     // Offset hard shadow
-    ctx.fillStyle = 'rgba(4, 7, 14, 0.75)';
-    roundRect(ctx, -textW * 0.5 + 4, -14, textW, 34, 6);
+    ctx.fillStyle = 'rgba(4, 7, 14, 0.72)';
+    roundRect(ctx, -textW * 0.5 + 3, -12, textW, 28, 5);
     ctx.fill();
 
     // Main plaque fill
     ctx.fillStyle = pop.bgColor;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = 2;
-    roundRect(ctx, -textW * 0.5, -18, textW, 34, 6);
+    ctx.lineWidth = 1.8;
+    roundRect(ctx, -textW * 0.5, -15, textW, 28, 5);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = pop.textColor;
-    ctx.fillText(pop.text, 0, 0);
+    ctx.fillText(pop.text, 0, -1);
     ctx.restore();
   }
 }

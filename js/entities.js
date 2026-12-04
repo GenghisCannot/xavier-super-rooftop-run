@@ -284,13 +284,13 @@ export class Player {
         this.swingAnchorY = -30;
         if (this.character === 'xavier') {
           spawnSymbioteBurst(particles, this.x, this.y - this.height * 0.5, 14);
-          popups.push(new ComicPopup(this.x + 42, this.y - this.height - 54, 'SWING!', '#18181b', '#ffffff'));
+          popups.push(new ComicPopup(this.x + 68, Math.max(96, this.y - this.height - 66), 'SWING!', '#18181b', '#ffffff'));
         } else if (this.character === 'kaia') {
           spawnStarBurst(particles, this.x + 18, this.y - this.height * 0.55, 16, '#c084fc');
-          popups.push(new ComicPopup(this.x + 42, this.y - this.height - 54, 'SLASH!', '#7e22ce', '#fef08a'));
+          popups.push(new ComicPopup(this.x + 68, Math.max(96, this.y - this.height - 66), 'SLASH!', '#7e22ce', '#fef08a'));
         } else {
           spawnWebBurst(particles, this.x, this.y - this.height * 0.5, 14);
-          popups.push(new ComicPopup(this.x + 42, this.y - this.height - 54, 'THWIP!', '#ef4444', '#ffffff'));
+          popups.push(new ComicPopup(this.x + 68, Math.max(96, this.y - this.height - 66), 'THWIP!', '#ef4444', '#ffffff'));
         }
       } else {
         // Playful mid-air spin flip!
@@ -480,7 +480,7 @@ export class Daisy {
     this.barkTimer = 0.85;
     audio.playDaisyBark();
     if (popups) {
-      popups.push(new ComicPopup(this.x + 8, this.y - 68, text, '#facc15', '#1a1a2e'));
+      popups.push(new ComicPopup(Math.max(58, this.x - 16), Math.max(96, this.y - 108), text, '#facc15', '#1a1a2e'));
     }
   }
 
@@ -778,19 +778,21 @@ export class TapRipple {
 }
 
 export class ComicPopup {
-  constructor(x, y, text, bgColor = '#facc15', textColor = '#1a1a2e') {
+  constructor(x, y, text, bgColor = '#facc15', textColor = '#1a1a2e', vx = 18) {
     this.x = x;
     this.y = y;
+    this.vx = vx;
     this.text = text;
     this.bgColor = bgColor;
     this.textColor = textColor;
-    this.life = 1.0;
-    this.maxLife = 1.0;
+    this.life = 0.92;
+    this.maxLife = 0.92;
   }
 
   update(dt) {
     this.life -= dt;
-    this.y -= 58 * dt;
+    this.x += this.vx * dt;
+    this.y -= 74 * dt;
   }
 }
 
