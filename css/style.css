@@ -953,6 +953,18 @@ body {
   background: #dcfce7;
 }
 
+.complete-stat.stat-high-score {
+  background: linear-gradient(180deg, #fef9c3 0%, #fde047 100%);
+}
+
+.complete-stat.stat-high-score .stat-label {
+  color: #92400e;
+}
+
+.complete-stat.stat-high-score .stat-value {
+  color: #b45309;
+}
+
 .stat-label {
   font-size: 0.78rem;
   font-weight: 700;

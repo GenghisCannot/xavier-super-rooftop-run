@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=8';
+import { soundEngine } from './audio.js?v=9';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,19 +22,20 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=8';
+} from './entities.js?v=9';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=8';
+} from './renderer.js?v=9';
 import {
   loadLeaderboard,
+  recordHighScore,
   saveLeaderboardEntry,
-} from './leaderboard.js?v=8';
+} from './leaderboard.js?v=9';
 
-const BASE_SPEED = 295;
+const BASE_SPEED = 335;
 const PARTY_DURATION = 6.0;
 const DAISY_RIDE_DURATION = 30.0;
 
@@ -75,7 +76,7 @@ class SuperRooftopGame {
     this.daisyRidePill = document.getElementById('daisyRidePill');
     this.daisyRideTimeEl = document.getElementById('daisyRideTime');
 
-    // Level Complete & Family Leaderboard UI
+    // Level Complete, Game Over & Family Leaderboard UI
     this.btnStartLeaderboard = document.getElementById('btnStartLeaderboard');
     this.levelCompleteOverlay = document.getElementById('levelCompleteOverlay');
     this.completeTitle = document.getElementById('completeTitle');
@@ -83,6 +84,7 @@ class SuperRooftopGame {
     this.completeScoreRow = document.getElementById('completeScoreRow');
     this.completeScoreValue = document.getElementById('completeScoreValue');
     this.completeBonusBox = document.getElementById('completeBonusBox');
+    this.completeBonusLabel = document.getElementById('completeBonusLabel');
     this.completeBonusValue = document.getElementById('completeBonusValue');
     this.nameEntryForm = document.getElementById('nameEntryForm');
     this.playerNameInput = document.getElementById('playerNameInput');
@@ -566,6 +568,7 @@ class SuperRooftopGame {
     const bonus = this.levelConfig.finishBonus;
     this.score += bonus;
     this.scoreSavedForScreen = false;
+    recordHighScore(this.score);
 
     soundEngine.playLevelComplete();
     spawnConfettiCannon(this.particles, this.worldWidth, this.worldHeight);
@@ -576,7 +579,9 @@ class SuperRooftopGame {
     this.completeTitle.textContent = `LEVEL ${this.level} COMPLETE!`;
     this.completeSubtitle.textContent = `${this.levelConfig.name} CLEARED!`;
     this.completeScoreRow.classList.remove('hidden', 'single-stat');
-    this.completeBonusBox.classList.remove('hidden');
+    this.completeBonusBox.classList.remove('hidden', 'stat-high-score');
+    this.completeBonusBox.classList.add('stat-bonus');
+    this.completeBonusLabel.textContent = 'LEVEL BONUS';
     this.completeScoreValue.textContent = String(this.score);
     this.completeBonusValue.textContent = `+${bonus}`;
 
@@ -596,7 +601,7 @@ class SuperRooftopGame {
     this._updateHUD(true);
   }
 
-  _triggerRunOver() {
+  _triggerRunOver(reason = 'hearts') {
     if (this.mode === 'LEVEL_COMPLETE') return;
     this.mode = 'LEVEL_COMPLETE';
     this.completeModalAction = 'retry';
@@ -607,16 +612,23 @@ class SuperRooftopGame {
     this.isFlyDownKeyHeld = false;
     this.scoreSavedForScreen = false;
 
+    const { highScore, isNewRecord } = recordHighScore(this.score);
+
     soundEngine.playRunOver();
-    spawnStarBurst(this.particles, this.player.x, this.player.y - 50, 18, '#facc15');
+    spawnStarBurst(this.particles, this.player.x, Math.min(this.player.y - 50, this.worldHeight - 80), 18, '#facc15');
 
     const heroName = this.selectedCharacter === 'isaac' ? 'ISSAC' : 'XAVIER';
-    this.completeTitle.textContent = `GREAT RUN, ${heroName}!`;
-    this.completeSubtitle.textContent = `REACHED LEVEL ${this.level} — SAVE YOUR SCORE!`;
-    this.completeScoreRow.classList.remove('hidden');
-    this.completeScoreRow.classList.add('single-stat');
-    this.completeBonusBox.classList.add('hidden');
+    this.completeTitle.textContent = 'GAME OVER!';
+    this.completeSubtitle.textContent =
+      reason === 'fall'
+        ? `${heroName} FELL BETWEEN BUILDINGS — LVL ${this.level}`
+        : `${heroName} RAN OUT OF HEARTS — LVL ${this.level}`;
+    this.completeScoreRow.classList.remove('hidden', 'single-stat');
+    this.completeBonusBox.classList.remove('hidden', 'stat-bonus');
+    this.completeBonusBox.classList.add('stat-high-score');
+    this.completeBonusLabel.textContent = isNewRecord ? '🏆 NEW HIGH SCORE!' : '🏆 HIGH SCORE';
     this.completeScoreValue.textContent = String(this.score);
+    this.completeBonusValue.textContent = String(highScore);
 
     this.nameEntryForm.classList.remove('hidden');
     this.playerNameInput.value = this.selectedCharacter === 'isaac' ? 'Issac' : 'Xavier';
@@ -724,7 +736,7 @@ class SuperRooftopGame {
     }
 
     if (!this.partyActive) {
-      this._addPartyCharge(byDaisy ? 2.5 : isPizza ? 7 : 3.5);
+      this._addPartyCharge(byDaisy ? 1.5 : isPizza ? 5.0 : 2.2);
     }
   }
 
@@ -1117,7 +1129,13 @@ class SuperRooftopGame {
         this.worldHeight
       );
 
-      // Update Daisy the Dog sidekick (with collectible magnet!)
+      // Falling between buildings triggers Game Over with High Score!
+      if (this.player.fellIntoGap) {
+        this._triggerRunOver('fall');
+        return;
+      }
+
+      // Update Daisy the Dog sidekick (with close collectible scoop!)
       this.daisy.update(
         dt,
         this.player,
@@ -1132,11 +1150,11 @@ class SuperRooftopGame {
       );
     }
 
-    // Collisions: Player <-> Collectibles (generous joyful magnet radius, extra big on Super Daisy!)
+    // Collisions: Player <-> Collectibles (must jump up into aerial arcs to score!)
     const pBox = this.player.getHitbox();
     const pCenterX = pBox.x + pBox.w * 0.5;
     const pCenterY = pBox.y + pBox.h * 0.5;
-    const collectPad = this.player.ridingDaisy ? 56 : 36;
+    const collectPad = this.player.ridingDaisy ? 44 : 26;
 
     for (const item of this.collectibles) {
       if (item.collected) continue;

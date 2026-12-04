@@ -6,6 +6,7 @@
  */
 
 const STORAGE_KEY = 'xavier_rooftop_leaderboard_v1';
+const HIGH_SCORE_KEY = 'xavier_rooftop_high_score_v1';
 const MAX_ENTRIES = 8;
 
 export function loadLeaderboard() {
@@ -23,6 +24,34 @@ export function loadLeaderboard() {
   }
 }
 
+export function getHighScore() {
+  let best = 0;
+  try {
+    const stored = Number(localStorage.getItem(HIGH_SCORE_KEY) || 0);
+    if (Number.isFinite(stored) && stored > best) best = Math.round(stored);
+  } catch {
+    // Ignore storage errors
+  }
+  const list = loadLeaderboard();
+  if (list.length > 0 && list[0].score > best) {
+    best = list[0].score;
+  }
+  return best;
+}
+
+export function recordHighScore(score) {
+  const cleanScore = Math.max(0, Math.round(Number(score) || 0));
+  const prevBest = getHighScore();
+  const isNewRecord = cleanScore > 0 && cleanScore > prevBest;
+  const highScore = Math.max(prevBest, cleanScore);
+  try {
+    localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+  } catch {
+    // Ignore storage errors
+  }
+  return { highScore, prevBest, isNewRecord };
+}
+
 export function saveLeaderboardEntry({ name, score, level, character }) {
   const cleanName = String(name || '')
     .trim()
@@ -37,6 +66,8 @@ export function saveLeaderboardEntry({ name, score, level, character }) {
     character: character === 'isaac' ? 'isaac' : 'xavier',
     timestamp: Date.now(),
   };
+
+  recordHighScore(entry.score);
 
   const list = loadLeaderboard();
   list.push(entry);

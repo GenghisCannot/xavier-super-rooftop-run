@@ -17,46 +17,46 @@ const LEVEL_THEMES = [
   {
     name: 'SUNNY ROOFTOPS',
     theme: 'sunny',
-    targetDistance: 10500,
-    baseSpeed: 295,
-    maxSpeed: 345,
-    gapMin: 95,
-    gapMax: 150,
-    heightSwing: 80,
-    doubleHazardChance: 0,
+    targetDistance: 10800,
+    baseSpeed: 335,
+    maxSpeed: 395,
+    gapMin: 125,
+    gapMax: 195,
+    heightSwing: 125,
+    doubleHazardChance: 0.35,
   },
   {
     name: 'SUNSET SKYLINE',
     theme: 'sunset',
-    targetDistance: 13500,
-    baseSpeed: 335,
-    maxSpeed: 395,
-    gapMin: 112,
-    gapMax: 175,
-    heightSwing: 100,
-    doubleHazardChance: 0.35,
+    targetDistance: 13800,
+    baseSpeed: 380,
+    maxSpeed: 450,
+    gapMin: 145,
+    gapMax: 225,
+    heightSwing: 155,
+    doubleHazardChance: 0.6,
   },
   {
     name: 'NEON TWILIGHT',
     theme: 'twilight',
-    targetDistance: 16500,
-    baseSpeed: 375,
-    maxSpeed: 440,
-    gapMin: 125,
-    gapMax: 195,
-    heightSwing: 118,
-    doubleHazardChance: 0.6,
+    targetDistance: 16800,
+    baseSpeed: 425,
+    maxSpeed: 500,
+    gapMin: 160,
+    gapMax: 245,
+    heightSwing: 175,
+    doubleHazardChance: 0.8,
   },
   {
     name: 'STARLIGHT TURBO',
     theme: 'starlight',
-    targetDistance: 19500,
-    baseSpeed: 410,
-    maxSpeed: 485,
-    gapMin: 138,
-    gapMax: 210,
-    heightSwing: 132,
-    doubleHazardChance: 0.78,
+    targetDistance: 19800,
+    baseSpeed: 465,
+    maxSpeed: 545,
+    gapMin: 175,
+    gapMax: 265,
+    heightSwing: 190,
+    doubleHazardChance: 0.9,
   },
 ];
 
@@ -70,12 +70,12 @@ export function getLevelConfig(levelNumber = 1) {
     name: extra > 0 ? `SUPER TURBO ${lvl}` : base.name,
     theme: LEVEL_THEMES[(lvl - 1) % LEVEL_THEMES.length].theme,
     targetDistance: base.targetDistance + extra * 2500,
-    baseSpeed: Math.min(520, base.baseSpeed + extra * 22),
-    maxSpeed: Math.min(580, base.maxSpeed + extra * 24),
-    gapMin: Math.min(165, base.gapMin + extra * 6),
-    gapMax: Math.min(235, base.gapMax + extra * 8),
-    heightSwing: Math.min(150, base.heightSwing + extra * 6),
-    doubleHazardChance: Math.min(0.9, base.doubleHazardChance + extra * 0.05),
+    baseSpeed: Math.min(560, base.baseSpeed + extra * 22),
+    maxSpeed: Math.min(620, base.maxSpeed + extra * 24),
+    gapMin: Math.min(195, base.gapMin + extra * 6),
+    gapMax: Math.min(285, base.gapMax + extra * 8),
+    heightSwing: Math.min(210, base.heightSwing + extra * 6),
+    doubleHazardChance: Math.min(0.95, base.doubleHazardChance + extra * 0.05),
     finishBonus: lvl * 50,
   };
 }
@@ -107,7 +107,7 @@ export class Player {
     this.character = character; // 'xavier' | 'isaac'
     this.hasSuit = false;
 
-    // Xavier (4yo) is adorably shorter; Isaac (7yo) is noticeably taller
+    // Xavier (4yo) is adorably shorter; Issac (7yo) is noticeably taller
     this.x = 240;
     this.y = groundY; // Feet y-coordinate
     this.vy = 0;
@@ -138,7 +138,11 @@ export class Player {
     this.ridingDaisy = false;
     this.daisyRideTimer = 0;
 
-    // 3 Kid-Friendly Hearts (suit acts as extra armor protecting your hearts!)
+    // Real rooftop gap-fall state (falling between buildings = Game Over!)
+    this.fallingBetweenBuildings = false;
+    this.fellIntoGap = false;
+
+    // 3 Hearts (suit acts as extra armor protecting your hearts!)
     this.maxHearts = 3;
     this.hearts = 3;
   }
@@ -245,11 +249,11 @@ export class Player {
   }
 
   tryConsumeJump(audio, particles, popups) {
-    if (this.jumpBufferTimer <= 0) return false;
+    if (this.jumpBufferTimer <= 0 || this.fallingBetweenBuildings) return false;
 
     // First jump (grounded or within coyote window)
     if (this.grounded || this.coyoteTimer > 0) {
-      this.vy = -810;
+      this.vy = -825;
       this.grounded = false;
       this.coyoteTimer = 0;
       this.jumpsUsed = 1;
@@ -263,7 +267,7 @@ export class Player {
 
     // Double-jump in mid-air
     if (this.jumpsUsed < this.maxJumps) {
-      this.vy = this.hasSuit ? -770 : -735;
+      this.vy = this.hasSuit ? -790 : -755;
       this.jumpsUsed = 2;
       this.jumpBufferTimer = 0;
       this.squashX = 0.84;
@@ -272,8 +276,8 @@ export class Player {
       audio.playDoubleJump(this.character, this.hasSuit);
 
       if (this.hasSuit) {
-        // Trigger symbiote tendril swing (Xavier) or web-sling (Isaac)
-        this.swingTimer = 0.44;
+        // Trigger symbiote tendril swing (Xavier) or web-sling (Issac)
+        this.swingTimer = 0.42;
         this.swingAnchorX = this.x + 210;
         this.swingAnchorY = -30;
         if (this.character === 'xavier') {
@@ -319,30 +323,32 @@ export class Player {
     }
 
     const prevY = this.y;
-    const gravity = this.swingTimer > 0.12 ? 1480 : 1920;
+    const gravity = this.swingTimer > 0.12 ? 1580 : 2100;
     this.vy += gravity * dt;
-    this.vy = Math.min(this.vy, 1100);
+    this.vy = Math.min(this.vy, 1220);
     this.y += this.vy * dt;
 
-    // Check landing on rooftops (one-way forgiving top surface)
+    // Check landing on rooftops (only if not already tumbling down between buildings!)
     let landed = false;
-    const footMargin = 20;
-    for (const roof of rooftops) {
-      if (this.x + footMargin >= roof.x && this.x - footMargin <= roof.x + roof.w) {
-        if (this.vy >= 0 && prevY <= roof.y + 24 && this.y >= roof.y) {
-          this.y = roof.y;
-          this.vy = 0;
-          if (!this.grounded) {
-            this.squashX = 1.22;
-            this.squashY = 0.8;
-            spawnDustBurst(particles, this.x, this.y, 5);
+    const footMargin = 16;
+    if (!this.fallingBetweenBuildings) {
+      for (const roof of rooftops) {
+        if (this.x + footMargin >= roof.x && this.x - footMargin <= roof.x + roof.w) {
+          if (this.vy >= 0 && prevY <= roof.y + 22 && this.y >= roof.y) {
+            this.y = roof.y;
+            this.vy = 0;
+            if (!this.grounded) {
+              this.squashX = 1.22;
+              this.squashY = 0.8;
+              spawnDustBurst(particles, this.x, this.y, 5);
+            }
+            this.grounded = true;
+            this.jumpsUsed = 0;
+            this.spinAngle = 0;
+            this.coyoteTimer = 0.11;
+            landed = true;
+            break;
           }
-          this.grounded = true;
-          this.jumpsUsed = 0;
-          this.spinAngle = 0;
-          this.coyoteTimer = 0.15;
-          landed = true;
-          break;
         }
       }
     }
@@ -350,34 +356,34 @@ export class Player {
     if (!landed) {
       if (this.grounded) {
         this.grounded = false;
-        this.coyoteTimer = 0.15;
+        this.coyoteTimer = 0.11;
       }
     } else if (this.jumpBufferTimer > 0) {
       this.tryConsumeJump(audio, particles, popups);
     }
 
-    // Zero-frustration gap rescue! If a 4-year-old slips into a gap, bounce right back up
-    // BEFORE ever clipping across the next building wall!
-    const overlappingRoofWall = rooftops.find(
-      (r) => this.x + 18 >= r.x && this.x - 18 <= r.x + r.w && this.y > r.y + 30
-    );
-    const fellDeepInGap = this.y > worldHeight - 40;
-    if (overlappingRoofWall || fellDeepInGap) {
-      const targetRoof =
-        overlappingRoofWall ||
-        rooftops.find((r) => r.x + r.w > this.x + 10) ||
-        rooftops[rooftops.length - 1];
-      const rescueY = targetRoof ? targetRoof.y : worldHeight - 160;
-      this.y = rescueY - 6;
-      this.vy = -760;
-      this.grounded = false;
-      this.jumpsUsed = 1;
-      this.invulnTimer = Math.max(this.invulnTimer, 0.65);
-      this.squashX = 0.78;
-      this.squashY = 1.28;
-      audio.playTrampolineBounce();
-      spawnStarBurst(particles, this.x, rescueY + 10, 14, '#38bdf8');
-      popups.push(new ComicPopup(this.x + 16, this.y - 64, 'BOING!', '#38bdf8', '#ffffff'));
+    // Real rooftop gaps: hitting a building's side wall below the ledge sends the hero
+    // tumbling between the buildings instead of rescuing them!
+    if (!landed && !this.fallingBetweenBuildings) {
+      const hitBuildingWall = rooftops.find(
+        (r) => this.x + 14 >= r.x && this.x - 14 <= r.x + r.w && this.y > r.y + 26
+      );
+      if (hitBuildingWall || this.y > worldHeight - 8) {
+        this.fallingBetweenBuildings = true;
+        this.grounded = false;
+        this.jumpsUsed = this.maxJumps;
+        this.stumbleTimer = 0.8;
+        this.vy = Math.max(this.vy, 240);
+        if (hitBuildingWall) {
+          this.x = Math.max(36, Math.min(this.x, hitBuildingWall.x - 16));
+          popups.push(new ComicPopup(this.x + 10, Math.min(this.y - 54, worldHeight - 90), 'WHOA!!', '#ef4444', '#ffffff'));
+        }
+      }
+    }
+
+    // Trigger Game Over once the hero falls between buildings below the screen!
+    if (this.y > worldHeight + 95) {
+      this.fellIntoGap = true;
     }
 
     // Advance run cycle
@@ -526,8 +532,8 @@ export class Daisy {
 
     this.runCycle += dt * (this.grounded ? speed / 22 : 6);
 
-    // Magnetically scoop up nearby missed collectibles!
-    const magnetRadius = 135;
+    // Gently scoop up only very close missed collectibles near Daisy
+    const magnetRadius = 68;
     for (const item of collectibles) {
       if (item.collected) continue;
       const dx = this.x - item.x;
@@ -909,9 +915,10 @@ export class WorldSpawner {
     this.nextPalette = 0;
     this.decorCounter = 1;
     this.rooftopCount = 0;
-    this.powerUpCooldown = 3.2; // Spawn first Hero Power-Up quickly so kids get to transform!
-    this.boneCooldown = 8.0; // Spawn first Glowing Dog Bone shortly after!
-    this.goalCooldown = 2; // Spawn a fun sports goal every few rooftops
+    this.heightDir = -1; // Alternates up/down so players bounce vertically across rooftops!
+    this.powerUpCooldown = 3.5;
+    this.boneCooldown = 16.0;
+    this.goalCooldown = 3;
   }
 
   createInitialWorld(
@@ -928,22 +935,22 @@ export class WorldSpawner {
     const hazards = [];
     const goals = [];
 
-    // Extra wide welcoming starting rooftop
-    const firstRoof = new Rooftop(-80, groundBaseY, Math.max(880, worldWidth * 0.9), 0, 1);
+    // Crisp starting rooftop leading cleanly into the first real rooftop jump!
+    const firstRoof = new Rooftop(-80, groundBaseY, Math.max(740, worldWidth * 0.76), 0, 1);
     rooftops.push(firstRoof);
     this.nextPalette = 1;
     this.rooftopCount = 1;
 
-    // Friendly starter arc of collectibles right in view
-    this._spawnCollectibleArc(collectibles, 460, groundBaseY - 56, 5, 68, 72);
+    // High jump-arc starter collectibles (must jump to grab!)
+    this._spawnCollectibleArc(collectibles, 470, groundBaseY - 118, 3, 64, 54);
 
     if (includeGameplayObjects) {
-      // Spawn a friendly starter cone near the right half of rooftop #1 so jumping starts right away!
-      hazards.push(new Hazard(firstRoof.x + firstRoof.w - 175, groundBaseY, 'cone'));
-      // Spawn the first Hero Power-Up right on rooftop #2 so Xavier/Isaac transform fast!
+      // Starter cone near the right end of rooftop #1
+      hazards.push(new Hazard(firstRoof.x + firstRoof.w - 185, groundBaseY, 'cone'));
+      // First Hero Power-Up appears on rooftop #2 at jump height
       this.powerUpCooldown = 0;
-      // Spawn a Glowing Dog Bone on rooftop #3 so kids can try riding Flying Super Daisy soon!
-      this.boneCooldown = 0.5;
+      // Dog Bone earned later in the run rather than handed out immediately
+      this.boneCooldown = 16.0;
     }
 
     // Pre-fill ahead
@@ -969,14 +976,14 @@ export class WorldSpawner {
   spawnFinishRooftop(rooftops, collectibles, groundBaseY, levelConfig) {
     const prev = rooftops[rooftops.length - 1];
     const prevRight = prev ? prev.x + prev.w : 0;
-    const gap = 105;
-    const width = 960;
+    const gap = Math.max(125, levelConfig.gapMin);
+    const width = 920;
     const roof = new Rooftop(prevRight + gap, groundBaseY, width, this.nextPalette++, this.decorCounter++);
     roof.hasBalloons = true;
     rooftops.push(roof);
 
-    // Celebratory victory trail leading straight into the Finish Gate!
-    this._spawnCollectibleArc(collectibles, roof.x + 110, groundBaseY - 62, 4, 62, 45, true);
+    // High victory arc leading into the Finish Gate
+    this._spawnCollectibleArc(collectibles, roof.x + 120, groundBaseY - 125, 3, 66, 48, true);
     const gate = new FinishGate(roof.x + 420, groundBaseY, levelConfig.level);
     return { gate, rightEdge: roof.x + roof.w };
   }
@@ -997,114 +1004,143 @@ export class WorldSpawner {
     const prev = rooftops[rooftops.length - 1];
     const prevRight = prev ? prev.x + prev.w : 0;
 
-    // Difficulty-scaled gaps & rooftop heights (still fair and joyful for kids!)
+    // Challenging gaps & tighter rooftops so players bounce across buildings frequently!
     const gap = levelConfig.gapMin + Math.random() * (levelConfig.gapMax - levelConfig.gapMin);
-    const width = 490 + Math.random() * 350;
+    const width = 390 + Math.random() * 270;
 
-    const minY = groundBaseY - Math.min(110, 70 + (levelConfig.level - 1) * 14);
-    const maxY = groundBaseY + 35;
+    // Pronounced up-and-down rooftop elevation steps!
+    const minY = groundBaseY - Math.min(148, 108 + (levelConfig.level - 1) * 14);
+    const maxY = groundBaseY + 62;
     const prevY = prev ? prev.y : groundBaseY;
-    const deltaY = (Math.random() - 0.5) * levelConfig.heightSwing;
-    const y = Math.max(minY, Math.min(maxY, prevY + deltaY));
+    this.heightDir = Math.random() < 0.72 ? -this.heightDir : this.heightDir;
+    const stepMag = levelConfig.heightSwing * (0.45 + Math.random() * 0.55);
+    let y = prevY + this.heightDir * stepMag;
+    if (y < minY) {
+      y = minY + Math.random() * 18;
+      this.heightDir = 1;
+    } else if (y > maxY) {
+      y = maxY - Math.random() * 18;
+      this.heightDir = -1;
+    }
 
-    const roof = new Rooftop(prevRight + gap, y, width, this.nextPalette++, this.decorCounter++);
+    const roof = new Rooftop(prevRight + gap, Math.round(y), width, this.nextPalette++, this.decorCounter++);
     rooftops.push(roof);
     this.rooftopCount++;
 
-    // Inviting jump arc right over the rooftop gap!
-    const gapCenterX = prevRight + gap * 0.5;
-    const gapPeakY = Math.min(prevY, y) - 110;
-    collectibles.push(new Collectible(gapCenterX - 38, gapPeakY + 26, this._randomCollectible(partyActive)));
-    collectibles.push(new Collectible(gapCenterX, gapPeakY, partyActive ? 'pizza' : this._randomCollectible(partyActive)));
-    collectibles.push(new Collectible(gapCenterX + 38, gapPeakY + 26, this._randomCollectible(partyActive)));
-
-    // Spawn Hero Power-Up OR Glowing Dog Bone Power-Up (Ride Super Daisy for 30s!)
-    let spawnedPowerUp = false;
-    if (this.powerUpCooldown <= 0) {
-      const px = roof.x + Math.min(165, roof.w * 0.25);
-      const py = ridingDaisy ? Math.max(175, roof.y - 195) : roof.y - 78;
-      powerUps.push(new PowerUp(px, py, character, 'suit'));
-      spawnedPowerUp = true;
-      this.powerUpCooldown = playerHasSuit ? 14.0 : 5.5;
-    } else if (!ridingDaisy && (this.boneCooldown <= 0 || this.rooftopCount === 3)) {
-      const px = roof.x + Math.min(180, roof.w * 0.28);
-      const py = roof.y - 88;
-      powerUps.push(new PowerUp(px, py, character, 'bone'));
-      spawnedPowerUp = true;
-      this.boneCooldown = 22.0;
+    // Sparse, elevated gap collectibles (must jump high over the gap to snag them!)
+    if (partyActive || Math.random() < 0.65) {
+      const gapCenterX = prevRight + gap * 0.5;
+      const gapPeakY = Math.min(prevY, roof.y) - 138;
+      collectibles.push(new Collectible(gapCenterX - 28, gapPeakY + 14, this._randomCollectible(partyActive)));
+      collectibles.push(new Collectible(gapCenterX + 28, gapPeakY, partyActive ? 'pizza' : this._randomCollectible(partyActive)));
     }
 
-    // Spawn occasional Rooftop Basketball Hoop or AFL Goalposts
+    // Spawn Hero Power-Up OR Glowing Dog Bone Power-Up (placed at jump height so you leap for it!)
+    let spawnedPowerUp = false;
+    if (this.powerUpCooldown <= 0) {
+      const px = roof.x + Math.min(155, roof.w * 0.28);
+      const py = ridingDaisy ? Math.max(165, roof.y - 210) : roof.y - 122;
+      powerUps.push(new PowerUp(px, py, character, 'suit'));
+      spawnedPowerUp = true;
+      this.powerUpCooldown = playerHasSuit ? 17.0 : 8.0;
+    } else if (!ridingDaisy && this.boneCooldown <= 0) {
+      const px = roof.x + Math.min(170, roof.w * 0.3);
+      const py = roof.y - 135;
+      powerUps.push(new PowerUp(px, py, character, 'bone'));
+      spawnedPowerUp = true;
+      this.boneCooldown = 32.0;
+    }
+
+    // Spawn occasional Rooftop Basketball Hoop or AFL Goalposts (high jump reward!)
     let spawnedGoal = false;
     this.goalCooldown--;
-    if (this.goalCooldown <= 0 && roof.w >= 540) {
-      const gx = roof.x + roof.w - 130;
+    if (this.goalCooldown <= 0 && roof.w >= 480) {
+      const gx = roof.x + roof.w - 120;
       const gType = this.rooftopCount % 2 === 0 ? 'afl' : 'hoop';
       goals.push(new GoalStructure(gx, roof.y, gType));
       spawnedGoal = true;
-      this.goalCooldown = 2 + Math.floor(Math.random() * 2);
+      this.goalCooldown = 3 + Math.floor(Math.random() * 2);
 
-      // Lead-in collectibles pointing right through the goal!
-      collectibles.push(new Collectible(gx - 78, roof.y - 105, gType === 'afl' ? 'footy' : 'basketball'));
-      collectibles.push(new Collectible(gx, roof.y - 135, gType === 'afl' ? 'footy' : 'basketball'));
+      // Single high reward item right inside the goal hoop/posts
+      collectibles.push(new Collectible(gx, roof.y - 148, gType === 'afl' ? 'footy' : 'basketball'));
     }
 
-    // Spawn lively varied cartoon obstacles (cones, robots, puddles, rolling barrels, zap barriers, pumpkin drones!)
-    const hazardSafeStart = spawnedPowerUp ? roof.x + 250 : roof.x + 125;
-    const hazardSafeEnd = spawnedGoal ? roof.x + roof.w - 220 : roof.x + roof.w - 95;
+    // Spawn lively varied cartoon obstacles (cones, robots, puddles, rolling barrels, barricades, pumpkin drones!)
+    const hazardSafeStart = spawnedPowerUp ? roof.x + 215 : roof.x + 110;
+    const hazardSafeEnd = spawnedGoal ? roof.x + roof.w - 205 : roof.x + roof.w - 85;
     const hazardSpan = hazardSafeEnd - hazardSafeStart;
 
     const groundTypes = ['cone', 'robot', 'puddle', 'barrel', 'barrier'];
     const allTypes = ['cone', 'robot', 'puddle', 'barrel', 'barrier', 'drone'];
     const pickHazard = (pool) => pool[Math.floor(Math.random() * pool.length)];
 
-    if (hazardSpan >= 55) {
-      const multiChance = Math.min(0.88, 0.35 + levelConfig.doubleHazardChance);
-      if (hazardSpan >= 440 && levelConfig.level >= 2 && Math.random() < 0.45) {
-        // 3 nicely spaced obstacles on long higher-level rooftops!
-        const xs = [hazardSafeStart + 40, hazardSafeStart + hazardSpan * 0.5, hazardSafeEnd - 40];
+    if (hazardSpan >= 50) {
+      const multiChance = Math.min(0.92, 0.45 + levelConfig.doubleHazardChance);
+      if (hazardSpan >= 370 && levelConfig.level >= 2 && Math.random() < 0.5) {
+        // 3 spaced obstacles on long higher-level rooftops!
+        const xs = [hazardSafeStart + 35, hazardSafeStart + hazardSpan * 0.5, hazardSafeEnd - 35];
         for (const hx of xs) {
-          hazards.push(new Hazard(hx, roof.y, pickHazard(allTypes)));
-          this._spawnCollectibleArc(collectibles, hx - 54, roof.y - 56, 3, 54, 88, partyActive);
+          const hType = pickHazard(allTypes);
+          hazards.push(new Hazard(hx, roof.y, hType));
+          if (Math.random() < 0.45) {
+            const apexY = hType === 'drone' ? roof.y - 195 : roof.y - 142;
+            collectibles.push(new Collectible(hx, apexY, this._randomCollectible(partyActive)));
+          }
         }
-      } else if (hazardSpan >= 245 && Math.random() < multiChance) {
+      } else if (hazardSpan >= 205 && Math.random() < multiChance) {
         // 2 well-spaced obstacles!
-        const hx1 = hazardSafeStart + 40;
-        const hx2 = hazardSafeEnd - 40;
-        hazards.push(new Hazard(hx1, roof.y, pickHazard(groundTypes)));
-        hazards.push(new Hazard(hx2, roof.y, pickHazard(allTypes)));
-        this._spawnCollectibleArc(collectibles, hx1 - 56, roof.y - 56, 3, 56, 88, partyActive);
-        this._spawnCollectibleArc(collectibles, hx2 - 56, roof.y - 56, 3, 56, 88, partyActive);
+        const hx1 = hazardSafeStart + 35;
+        const hx2 = hazardSafeEnd - 35;
+        const t1 = pickHazard(groundTypes);
+        const t2 = pickHazard(allTypes);
+        hazards.push(new Hazard(hx1, roof.y, t1));
+        hazards.push(new Hazard(hx2, roof.y, t2));
+        if (Math.random() < 0.55) {
+          collectibles.push(new Collectible(hx1, roof.y - 142, this._randomCollectible(partyActive)));
+        }
+        if (Math.random() < 0.5) {
+          collectibles.push(new Collectible(hx2, t2 === 'drone' ? roof.y - 195 : roof.y - 150, this._randomCollectible(partyActive)));
+        }
       } else {
-        const hx = hazardSafeStart + hazardSpan * (0.28 + Math.random() * 0.44);
-        hazards.push(new Hazard(hx, roof.y, pickHazard(allTypes)));
-        this._spawnCollectibleArc(collectibles, hx - 66, roof.y - 56, 3, 66, 92, partyActive);
+        const hx = hazardSafeStart + hazardSpan * (0.25 + Math.random() * 0.5);
+        const hType = pickHazard(allTypes);
+        hazards.push(new Hazard(hx, roof.y, hType));
+        // Place 1-2 high items above the obstacle so you must bounce high to grab them!
+        if (Math.random() < 0.6) {
+          const apexY = hType === 'drone' ? roof.y - 195 : roof.y - 145;
+          collectibles.push(new Collectible(hx, apexY, this._randomCollectible(partyActive)));
+          if (Math.random() < 0.45) {
+            collectibles.push(new Collectible(hx + 52, apexY - 24, 'pizza'));
+          }
+        }
       }
     } else {
-      // Narrow leftover stretch: still spawn a fun hovering drone overhead or collectible arc
-      if (Math.random() < 0.55) {
+      // Narrow leftover stretch: hovering drone OR high double-jump bonus items!
+      if (Math.random() < 0.65) {
         hazards.push(new Hazard(roof.x + roof.w * 0.55, roof.y, 'drone'));
       }
-      this._spawnCollectibleArc(
-        collectibles,
-        roof.x + 110,
-        roof.y - 52,
-        partyActive ? 6 : 4,
-        68,
-        55,
-        partyActive
-      );
+      if (Math.random() < 0.6) {
+        this._spawnCollectibleArc(
+          collectibles,
+          roof.x + 120,
+          roof.y - 150,
+          partyActive ? 4 : 2,
+          68,
+          44,
+          partyActive
+        );
+      }
     }
 
     // High-altitude sky collectibles while soaring on Super Daisy!
     if (ridingDaisy) {
-      const skyY = Math.max(165, groundBaseY - 220 - Math.random() * 110);
-      this._spawnCollectibleArc(collectibles, roof.x + 70, skyY, 5, 74, 52, true);
+      const skyY = Math.max(150, groundBaseY - 245 - Math.random() * 95);
+      this._spawnCollectibleArc(collectibles, roof.x + 80, skyY, 3, 78, 46, true);
     }
 
-    // Bonus rapid items during BIRTHDAY BLAST!
+    // Bonus upper-sky items during BIRTHDAY BLAST!
     if (partyActive) {
-      this._spawnCollectibleArc(collectibles, roof.x + 80, roof.y - 135, 5, 76, 48, true);
+      this._spawnCollectibleArc(collectibles, roof.x + 90, roof.y - 165, 3, 76, 44, true);
     }
 
     return roof.x + roof.w;
