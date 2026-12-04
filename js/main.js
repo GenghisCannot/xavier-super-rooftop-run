@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=5';
+import { soundEngine } from './audio.js?v=6';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,17 +22,17 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=5';
+} from './entities.js?v=6';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=5';
+} from './renderer.js?v=6';
 import {
   loadLeaderboard,
   saveLeaderboardEntry,
-} from './leaderboard.js?v=5';
+} from './leaderboard.js?v=6';
 
 const BASE_SPEED = 295;
 const PARTY_DURATION = 6.0;
@@ -53,6 +53,10 @@ class SuperRooftopGame {
     this.previewIsaacCanvas = document.getElementById('previewIsaacCanvas');
     this.badgeVenomCanvas = document.getElementById('badgeVenomCanvas');
     this.badgeSpiderCanvas = document.getElementById('badgeSpiderCanvas');
+    this.heartsPill = document.getElementById('heartsPill');
+    this.heartIcons = this.heartsPill
+      ? Array.from(this.heartsPill.querySelectorAll('.heart-icon'))
+      : [];
     this.heroStatusCanvas = document.getElementById('heroStatusCanvas');
     this.heroStatusBadge = document.getElementById('heroStatusBadge');
 
@@ -117,6 +121,7 @@ class SuperRooftopGame {
 
     // Game State
     this.mode = 'START'; // 'START' | 'PLAYING' | 'LEVEL_COMPLETE'
+    this.completeModalAction = 'next'; // 'next' | 'retry'
     this.selectedCharacter = 'xavier';
     this.level = 1;
     this.levelConfig = getLevelConfig(1);
@@ -309,11 +314,16 @@ class SuperRooftopGame {
       soundEngine.playCollect('pizza', 5);
     });
 
-    // Advance to the next, harder level!
+    // Advance to the next, harder level OR restart Level 1 after losing all 3 hearts!
     this.btnNextLevel.addEventListener('click', () => {
       soundEngine.playSelect(this.selectedCharacter);
+      if (this.completeModalAction === 'retry') {
+        this.startLevel(1, { keepScore: false, keepSuit: false });
+        return;
+      }
       const keepSuit = Boolean(this.player && this.player.hasSuit);
-      this.startLevel(this.level + 1, { keepScore: true, keepSuit });
+      const nextHearts = Math.min(3, (this.player ? this.player.hearts : 2) + 1);
+      this.startLevel(this.level + 1, { keepScore: true, keepSuit, prevHearts: nextHearts });
     });
 
     this.btnBackToSelect.addEventListener('click', () => {
@@ -473,10 +483,11 @@ class SuperRooftopGame {
     this.startLevel(1, { keepScore: false, keepSuit: false });
   }
 
-  startLevel(levelNumber, { keepScore = false, keepSuit = false } = {}) {
+  startLevel(levelNumber, { keepScore = false, keepSuit = false, prevHearts = null } = {}) {
     this.level = Math.max(1, Math.floor(levelNumber));
     this.levelConfig = getLevelConfig(this.level);
     this.mode = 'PLAYING';
+    this.completeModalAction = 'next';
     this.levelDistance = 0;
     this.finishGate = null;
     this.scoreSavedForScreen = false;
@@ -518,6 +529,9 @@ class SuperRooftopGame {
     this.player = new Player(this.selectedCharacter, this.groundBaseY);
     this.player.x = Math.min(265, Math.max(155, this.worldWidth * 0.24));
     this.player.hasSuit = Boolean(keepSuit);
+    if (prevHearts !== null) {
+      this.player.hearts = Math.max(1, Math.min(this.player.maxHearts, prevHearts));
+    }
     this.daisy = new Daisy(this.player.x, this.groundBaseY);
 
     // Friendly celebration burst announcing the level!
@@ -542,6 +556,7 @@ class SuperRooftopGame {
   _completeLevel() {
     if (this.mode === 'LEVEL_COMPLETE') return;
     this.mode = 'LEVEL_COMPLETE';
+    this.completeModalAction = 'next';
     this.isPointerHeld = false;
     this.pointerMovedWhileHeld = false;
     this.pointerDragY = null;
@@ -560,7 +575,7 @@ class SuperRooftopGame {
     const nextCfg = getLevelConfig(this.level + 1);
     this.completeTitle.textContent = `LEVEL ${this.level} COMPLETE!`;
     this.completeSubtitle.textContent = `${this.levelConfig.name} CLEARED!`;
-    this.completeScoreRow.classList.remove('hidden');
+    this.completeScoreRow.classList.remove('hidden', 'single-stat');
     this.completeBonusBox.classList.remove('hidden');
     this.completeScoreValue.textContent = String(this.score);
     this.completeBonusValue.textContent = `+${bonus}`;
@@ -573,6 +588,44 @@ class SuperRooftopGame {
 
     this.btnNextLevel.classList.remove('hidden');
     this.btnNextLevelText.textContent = `NEXT: LVL ${nextCfg.level} (${nextCfg.name})`;
+    this.btnBackToSelect.textContent = 'HERO SELECT';
+
+    this._renderLeaderboardList(loadLeaderboard(), this.lastSavedEntryId);
+    this.daisyRidePill.classList.add('hidden');
+    this.levelCompleteOverlay.classList.remove('hidden');
+    this._updateHUD(true);
+  }
+
+  _triggerRunOver() {
+    if (this.mode === 'LEVEL_COMPLETE') return;
+    this.mode = 'LEVEL_COMPLETE';
+    this.completeModalAction = 'retry';
+    this.isPointerHeld = false;
+    this.pointerMovedWhileHeld = false;
+    this.pointerDragY = null;
+    this.isFlyUpKeyHeld = false;
+    this.isFlyDownKeyHeld = false;
+    this.scoreSavedForScreen = false;
+
+    soundEngine.playRunOver();
+    spawnStarBurst(this.particles, this.player.x, this.player.y - 50, 18, '#facc15');
+
+    const heroName = this.selectedCharacter === 'isaac' ? 'ISAAC' : 'XAVIER';
+    this.completeTitle.textContent = `GREAT RUN, ${heroName}!`;
+    this.completeSubtitle.textContent = `REACHED LEVEL ${this.level} — SAVE YOUR SCORE!`;
+    this.completeScoreRow.classList.remove('hidden');
+    this.completeScoreRow.classList.add('single-stat');
+    this.completeBonusBox.classList.add('hidden');
+    this.completeScoreValue.textContent = String(this.score);
+
+    this.nameEntryForm.classList.remove('hidden');
+    this.playerNameInput.value = this.selectedCharacter === 'isaac' ? 'Isaac' : 'Xavier';
+    this.btnSaveScore.disabled = false;
+    this.btnSaveScore.textContent = 'SAVE SCORE';
+    this.saveFeedback.classList.add('hidden');
+
+    this.btnNextLevel.classList.remove('hidden');
+    this.btnNextLevelText.textContent = 'PLAY AGAIN';
     this.btnBackToSelect.textContent = 'HERO SELECT';
 
     this._renderLeaderboardList(loadLeaderboard(), this.lastSavedEntryId);
@@ -785,7 +838,8 @@ class SuperRooftopGame {
       }
       this._updateHUD(true);
     } else {
-      // Regular boy: ZERO frustration! Goofy rubber boing stumble, reset combo, 2s invuln, Daisy encourages!
+      // Regular boy: loses 1 of 3 hearts! At 0 hearts, triggers the friendly Run Over + Leaderboard screen.
+      this.player.hearts = Math.max(0, this.player.hearts - 1);
       this.combo = 0;
       this.speed = Math.max(this.levelConfig.baseSpeed, this.speed - 38);
       this.player.invulnTimer = 2.0;
@@ -795,13 +849,21 @@ class SuperRooftopGame {
       this.player.squashX = 1.3;
       this.player.squashY = 0.74;
 
+      spawnStarBurst(this.particles, this.player.x, this.player.y - 36, 12, '#ef4444');
+
+      if (this.player.hearts <= 0) {
+        this.popups.push(new ComicPopup(this.player.x + 18, this.player.y - 95, 'OOPS!', '#ef4444', '#ffffff'));
+        this._triggerRunOver();
+        return;
+      }
+
       soundEngine.playStumble();
-      spawnStarBurst(this.particles, this.player.x, this.player.y - 36, 10, '#38bdf8');
-      this.popups.push(new ComicPopup(this.player.x + 18, this.player.y - 95, 'BOING!', '#38bdf8', '#ffffff'));
+      this.popups.push(new ComicPopup(this.player.x + 18, this.player.y - 95, 'OUCH! -1 ❤️', '#ef4444', '#ffffff'));
 
       if (this.daisy) {
         this.daisy.bark(soundEngine, this.popups, 'GO! WOOF!');
       }
+      this._updateHUD(true);
     }
   }
 
@@ -1108,6 +1170,7 @@ class SuperRooftopGame {
       if (hz.hit || hz.knockedAway) continue;
       if (rectsOverlap(pBox, hz.getHitbox())) {
         this._handleHazardHit(hz);
+        if (this.mode !== 'PLAYING') return;
       }
     }
 
@@ -1127,7 +1190,9 @@ class SuperRooftopGame {
     this.rooftops = this.rooftops.filter((r) => r.x + r.w > -220);
     this.collectibles = this.collectibles.filter((c) => !c.collected && c.x > -100);
     this.powerUps = this.powerUps.filter((p) => !p.collected && p.x > -100);
-    this.hazards = this.hazards.filter((h) => h.x > -140 && h.x < this.worldWidth + 900 && h.y < this.worldHeight + 250);
+    this.hazards = this.hazards.filter(
+      (h) => h.x > -140 && (!h.knockedAway || h.x < this.worldWidth + 600) && h.y < this.worldHeight + 250
+    );
     this.goals = this.goals.filter((g) => g.x > -180);
     this.particles = this.particles.filter((p) => p.life > 0);
     this.tapRipples = this.tapRipples.filter((r) => r.life > 0);
@@ -1152,6 +1217,13 @@ class SuperRooftopGame {
     this.partyBlastPill.classList.toggle('hidden', !this.partyActive);
 
     if (this.player) {
+      if (this.heartsPill) {
+        this.heartsPill.dataset.hearts = String(this.player.hearts);
+        this.heartIcons.forEach((icon, idx) => {
+          icon.classList.toggle('lost', idx >= this.player.hearts);
+        });
+      }
+
       const riding = this.player.ridingDaisy && this.player.daisyRideTimer > 0;
       this.daisyRidePill.classList.toggle('hidden', !riding);
       if (riding) {

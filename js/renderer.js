@@ -9,14 +9,14 @@
 const INK = '#1a1a2e';
 
 const SPRITE_PATHS = {
-  xavier: 'assets/sprites/xavier.png?v=5',
-  isaac: 'assets/sprites/isaac.png?v=5',
-  daisy: 'assets/sprites/daisy.png?v=5',
-  venom: 'assets/sprites/venom.png?v=5',
-  xavierRig: 'assets/sprites/xavier_rig.png?v=5',
-  isaacRig: 'assets/sprites/isaac_rig.png?v=5',
-  daisyRig: 'assets/sprites/daisy_rig.png?v=5',
-  venomRig: 'assets/sprites/venom_rig.png?v=5',
+  xavier: 'assets/sprites/xavier.png?v=6',
+  isaac: 'assets/sprites/isaac.png?v=6',
+  daisy: 'assets/sprites/daisy.png?v=6',
+  venom: 'assets/sprites/venom.png?v=6',
+  xavierRig: 'assets/sprites/xavier_rig.png?v=6',
+  isaacRig: 'assets/sprites/isaac_rig.png?v=6',
+  daisyRig: 'assets/sprites/daisy_rig.png?v=6',
+  venomRig: 'assets/sprites/venom_rig.png?v=6',
 };
 
 export const SPRITES = {
@@ -849,6 +849,154 @@ export class GameRenderer {
       // Googly eyes!
       drawGooglyEye(ctx, -6, -28, 4.8, Math.sin(time * 6) * 1.4, 0);
       drawGooglyEye(ctx, 6, -28, 4.8, Math.cos(time * 6) * 1.4, 0);
+    } else if (hz.type === 'barrel') {
+      // Rolling cartoon hazard barrel spinning along the rooftop!
+      ctx.save();
+      ctx.translate(0, -23);
+      ctx.rotate(hz.rot);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.2;
+
+      // Outer hazard tire/barrel drum
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(0, 0, 23, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Yellow caution cross-spokes so spin is super obvious!
+      ctx.fillStyle = '#facc15';
+      for (let i = 0; i < 4; i++) {
+        ctx.save();
+        ctx.rotate((Math.PI * i) / 2);
+        roundRect(ctx, -4, -19, 8, 38, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Inner dark hub
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (hz.type === 'drone') {
+      // Classic comic hovering Goblin Pumpkin-Glider Drone!
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+
+      // Mini glider wings underneath
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.moveTo(-30, -10);
+      ctx.lineTo(-14, -4);
+      ctx.lineTo(14, -4);
+      ctx.lineTo(30, -10);
+      ctx.lineTo(22, -16);
+      ctx.lineTo(-22, -16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing green hover jets
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.ellipse(-18, -3 + Math.sin(time * 20) * 2, 6, 3.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(18, -3 + Math.cos(time * 20) * 2, 6, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glowing orange cartoon pumpkin sphere
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(0, -28, 19, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pumpkin ribs
+      ctx.strokeStyle = '#c2410c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, -28, 9, 18, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Silly glowing yellow comic eyes & grin
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-11, -33);
+      ctx.lineTo(-4, -30);
+      ctx.lineTo(-9, -26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(11, -33);
+      ctx.lineTo(4, -30);
+      ctx.lineTo(9, -26);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Green stem
+      ctx.fillStyle = '#22c55e';
+      roundRect(ctx, -3, -51, 6, 7, 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (hz.type === 'barrier') {
+      // Tall yellow-and-black construction hazard barrier with blinking red warning beacon!
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.2;
+
+      // Support legs
+      ctx.fillStyle = '#475569';
+      roundRect(ctx, -20, -48, 8, 48, 3);
+      ctx.fill();
+      ctx.stroke();
+      roundRect(ctx, 12, -48, 8, 48, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      // Yellow/black caution plank
+      ctx.fillStyle = '#facc15';
+      roundRect(ctx, -26, -50, 52, 22, 5);
+      ctx.fill();
+      ctx.save();
+      ctx.beginPath();
+      roundRect(ctx, -26, -50, 52, 22, 5);
+      ctx.clip();
+      ctx.fillStyle = INK;
+      for (let sx = -26; sx < 32; sx += 16) {
+        ctx.beginPath();
+        ctx.moveTo(sx, -50);
+        ctx.lineTo(sx + 8, -50);
+        ctx.lineTo(sx + 2, -28);
+        ctx.lineTo(sx - 6, -28);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      roundRect(ctx, -26, -50, 52, 22, 5);
+      ctx.stroke();
+
+      // Blinking red warning beacon on top!
+      const blink = Math.sin(time * 12) > 0;
+      if (blink) {
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+        ctx.beginPath();
+        ctx.arc(0, -58, 15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = blink ? '#ef4444' : '#991b1b';
+      ctx.beginPath();
+      ctx.arc(0, -57, 8, Math.PI, 0);
+      ctx.lineTo(8, -50);
+      ctx.lineTo(-8, -50);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     } else if (hz.type === 'robot') {
       // Silly hovering cartoon robot with spinning propeller hat!
       ctx.strokeStyle = INK;
@@ -1278,7 +1426,7 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(-4, -38);
     ctx.rotate(0.14); // Leaning joyfully forward into the wind!
-    const riderScale = player.hasSuit ? 0.78 : 0.82;
+    const riderScale = player.hasSuit ? 0.64 : 0.82;
     ctx.scale(riderScale, riderScale);
     drawHeroCharacter(ctx, {
       character: player.character,
@@ -1428,22 +1576,22 @@ export function drawHeroCharacter(ctx, opts) {
   const { character, hasSuit, runCycle, inAir, swinging, time = 0, stumbling = false, vy = 0, riding = false } = opts;
 
   if (hasSuit) {
-    // Distinct superhero suit forms (NEVER draw plain boy sprite underneath!)
+    // Distinct superhero suit forms — grow unmistakably taller & more powerful than boy sprites!
     if (character === 'xavier') {
       const hasVenomRig = Boolean(getReadySprite('venomRig'));
       const venomImg = getReadySprite('venom');
       if (hasVenomRig || venomImg) {
-        drawAnimatedVenomSprite(ctx, venomImg, 122, runCycle, inAir, swinging, vy, time, riding);
+        drawAnimatedVenomSprite(ctx, venomImg, 152, runCycle, inAir, swinging, vy, time, riding);
         return;
       }
       ctx.save();
-      ctx.scale(1.16, 1.16);
+      ctx.scale(1.42, 1.42);
       drawVenomXavier(ctx, runCycle, inAir, swinging, time);
       ctx.restore();
       return;
     }
     ctx.save();
-    ctx.scale(1.16, 1.16);
+    ctx.scale(1.44, 1.44);
     drawSpiderIsaac(ctx, runCycle, inAir, swinging);
     ctx.restore();
     return;

@@ -137,24 +137,28 @@ export class Player {
     // Super Daisy 30-second flying ride mode!
     this.ridingDaisy = false;
     this.daisyRideTimer = 0;
+
+    // 3 Kid-Friendly Hearts (suit acts as extra armor protecting your hearts!)
+    this.maxHearts = 3;
+    this.hearts = 3;
   }
 
   get width() {
     if (this.ridingDaisy) return 96;
     if (this.character === 'xavier') {
-      return this.hasSuit ? 72 : 58;
+      return this.hasSuit ? 88 : 58;
     }
-    return this.hasSuit ? 64 : 66;
+    return this.hasSuit ? 76 : 66;
   }
 
   get height() {
-    if (this.ridingDaisy) return 118;
+    if (this.ridingDaisy) return 124;
     if (this.character === 'xavier') {
-      // Powerful hulking Venom-Xavier is significantly larger than 4yo Xavier (96px sprite)
-      return this.hasSuit ? 116 : 96;
+      // Venom-Xavier grows dramatically taller & hulking (~148px vs 96px boy Xavier!)
+      return this.hasSuit ? 148 : 96;
     }
-    // 7yo Isaac is ~18.75% taller than Xavier (114px sprite)
-    return this.hasSuit ? 118 : 114;
+    // Spider-Isaac grows noticeably taller & athletic (~146px vs 114px boy Isaac!)
+    return this.hasSuit ? 146 : 114;
   }
 
   getHitbox() {
@@ -622,7 +626,7 @@ export class Hazard {
     this.x = x;
     this.y = y;
     this.baseY = y;
-    this.type = type; // 'cone' | 'robot' | 'puddle'
+    this.type = type; // 'cone' | 'robot' | 'puddle' | 'barrel' | 'drone' | 'barrier'
     this.phase = Math.random() * Math.PI * 2;
     this.hit = false;
     this.knockedAway = false;
@@ -633,10 +637,19 @@ export class Hazard {
 
   getHitbox() {
     if (this.type === 'cone') {
-      return { x: this.x - 16, y: this.y - 38, w: 32, h: 38 };
+      return { x: this.x - 16, y: this.y - 40, w: 32, h: 40 };
     }
     if (this.type === 'robot') {
       return { x: this.x - 20, y: this.y - 46, w: 40, h: 42 };
+    }
+    if (this.type === 'barrel') {
+      return { x: this.x - 20, y: this.y - 44, w: 40, h: 44 };
+    }
+    if (this.type === 'drone') {
+      return { x: this.x - 22, y: this.y - 42, w: 44, h: 38 };
+    }
+    if (this.type === 'barrier') {
+      return { x: this.x - 22, y: this.y - 58, w: 44, h: 58 };
     }
     // puddle
     return { x: this.x - 32, y: this.y - 16, w: 64, h: 16 };
@@ -657,6 +670,21 @@ export class Hazard {
       this.rot += dt * 11;
       return;
     }
+
+    if (this.type === 'barrel') {
+      // Rolls left slightly faster than the rooftop with cartoon spin!
+      this.x -= (speed + 78) * dt;
+      this.rot -= dt * 7.5;
+      return;
+    }
+
+    if (this.type === 'drone') {
+      // Hovering pumpkin-glider drone flies slightly faster & bobs in mid-air!
+      this.x -= (speed + 52) * dt;
+      this.y = this.baseY - 78 + Math.sin(this.phase * 1.15) * 20;
+      return;
+    }
+
     this.x -= speed * dt;
     if (this.type === 'robot') {
       // Gently hovers at jumpable rooftop height
@@ -917,6 +945,8 @@ export class WorldSpawner {
     this._spawnCollectibleArc(collectibles, 460, groundBaseY - 56, 5, 68, 72);
 
     if (includeGameplayObjects) {
+      // Spawn a friendly starter cone near the right half of rooftop #1 so jumping starts right away!
+      hazards.push(new Hazard(firstRoof.x + firstRoof.w - 175, groundBaseY, 'cone'));
       // Spawn the first Hero Power-Up right on rooftop #2 so Xavier/Isaac transform fast!
       this.powerUpCooldown = 0;
       // Spawn a Glowing Dog Bone on rooftop #3 so kids can try riding Flying Super Daisy soon!
@@ -976,7 +1006,7 @@ export class WorldSpawner {
 
     // Difficulty-scaled gaps & rooftop heights (still fair and joyful for kids!)
     const gap = levelConfig.gapMin + Math.random() * (levelConfig.gapMax - levelConfig.gapMin);
-    const width = 480 + Math.random() * 340;
+    const width = 490 + Math.random() * 350;
 
     const minY = groundBaseY - Math.min(110, 70 + (levelConfig.level - 1) * 14);
     const maxY = groundBaseY + 35;
@@ -998,13 +1028,13 @@ export class WorldSpawner {
     // Spawn Hero Power-Up OR Glowing Dog Bone Power-Up (Ride Super Daisy for 30s!)
     let spawnedPowerUp = false;
     if (this.powerUpCooldown <= 0) {
-      const px = roof.x + Math.min(180, roof.w * 0.28);
+      const px = roof.x + Math.min(165, roof.w * 0.25);
       const py = ridingDaisy ? Math.max(175, roof.y - 195) : roof.y - 78;
       powerUps.push(new PowerUp(px, py, character, 'suit'));
       spawnedPowerUp = true;
       this.powerUpCooldown = playerHasSuit ? 14.0 : 5.5;
     } else if (!ridingDaisy && (this.boneCooldown <= 0 || this.rooftopCount === 3)) {
-      const px = roof.x + Math.min(200, roof.w * 0.34);
+      const px = roof.x + Math.min(180, roof.w * 0.28);
       const py = roof.y - 88;
       powerUps.push(new PowerUp(px, py, character, 'bone'));
       spawnedPowerUp = true;
@@ -1026,28 +1056,42 @@ export class WorldSpawner {
       collectibles.push(new Collectible(gx, roof.y - 135, gType === 'afl' ? 'footy' : 'basketball'));
     }
 
-    // Spawn friendly cartoon hazards (harder levels occasionally add a second spaced hazard!)
-    const hazardSafeStart = spawnedPowerUp ? roof.x + 275 : roof.x + 145;
-    const hazardSafeEnd = spawnedGoal ? roof.x + roof.w - 230 : roof.x + roof.w - 115;
+    // Spawn lively varied cartoon obstacles (cones, robots, puddles, rolling barrels, zap barriers, pumpkin drones!)
+    const hazardSafeStart = spawnedPowerUp ? roof.x + 250 : roof.x + 125;
+    const hazardSafeEnd = spawnedGoal ? roof.x + roof.w - 220 : roof.x + roof.w - 95;
     const hazardSpan = hazardSafeEnd - hazardSafeStart;
 
-    if (hazardSpan >= 70) {
-      const types = ['cone', 'robot', 'puddle'];
-      if (hazardSpan >= 285 && Math.random() < levelConfig.doubleHazardChance) {
-        const hx1 = hazardSafeStart + 45;
-        const hx2 = hazardSafeEnd - 45;
-        hazards.push(new Hazard(hx1, roof.y, types[Math.floor(Math.random() * types.length)]));
-        hazards.push(new Hazard(hx2, roof.y, types[Math.floor(Math.random() * types.length)]));
-        this._spawnCollectibleArc(collectibles, hx1 - 58, roof.y - 54, 3, 58, 86, partyActive);
-        this._spawnCollectibleArc(collectibles, hx2 - 58, roof.y - 54, 3, 58, 86, partyActive);
+    const groundTypes = ['cone', 'robot', 'puddle', 'barrel', 'barrier'];
+    const allTypes = ['cone', 'robot', 'puddle', 'barrel', 'barrier', 'drone'];
+    const pickHazard = (pool) => pool[Math.floor(Math.random() * pool.length)];
+
+    if (hazardSpan >= 55) {
+      const multiChance = Math.min(0.88, 0.35 + levelConfig.doubleHazardChance);
+      if (hazardSpan >= 440 && levelConfig.level >= 2 && Math.random() < 0.45) {
+        // 3 nicely spaced obstacles on long higher-level rooftops!
+        const xs = [hazardSafeStart + 40, hazardSafeStart + hazardSpan * 0.5, hazardSafeEnd - 40];
+        for (const hx of xs) {
+          hazards.push(new Hazard(hx, roof.y, pickHazard(allTypes)));
+          this._spawnCollectibleArc(collectibles, hx - 54, roof.y - 56, 3, 54, 88, partyActive);
+        }
+      } else if (hazardSpan >= 245 && Math.random() < multiChance) {
+        // 2 well-spaced obstacles!
+        const hx1 = hazardSafeStart + 40;
+        const hx2 = hazardSafeEnd - 40;
+        hazards.push(new Hazard(hx1, roof.y, pickHazard(groundTypes)));
+        hazards.push(new Hazard(hx2, roof.y, pickHazard(allTypes)));
+        this._spawnCollectibleArc(collectibles, hx1 - 56, roof.y - 56, 3, 56, 88, partyActive);
+        this._spawnCollectibleArc(collectibles, hx2 - 56, roof.y - 56, 3, 56, 88, partyActive);
       } else {
-        const hx = hazardSafeStart + hazardSpan * (0.3 + Math.random() * 0.45);
-        const hType = types[Math.floor(Math.random() * types.length)];
-        hazards.push(new Hazard(hx, roof.y, hType));
-        this._spawnCollectibleArc(collectibles, hx - 68, roof.y - 54, 3, 68, 88, partyActive);
+        const hx = hazardSafeStart + hazardSpan * (0.28 + Math.random() * 0.44);
+        hazards.push(new Hazard(hx, roof.y, pickHazard(allTypes)));
+        this._spawnCollectibleArc(collectibles, hx - 66, roof.y - 56, 3, 66, 92, partyActive);
       }
     } else {
-      // No hazard on this section: fill with a joyful arc of goodies
+      // Narrow leftover stretch: still spawn a fun hovering drone overhead or collectible arc
+      if (Math.random() < 0.55) {
+        hazards.push(new Hazard(roof.x + roof.w * 0.55, roof.y, 'drone'));
+      }
       this._spawnCollectibleArc(
         collectibles,
         roof.x + 110,

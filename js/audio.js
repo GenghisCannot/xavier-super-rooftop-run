@@ -458,6 +458,14 @@ class SoundEngine {
     this._noise('highpass', 1700, 750, 1.4, 0.12, 0.22, 0.34);
     this._noise('highpass', 2100, 950, 1.4, 0.14, 0.24, 0.62);
   }
+
+  playRunOver() {
+    // Warm, playful cartoon "great try!" cadence (never scary for a 4-year-old!)
+    this._tone('triangle', 523.25, 440, 0.18, 0.22, 0);
+    this._tone('triangle', 440, 392, 0.18, 0.2, 0.16);
+    this._tone('triangle', 392, 329.63, 0.28, 0.22, 0.32);
+    this._tone('sine', 261.63, 261.63, 0.35, 0.16, 0.52);
+  }
 }
 
 export const soundEngine = new SoundEngine();

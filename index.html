@@ -32,7 +32,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/style.css?v=5" />
+  <link rel="stylesheet" href="css/style.css?v=6" />
 </head>
 <body>
   <main id="gameRoot" class="game-root">
@@ -142,8 +142,13 @@
         </div>
       </div>
 
-      <!-- Score & Hero Status Badge -->
+      <!-- Hearts, Hero Status & Score -->
       <div class="hud-right">
+        <div id="heartsPill" class="hearts-pill" aria-label="Hearts remaining" data-hearts="3">
+          <span class="heart-icon" aria-hidden="true">❤️</span>
+          <span class="heart-icon" aria-hidden="true">❤️</span>
+          <span class="heart-icon" aria-hidden="true">❤️</span>
+        </div>
         <div id="heroStatusBadge" class="hero-status-badge" aria-label="Hero status">
           <canvas id="heroStatusCanvas" width="44" height="44"></canvas>
         </div>
@@ -341,6 +346,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/main.js?v=5"></script>
+  <script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>
