@@ -1,0 +1,1899 @@
+/**
+ * Saturday-Morning Cartoon / Comic-Book Canvas Renderer
+ * -----------------------------------------------------
+ * Renders all visuals procedurally on HTML5 Canvas 2D with bold comic ink
+ * outlines, cel-shaded highlights, expressive character animation, and rich
+ * parallax cityscapes — zero external image assets required.
+ */
+
+const INK = '#1a1a2e';
+
+export class GameRenderer {
+  constructor() {
+    this.clouds = Array.from({ length: 7 }, (_, i) => ({
+      x: i * 240 + Math.random() * 90,
+      y: 65 + (i % 3) * 58,
+      scale: 0.72 + (i % 4) * 0.16,
+      speed: 14 + (i % 3) * 8,
+    }));
+
+    this.farBuildings = Array.from({ length: 18 }, (_, i) => ({
+      x: i * 115,
+      w: 75 + ((i * 37) % 55),
+      h: 150 + ((i * 73) % 190),
+      color: i % 3 === 0 ? '#7dd3fc' : i % 3 === 1 ? '#93c5fd' : '#bae6fd',
+      hasSpire: i % 4 === 0,
+    }));
+
+    this.midBuildings = Array.from({ length: 14 }, (_, i) => ({
+      x: i * 165,
+      w: 110 + ((i * 43) % 65),
+      h: 120 + ((i * 59) % 150),
+      color: i % 3 === 0 ? '#60a5fa' : i % 3 === 1 ? '#38bdf8' : '#818cf8',
+    }));
+
+    this.blimpX = 760;
+  }
+
+  render(ctx, state) {
+    const {
+      worldWidth,
+      worldHeight,
+      time,
+      scrollDistance,
+      partyActive,
+      rooftops,
+      goals,
+      hazards,
+      collectibles,
+      powerUps,
+      player,
+      daisy,
+      particles,
+      tapRipples,
+      popups,
+    } = state;
+
+    ctx.save();
+
+    // 1. Vibrant Daytime Sky (shifts into festive rainbow glow during Birthday Blast)
+    this._drawSky(ctx, worldWidth, worldHeight, time, partyActive);
+
+    // 2. Parallax Sun, Clouds, Birthday Blimp & Comic City Skyline
+    this._drawSunAndClouds(ctx, worldWidth, time, scrollDistance);
+    this._drawBirthdayBlimp(ctx, worldWidth, time);
+    this._drawParallaxSkyline(ctx, worldWidth, worldHeight, scrollDistance);
+
+    // 3. Rooftops (bright comic buildings)
+    for (const roof of rooftops) {
+      if (roof.x + roof.w < -120 || roof.x > worldWidth + 120) continue;
+      this._drawRooftop(ctx, roof, worldHeight, time);
+    }
+
+    // 4. Rooftop Sports Goals (back layer behind player)
+    for (const goal of goals) {
+      if (goal.x < -140 || goal.x > worldWidth + 140) continue;
+      this._drawGoalStructure(ctx, goal, time);
+    }
+
+    // 5. Hazards (friendly cartoon cones, hovering robots, puddles)
+    for (const hz of hazards) {
+      if (hz.x < -120 || hz.x > worldWidth + 160) continue;
+      this._drawHazard(ctx, hz, time);
+    }
+
+    // 6. Collectibles (AFL Footies, Basketballs, Pizza Slices)
+    for (const item of collectibles) {
+      if (item.collected || item.x < -60 || item.x > worldWidth + 60) continue;
+      this._drawCollectible(ctx, item, time);
+    }
+
+    // 7. Hero Power-Ups (Black Symbiote Goo Orb / Red & Blue Spider Emblem)
+    for (const pu of powerUps) {
+      if (pu.collected || pu.x < -80 || pu.x > worldWidth + 80) continue;
+      this._drawPowerUp(ctx, pu, time);
+    }
+
+    // 8. Superhero Tendril Swing / Web-Sling line (drawn behind player hand)
+    if (player && player.hasSuit && player.swingTimer > 0) {
+      this._drawSwingLine(ctx, player, time);
+    }
+
+    // 9. Daisy the Dog Sidekick (with tiny superhero cape!)
+    if (daisy) {
+      drawDaisySprite(ctx, daisy.x, daisy.y, daisy.runCycle, daisy.tailPhase, daisy.barkTimer > 0, !daisy.grounded);
+    }
+
+    // 10. Player Character (Xavier / Venom-Xavier / Isaac / Spider-Isaac)
+    if (player) {
+      this._drawPlayer(ctx, player, time, partyActive);
+    }
+
+    // 11. Particles (symbiote goo, spider webs, confetti, fireworks, rainbow stars)
+    for (const p of particles) {
+      this._drawParticle(ctx, p);
+    }
+
+    // 12. Animated Touch / Tap Ripples
+    for (const r of tapRipples) {
+      this._drawTapRipple(ctx, r);
+    }
+
+    // 13. Floating Comic Action Popups
+    for (const pop of popups) {
+      this._drawComicPopup(ctx, pop);
+    }
+
+    ctx.restore();
+  }
+
+  _drawSky(ctx, w, h, time, partyActive) {
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    if (partyActive) {
+      const shift = Math.sin(time * 5) * 14;
+      grad.addColorStop(0, `hsl(${200 + shift}, 92%, 56%)`);
+      grad.addColorStop(0.55, `hsl(${46 + shift * 0.5}, 96%, 72%)`);
+      grad.addColorStop(1, '#fecdd3');
+    } else {
+      grad.addColorStop(0, '#0284c7');
+      grad.addColorStop(0.52, '#38bdf8');
+      grad.addColorStop(0.85, '#bae6fd');
+      grad.addColorStop(1, '#fef9c3');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle celebratory sunburst rays during Birthday Blast!
+    if (partyActive) {
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.35);
+      ctx.rotate(time * 0.5);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      for (let i = 0; i < 12; i++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, Math.max(w, h) * 1.2, (i * Math.PI) / 6, (i * Math.PI) / 6 + Math.PI / 12);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawSunAndClouds(ctx, w, time, scrollDistance) {
+    // Cheerful cartoon sun in upper right
+    const sunX = w - 125;
+    const sunY = 105;
+    ctx.save();
+    ctx.translate(sunX, sunY);
+    ctx.rotate(time * 0.22);
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.45)';
+    for (let i = 0; i < 10; i++) {
+      ctx.rotate((Math.PI * 2) / 10);
+      ctx.beginPath();
+      ctx.moveTo(-10, -52);
+      ctx.lineTo(0, -78);
+      ctx.lineTo(10, -52);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 44, 0, Math.PI * 2);
+    ctx.fillStyle = '#facc15';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#f59e0b';
+    ctx.stroke();
+    // Sun highlight
+    ctx.beginPath();
+    ctx.arc(sunX - 13, sunY - 13, 12, 0, Math.PI * 2);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fill();
+    ctx.restore();
+
+    // Fluffy cartoon clouds
+    const span = w + 320;
+    for (const c of this.clouds) {
+      const cx = ((c.x - scrollDistance * 0.06 - time * c.speed) % span + span) % span - 140;
+      const cy = c.y;
+      const s = c.scale;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(s, s);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = 'rgba(26, 26, 46, 0.22)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(-28, 8, 22, 0, Math.PI * 2);
+      ctx.arc(0, -4, 30, 0, Math.PI * 2);
+      ctx.arc(32, 6, 24, 0, Math.PI * 2);
+      ctx.arc(54, 14, 17, 0, Math.PI * 2);
+      ctx.arc(-48, 16, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  _drawBirthdayBlimp(ctx, w, time) {
+    const span = w + 360;
+    const bx = ((this.blimpX - time * 26) % span + span) % span - 180;
+    const by = 148 + Math.sin(time * 1.8) * 9;
+
+    ctx.save();
+    ctx.translate(bx, by);
+
+    // Tail fins
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(42, -8);
+    ctx.lineTo(66, -24);
+    ctx.lineTo(62, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(42, 8);
+    ctx.lineTo(66, 22);
+    ctx.lineTo(62, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Gondola
+    ctx.fillStyle = '#facc15';
+    roundRect(ctx, -16, 18, 32, 11, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Main blimp body
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 54, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Festive racing stripe
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 50, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // "4!" birthday badge on blimp
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(-6, 0, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#dc2626';
+    ctx.font = '700 17px Fredoka, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('4!', -6, 1);
+
+    ctx.restore();
+  }
+
+  _drawParallaxSkyline(ctx, w, h, scrollDistance) {
+    // Far pastel skyline
+    const farSpan = 18 * 115;
+    const farOffset = (scrollDistance * 0.12) % farSpan;
+    for (let repeat = 0; repeat < 2; repeat++) {
+      for (const b of this.farBuildings) {
+        const bx = b.x - farOffset + repeat * farSpan;
+        if (bx + b.w < -20 || bx > w + 20) continue;
+        const by = h - b.h - 40;
+        ctx.fillStyle = b.color;
+        ctx.fillRect(bx, by, b.w, b.h + 60);
+        if (b.hasSpire) {
+          ctx.beginPath();
+          ctx.moveTo(bx + b.w * 0.35, by);
+          ctx.lineTo(bx + b.w * 0.5, by - 38);
+          ctx.lineTo(bx + b.w * 0.65, by);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+    }
+
+    // Mid cartoon skyline
+    const midSpan = 14 * 165;
+    const midOffset = (scrollDistance * 0.26) % midSpan;
+    for (let repeat = 0; repeat < 2; repeat++) {
+      for (const b of this.midBuildings) {
+        const bx = b.x - midOffset + repeat * midSpan;
+        if (bx + b.w < -20 || bx > w + 20) continue;
+        const by = h - b.h - 15;
+        ctx.fillStyle = b.color;
+        ctx.globalAlpha = 0.55;
+        ctx.fillRect(bx, by, b.w, b.h + 40);
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = '#fef9c3';
+        for (let wy = by + 18; wy < h - 30; wy += 28) {
+          for (let wx = bx + 14; wx < bx + b.w - 22; wx += 26) {
+            ctx.fillRect(wx, wy, 12, 14);
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  _drawRooftop(ctx, roof, worldHeight, time) {
+    const p = roof.palette;
+    const buildingHeight = Math.max(200, worldHeight - roof.y + 80);
+
+    // Optional background rooftop decorations (water tower, antenna, birthday balloons)
+    if (roof.hasWaterTower) {
+      const tx = roof.x + roof.w * 0.25;
+      ctx.save();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.5;
+      // Legs
+      ctx.beginPath();
+      ctx.moveTo(tx - 20, roof.y);
+      ctx.lineTo(tx - 14, roof.y - 36);
+      ctx.moveTo(tx + 20, roof.y);
+      ctx.lineTo(tx + 14, roof.y - 36);
+      ctx.stroke();
+      // Wooden barrel tank
+      ctx.fillStyle = '#d97706';
+      roundRect(ctx, tx - 24, roof.y - 78, 48, 44, 6);
+      ctx.fill();
+      ctx.stroke();
+      // Conical cap
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath();
+      ctx.moveTo(tx - 28, roof.y - 76);
+      ctx.lineTo(tx, roof.y - 98);
+      ctx.lineTo(tx + 28, roof.y - 76);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (roof.hasBalloons) {
+      const bx = roof.x + 42;
+      const colors = ['#ef4444', '#facc15', '#22c55e'];
+      ctx.save();
+      for (let i = 0; i < 3; i++) {
+        const sway = Math.sin(time * 2.5 + i * 1.4 + roof.decorSeed) * 8;
+        const xOff = (i - 1) * 18 + sway;
+        const yOff = -58 - (i === 1 ? 16 : 0);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bx, roof.y);
+        ctx.quadraticCurveTo(bx + xOff * 0.5, roof.y - 26, bx + xOff, roof.y + yOff);
+        ctx.stroke();
+
+        ctx.fillStyle = colors[i];
+        ctx.beginPath();
+        ctx.ellipse(bx + xOff, roof.y + yOff, 12, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.beginPath();
+        ctx.ellipse(bx + xOff - 4, roof.y + yOff - 5, 3, 5, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Main building facade
+    ctx.save();
+    ctx.fillStyle = p.wall;
+    ctx.fillRect(roof.x, roof.y, roof.w, buildingHeight);
+
+    // Side shadow strip for crisp comic depth
+    ctx.fillStyle = p.shade;
+    ctx.fillRect(roof.x + roof.w - 22, roof.y, 22, buildingHeight);
+
+    // Cheerful cartoon windows
+    const padX = 28;
+    const stepX = 52;
+    const stepY = 46;
+    for (let wy = roof.y + 38; wy < worldHeight + 20; wy += stepY) {
+      let col = 0;
+      for (let wx = roof.x + padX; wx < roof.x + roof.w - 46; wx += stepX) {
+        const lit = (col + Math.floor(wy / stepY) + roof.decorSeed) % 3 !== 0;
+        ctx.fillStyle = lit ? p.windowLit : p.windowDark;
+        roundRect(ctx, wx, wy, 26, 28, 5);
+        ctx.fill();
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+        col++;
+      }
+    }
+
+    // Thick comic building outline
+    ctx.lineWidth = 4.5;
+    ctx.strokeStyle = INK;
+    ctx.strokeRect(roof.x, roof.y, roof.w, buildingHeight);
+
+    // Bright unmistakable rooftop running ledge!
+    ctx.fillStyle = p.ledge;
+    roundRect(ctx, roof.x - 6, roof.y - 4, roof.w + 12, 22, 8);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = INK;
+    ctx.stroke();
+
+    // Top highlight on ledge
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.fillRect(roof.x + 6, roof.y, roof.w - 12, 5);
+
+    ctx.restore();
+  }
+
+  _drawGoalStructure(ctx, goal, time) {
+    ctx.save();
+    const x = goal.x;
+    const y = goal.y;
+
+    if (goal.type === 'hoop') {
+      // Rooftop Basketball Hoop
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+
+      // Support pole
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(x + 22, y - 160, 12, 160);
+      ctx.strokeRect(x + 22, y - 160, 12, 160);
+
+      // Backboard
+      ctx.fillStyle = '#ffffff';
+      roundRect(ctx, x + 8, y - 182, 28, 66, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Red inner square on backboard
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 12, y - 162, 16, 28);
+
+      // Swishing net
+      const swish = goal.celebrateTimer > 0 ? Math.sin(time * 28) * 9 : Math.sin(time * 3) * 1.5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(x - 42, y - 132);
+      ctx.lineTo(x - 32 + swish, y - 92);
+      ctx.lineTo(x - 4 + swish, y - 92);
+      ctx.lineTo(x + 8, y - 132);
+      // Cross hatch
+      ctx.moveTo(x - 30, y - 132);
+      ctx.lineTo(x - 14 + swish, y - 92);
+      ctx.moveTo(x - 12, y - 132);
+      ctx.lineTo(x - 24 + swish, y - 92);
+      ctx.stroke();
+
+      // Orange rim
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - 44, y - 132);
+      ctx.lineTo(x + 10, y - 132);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#f97316';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x - 44, y - 132);
+      ctx.lineTo(x + 10, y - 132);
+      ctx.stroke();
+
+      if (goal.scored) {
+        ctx.fillStyle = '#facc15';
+        drawStarShape(ctx, x - 18, y - 196, 5, 16, 7);
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+      }
+    } else {
+      // Iconic Australian Rules (AFL) 4 White Goalposts!
+      const posts = [
+        { dx: -44, h: 112, w: 9, pad: '#2563eb' },
+        { dx: -16, h: 174, w: 11, pad: '#ef4444' },
+        { dx: 16, h: 174, w: 11, pad: '#ef4444' },
+        { dx: 44, h: 112, w: 9, pad: '#2563eb' },
+      ];
+
+      ctx.lineWidth = 3.2;
+      ctx.strokeStyle = INK;
+
+      for (const post of posts) {
+        const px = x + post.dx - post.w * 0.5;
+        // White goalpost
+        ctx.fillStyle = '#ffffff';
+        roundRect(ctx, px, y - post.h, post.w, post.h, 4);
+        ctx.fill();
+        ctx.stroke();
+        // Protective base pad
+        ctx.fillStyle = post.pad;
+        roundRect(ctx, px - 2, y - 34, post.w + 4, 34, 4);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Waving white goal flags when scored!
+      if (goal.scored) {
+        const wave = Math.sin(time * 18) * 6;
+        for (const side of [-1, 1]) {
+          const fx = x + side * 16;
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.moveTo(fx, y - 172);
+          ctx.lineTo(fx + side * 34, y - 162 + wave);
+          ctx.lineTo(fx, y - 148);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _drawHazard(ctx, hz, time) {
+    ctx.save();
+    ctx.translate(hz.x, hz.y);
+    if (hz.knockedAway) {
+      ctx.rotate(hz.rot);
+    }
+
+    if (hz.type === 'cone') {
+      // Bouncy goofy cartoon traffic cone with googly eyes!
+      const bounce = 1 + Math.sin(hz.phase) * 0.08;
+      ctx.scale(2 - bounce, bounce);
+
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.2;
+
+      // Base
+      ctx.fillStyle = '#ea580c';
+      roundRect(ctx, -23, -10, 46, 10, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cone body
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(-18, -10);
+      ctx.lineTo(-6, -46);
+      ctx.lineTo(6, -46);
+      ctx.lineTo(18, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Reflective white stripe
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(-13, -23);
+      ctx.lineTo(-9, -34);
+      ctx.lineTo(9, -34);
+      ctx.lineTo(13, -23);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Googly eyes!
+      drawGooglyEye(ctx, -6, -28, 4.8, Math.sin(time * 6) * 1.4, 0);
+      drawGooglyEye(ctx, 6, -28, 4.8, Math.cos(time * 6) * 1.4, 0);
+    } else if (hz.type === 'robot') {
+      // Silly hovering cartoon robot with spinning propeller hat!
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3.2;
+
+      // Spinning propeller on top
+      const propW = 10 + Math.abs(Math.cos(time * 24)) * 22;
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(0, -56, propW, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -54);
+      ctx.lineTo(0, -45);
+      ctx.stroke();
+
+      // Round teal robot body
+      ctx.fillStyle = '#14b8a6';
+      roundRect(ctx, -23, -46, 46, 38, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      // Visor face
+      ctx.fillStyle = '#fef9c3';
+      roundRect(ctx, -16, -38, 32, 18, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Silly mismatched eyes
+      drawGooglyEye(ctx, -7, -29, 4.6, 1, 0);
+      drawGooglyEye(ctx, 7, -29, 3.8, -1, 0);
+
+      // Goofy zig-zag smile
+      ctx.beginPath();
+      ctx.moveTo(-8, -15);
+      ctx.lineTo(-3, -12);
+      ctx.lineTo(3, -15);
+      ctx.lineTo(8, -12);
+      ctx.stroke();
+
+      // Little hover puff underneath
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath();
+      ctx.arc(-8, -2 + Math.sin(time * 16) * 3, 5, 0, Math.PI * 2);
+      ctx.arc(8, -1 + Math.cos(time * 16) * 3, 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Splishy blue rooftop puddle with tiny yellow rubber ducky!
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 3;
+      ctx.fillStyle = '#0ea5e9';
+      ctx.beginPath();
+      ctx.ellipse(0, -4, 38, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Water shine ripples
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(-8, -5, 16 + Math.sin(time * 6) * 3, 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Tiny cute rubber ducky bobbing in the puddle!
+      const bob = Math.sin(time * 5 + hz.phase) * 2.5;
+      ctx.save();
+      ctx.translate(14, -12 + bob);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 9, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-4, -4, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Orange beak
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(-9, -4);
+      ctx.lineTo(-14, -2);
+      ctx.lineTo(-9, -1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  _drawCollectible(ctx, item, time) {
+    ctx.save();
+    ctx.translate(item.x, item.y);
+
+    // Warm cheerful comic halo
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.36)';
+    ctx.beginPath();
+    ctx.arc(0, 0, item.radius + 7 + Math.sin(time * 7 + item.phase) * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+
+    if (item.type === 'footy') {
+      // Classic Red Sherrin AFL Footy!
+      ctx.rotate(-0.35 + Math.sin(time * 4 + item.phase) * 0.14);
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 21, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glossy highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(-4, -5, 11, 3.5, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+
+      // White AFL laces
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-9, 0);
+      ctx.lineTo(9, 0);
+      for (let lx = -6; lx <= 6; lx += 4) {
+        ctx.moveTo(lx, -3.5);
+        ctx.lineTo(lx, 3.5);
+      }
+      ctx.stroke();
+    } else if (item.type === 'basketball') {
+      // Bright Orange Basketball!
+      ctx.rotate(time * 2 + item.phase);
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Black basketball seams
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-17, 0);
+      ctx.lineTo(17, 0);
+      ctx.moveTo(0, -17);
+      ctx.lineTo(0, 17);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-15, 0, 13, -0.75, 0.75);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(15, 0, 13, Math.PI - 0.75, Math.PI + 0.75);
+      ctx.stroke();
+
+      // Shine
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      ctx.beginPath();
+      ctx.arc(-6, -6, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Cheesy Pepperoni Pizza Slice!
+      ctx.rotate(Math.sin(time * 4 + item.phase) * 0.16);
+      // Cheese triangle
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(0, 20);
+      ctx.lineTo(-18, -14);
+      ctx.lineTo(18, -14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Golden crust
+      ctx.fillStyle = '#d97706';
+      roundRect(ctx, -20, -20, 40, 10, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pepperoni circles
+      ctx.fillStyle = '#ef4444';
+      ctx.lineWidth = 2;
+      for (const [px, py] of [[-6, -4], [6, -3], [0, 7]]) {
+        ctx.beginPath();
+        ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _drawPowerUp(ctx, pu, time) {
+    ctx.save();
+    ctx.translate(pu.x, pu.y);
+
+    const pulse = 1 + Math.sin(time * 8 + pu.phase) * 0.1;
+
+    // Radiant superhero aura ring
+    ctx.save();
+    ctx.rotate(time * 2.2);
+    ctx.fillStyle = pu.character === 'xavier'
+      ? 'rgba(56, 189, 248, 0.35)'
+      : 'rgba(250, 204, 21, 0.42)';
+    drawStarShape(ctx, 0, 0, 8, 42 * pulse, 28 * pulse);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.scale(pulse, pulse);
+    if (pu.character === 'xavier') {
+      drawVenomIcon(ctx, 0, 0, 26, time);
+    } else {
+      drawSpiderIcon(ctx, 0, 0, 26);
+    }
+
+    ctx.restore();
+  }
+
+  _drawSwingLine(ctx, player, time) {
+    const handX = player.x + 14;
+    const handY = player.y - player.height * 0.62;
+    const ax = player.swingAnchorX;
+    const ay = player.swingAnchorY;
+
+    ctx.save();
+    if (player.character === 'xavier') {
+      // Swirling black Venom symbiote tendrils shooting up off-screen!
+      for (let t = -1; t <= 1; t++) {
+        ctx.beginPath();
+        ctx.moveTo(handX, handY);
+        const mx = (handX + ax) * 0.5 + Math.sin(time * 28 + t * 2) * 18 + t * 14;
+        const my = (handY + ay) * 0.5 + t * 10;
+        ctx.quadraticCurveTo(mx, my, ax + t * 26, ay);
+        ctx.lineWidth = t === 0 ? 9 : 4.5;
+        ctx.strokeStyle = '#18181b';
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        if (t === 0) {
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+          ctx.stroke();
+        }
+      }
+    } else {
+      // Iconic crisp white Spider-Man web-sling line!
+      ctx.beginPath();
+      ctx.moveTo(handX, handY);
+      ctx.lineTo(ax, ay);
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = INK;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      // Radial web puff at hand
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 * i) / 6;
+        ctx.beginPath();
+        ctx.moveTo(handX, handY);
+        ctx.lineTo(handX + Math.cos(a) * 16, handY + Math.sin(a) * 16);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  _drawPlayer(ctx, player, time, partyActive) {
+    // Classic Super Mario flashing invulnerability effect
+    if (player.invulnTimer > 0 && Math.floor(time * 16) % 2 === 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      this._renderHeroInner(ctx, player, time, partyActive);
+      ctx.restore();
+      return;
+    }
+    this._renderHeroInner(ctx, player, time, partyActive);
+  }
+
+  _renderHeroInner(ctx, player, time, partyActive) {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // Transform glow pop!
+    if (player.transformTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, player.transformTimer * 1.4);
+      ctx.fillStyle = player.character === 'xavier' ? '#38bdf8' : '#facc15';
+      drawStarShape(ctx, 0, -player.height * 0.5, 10, 68, 42);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Party rainbow aura
+    if (partyActive) {
+      ctx.save();
+      ctx.strokeStyle = `hsl(${(time * 320) % 360}, 95%, 60%)`;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.ellipse(0, -player.height * 0.5, player.width * 0.72, player.height * 0.58, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Stumble wobble or mid-air spin flip
+    if (player.stumbleTimer > 0) {
+      ctx.translate(0, -player.height * 0.5);
+      ctx.rotate(Math.sin(time * 36) * 0.28);
+      ctx.translate(0, player.height * 0.5);
+    } else if (player.spinAngle > 0) {
+      ctx.translate(0, -player.height * 0.5);
+      ctx.rotate(player.spinAngle);
+      ctx.translate(0, player.height * 0.5);
+    }
+
+    ctx.scale(player.squashX, player.squashY);
+
+    drawHeroCharacter(ctx, {
+      character: player.character,
+      hasSuit: player.hasSuit,
+      runCycle: player.runCycle,
+      inAir: !player.grounded,
+      swinging: player.swingTimer > 0,
+      time,
+      stumbling: player.stumbleTimer > 0,
+    });
+
+    ctx.restore();
+  }
+
+  _drawParticle(ctx, p) {
+    const alpha = Math.max(0, p.life / p.maxLife);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+
+    if (p.shape === 'star') {
+      ctx.fillStyle = p.color;
+      drawStarShape(ctx, 0, 0, 5, p.size, p.size * 0.48);
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    } else if (p.shape === 'confetti') {
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.size * 0.65, -p.size * 0.35, p.size * 1.3, p.size * 0.7);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = INK;
+      ctx.strokeRect(-p.size * 0.65, -p.size * 0.35, p.size * 1.3, p.size * 0.7);
+    } else if (p.shape === 'goo') {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.size, p.size * 0.65, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = p.color === '#ffffff' ? INK : '#3f3f46';
+      ctx.stroke();
+    } else if (p.shape === 'web') {
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-p.size, 0);
+      ctx.lineTo(p.size, 0);
+      ctx.moveTo(0, -p.size);
+      ctx.lineTo(0, p.size);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.size * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _drawTapRipple(ctx, r) {
+    const progress = 1 - r.life / r.maxLife;
+    const radius = 14 + progress * 58;
+    const alpha = Math.max(0, 1 - progress);
+
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = 5 * (1 - progress * 0.5);
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, radius * 0.62, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawComicPopup(ctx, pop) {
+    const progress = 1 - pop.life / pop.maxLife;
+    const scale = progress < 0.2 ? 0.6 + (progress / 0.2) * 0.55 : 1.15 - progress * 0.15;
+    const alpha = progress > 0.7 ? (1 - progress) / 0.3 : 1;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, alpha);
+    ctx.translate(pop.x, pop.y);
+    ctx.scale(scale, scale);
+
+    ctx.font = '700 28px Bangers, Impact, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const textW = Math.max(76, ctx.measureText(pop.text).width + 26);
+
+    ctx.fillStyle = pop.bgColor;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3.5;
+    roundRect(ctx, -textW * 0.5, -18, textW, 36, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = pop.textColor;
+    ctx.fillText(pop.text, 0, 2);
+    ctx.restore();
+  }
+}
+
+/* ==========================================================================
+   Shared Character & Icon Vector Art (Used in Game, Start Cards & HUD)
+   ========================================================================== */
+
+export function drawHeroCharacter(ctx, opts) {
+  const { character, hasSuit, runCycle, inAir, swinging, time = 0, stumbling = false } = opts;
+
+  if (hasSuit) {
+    if (character === 'xavier') {
+      drawVenomXavier(ctx, runCycle, inAir, swinging, time);
+    } else {
+      drawSpiderIsaac(ctx, runCycle, inAir, swinging);
+    }
+  } else if (character === 'xavier') {
+    drawBoyXavier(ctx, runCycle, inAir, stumbling);
+  } else {
+    drawBoyIsaac(ctx, runCycle, inAir, stumbling);
+  }
+}
+
+/**
+ * Xavier (4 years old): Shorter sprite, tousled wavy brown hair,
+ * red/white/green sporty jersey, big joyful smile!
+ */
+function drawBoyXavier(ctx, runCycle, inAir, stumbling) {
+  const stride = inAir ? 0.85 : Math.sin(runCycle);
+  const armSwing = inAir ? -1.0 : Math.sin(runCycle + Math.PI);
+  const bob = inAir ? 0 : Math.abs(Math.cos(runCycle)) * -4;
+
+  ctx.save();
+  ctx.translate(0, bob);
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = INK;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Back leg
+  drawLimb(ctx, -4, -24, -4 - stride * 12, -5, 9, '#f1c29b');
+  drawSneaker(ctx, -4 - stride * 12, -4, '#ef4444', '#ffffff');
+
+  // Back arm
+  drawLimb(ctx, 2, -46, 2 + armSwing * 13, -31, 7.5, '#f1c29b');
+
+  // Sporty shorts (forest green)
+  ctx.fillStyle = '#15803d';
+  roundRect(ctx, -13, -29, 26, 13, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Front leg
+  drawLimb(ctx, 4, -24, 4 + stride * 13, -5, 9, '#f1c29b');
+  drawSneaker(ctx, 4 + stride * 13, -4, '#ef4444', '#ffffff');
+
+  // Red / White / Green sporty jersey!
+  ctx.fillStyle = '#ffffff';
+  roundRect(ctx, -14, -52, 28, 26, 8);
+  ctx.fill();
+
+  // Top red stripe
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, -14, -52, 28, 26, 8);
+  ctx.clip();
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(-15, -52, 30, 9);
+  // Bottom green stripe
+  ctx.fillStyle = '#22c55e';
+  ctx.fillRect(-15, -35, 30, 10);
+  // Cute number "4" on white center band
+  ctx.fillStyle = INK;
+  ctx.font = '700 10px Fredoka, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('4', 2, -38.5);
+  ctx.restore();
+
+  // Re-stroke torso outline
+  roundRect(ctx, -14, -52, 28, 26, 8);
+  ctx.stroke();
+
+  // Front arm (with red sporty sleeve)
+  drawLimb(ctx, -2, -46, -2 - armSwing * 14, -31, 7.5, '#f1c29b');
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.arc(-2, -46, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute round 4-year-old head
+  ctx.fillStyle = '#f8cfa9';
+  ctx.beginPath();
+  ctx.arc(1, -64, 17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Tousled wavy brown hair! (Layered playful curls)
+  ctx.fillStyle = '#6b3e26';
+  ctx.beginPath();
+  ctx.moveTo(-16, -63);
+  ctx.quadraticCurveTo(-19, -78, -8, -81);
+  ctx.quadraticCurveTo(-2, -88, 6, -81);
+  ctx.quadraticCurveTo(16, -86, 18, -73);
+  ctx.quadraticCurveTo(22, -68, 15, -64);
+  ctx.quadraticCurveTo(10, -72, 2, -71);
+  ctx.quadraticCurveTo(-5, -75, -10, -68);
+  ctx.quadraticCurveTo(-14, -67, -16, -63);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Extra tousled wave curl highlight
+  ctx.strokeStyle = '#9a5b38';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(0, -76, 6, Math.PI * 1.1, Math.PI * 1.85);
+  ctx.stroke();
+
+  // Expressive face (facing right)
+  ctx.fillStyle = INK;
+  if (stumbling) {
+    // Goofy dizzy squint
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(4, -65);
+    ctx.lineTo(9, -62);
+    ctx.lineTo(4, -59);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(7, -64, 2.7, 0, Math.PI * 2);
+    ctx.arc(14, -64, 2.4, 0, Math.PI * 2);
+    ctx.fill();
+    // Eye sparkle
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(7.8, -65, 1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Rosy cheek + big birthday grin
+  ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(3, -58, 3.5, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(9, -58, 5, 0.15, Math.PI * 0.85);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Venom-Xavier: Slightly larger heroic frame, glossy black symbiote suit,
+ * expressive white Venom eyes, bold white spider emblem, playful grin & tendrils!
+ */
+function drawVenomXavier(ctx, runCycle, inAir, swinging, time) {
+  const stride = inAir ? 0.9 : Math.sin(runCycle);
+  const armSwing = swinging ? -1.4 : inAir ? -0.9 : Math.sin(runCycle + Math.PI);
+  const bob = inAir ? 0 : Math.abs(Math.cos(runCycle)) * -5;
+
+  ctx.save();
+  ctx.translate(0, bob);
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = '#09090b';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Wriggling black symbiote tendrils behind back!
+  for (let i = 0; i < 3; i++) {
+    const wave = Math.sin(time * 12 + i * 2.1) * 8;
+    ctx.beginPath();
+    ctx.moveTo(-10, -52 + i * 7);
+    ctx.quadraticCurveTo(-28, -62 + i * 8 + wave, -42, -52 + i * 10 - wave * 0.6);
+    ctx.lineWidth = 5 - i * 0.7;
+    ctx.strokeStyle = '#18181b';
+    ctx.stroke();
+  }
+
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = '#09090b';
+
+  // Back leg
+  drawLimb(ctx, -5, -30, -6 - stride * 16, -6, 12, '#18181b');
+  // Back arm
+  drawLimb(ctx, 5, -56, 8 + armSwing * 17, -38, 10, '#18181b');
+
+  // Front leg
+  drawLimb(ctx, 5, -30, 6 + stride * 16, -6, 12, '#18181b');
+
+  // Heroic broader Venom torso
+  ctx.fillStyle = '#18181b';
+  ctx.beginPath();
+  ctx.moveTo(-19, -62);
+  ctx.quadraticCurveTo(0, -68, 19, -62);
+  ctx.lineTo(15, -28);
+  ctx.lineTo(-15, -28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle glossy cyan-white rim highlight on suit
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-14, -58);
+  ctx.lineTo(-12, -36);
+  ctx.stroke();
+
+  // Bold WHITE Venom Spider Emblem on chest!
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.ellipse(2, -46, 5.5, 7, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(2 + side * 4, -49);
+    ctx.lineTo(2 + side * 12, -55);
+    ctx.moveTo(2 + side * 4, -46);
+    ctx.lineTo(2 + side * 13, -46);
+    ctx.moveTo(2 + side * 4, -43);
+    ctx.lineTo(2 + side * 12, -37);
+    ctx.stroke();
+  }
+
+  // Front arm (reaches up-right if swinging!)
+  ctx.strokeStyle = '#09090b';
+  if (swinging) {
+    drawLimb(ctx, 2, -55, 22, -76, 10, '#18181b');
+  } else {
+    drawLimb(ctx, -4, -55, -4 - armSwing * 17, -37, 10, '#18181b');
+  }
+
+  // Venom head
+  ctx.fillStyle = '#18181b';
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = '#09090b';
+  ctx.beginPath();
+  ctx.arc(2, -76, 19, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Expressive jagged WHITE Venom eyes!
+  ctx.fillStyle = '#ffffff';
+  // Left/inner eye
+  ctx.beginPath();
+  ctx.moveTo(-5, -82);
+  ctx.quadraticCurveTo(3, -86, 8, -76);
+  ctx.quadraticCurveTo(0, -73, -5, -82);
+  ctx.fill();
+  // Right/outer eye
+  ctx.beginPath();
+  ctx.moveTo(20, -83);
+  ctx.quadraticCurveTo(14, -85, 11, -76);
+  ctx.quadraticCurveTo(18, -74, 20, -83);
+  ctx.fill();
+
+  // Playful kid-friendly white toothy Venom grin
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(-1, -69);
+  ctx.quadraticCurveTo(10, -64, 19, -70);
+  ctx.quadraticCurveTo(10, -61, -1, -69);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
+ * Isaac (7 years old): Noticeably taller older brother sprite,
+ * cool sporty blue/white/red athletic outfit & energetic hair!
+ */
+function drawBoyIsaac(ctx, runCycle, inAir, stumbling) {
+  const stride = inAir ? 0.9 : Math.sin(runCycle);
+  const armSwing = inAir ? -1.0 : Math.sin(runCycle + Math.PI);
+  const bob = inAir ? 0 : Math.abs(Math.cos(runCycle)) * -5;
+
+  ctx.save();
+  ctx.translate(0, bob);
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = INK;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Taller legs (7-year-old proportions!)
+  drawLimb(ctx, -4, -34, -5 - stride * 16, -6, 9.5, '#f1c29b');
+  drawSneaker(ctx, -5 - stride * 16, -5, '#2563eb', '#ffffff');
+
+  // Back arm
+  drawLimb(ctx, 2, -62, 4 + armSwing * 16, -42, 8, '#f1c29b');
+
+  // Sporty navy shorts
+  ctx.fillStyle = '#1e3a8a';
+  roundRect(ctx, -14, -40, 28, 16, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Front leg
+  drawLimb(ctx, 4, -34, 5 + stride * 16, -6, 9.5, '#f1c29b');
+  drawSneaker(ctx, 5 + stride * 16, -5, '#2563eb', '#ffffff');
+
+  // Sporty blue & white jersey with red athletic stripe
+  ctx.fillStyle = '#2563eb';
+  roundRect(ctx, -15, -68, 30, 31, 8);
+  ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, -15, -68, 30, 31, 8);
+  ctx.clip();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(-16, -57, 32, 11);
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(-16, -46, 32, 5);
+  ctx.fillStyle = '#1e3a8a';
+  ctx.font = '700 10px Fredoka, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('7', 2, -51.5);
+  ctx.restore();
+
+  roundRect(ctx, -15, -68, 30, 31, 8);
+  ctx.stroke();
+
+  // Front arm
+  drawLimb(ctx, -2, -62, -4 - armSwing * 16, -42, 8, '#f1c29b');
+  ctx.fillStyle = '#2563eb';
+  ctx.beginPath();
+  ctx.arc(-2, -62, 6.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Head (positioned higher for taller 7yo look)
+  ctx.fillStyle = '#f8cfa9';
+  ctx.beginPath();
+  ctx.arc(1, -82, 17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cool sporty spiky/swept brown hair
+  ctx.fillStyle = '#4a2c1d';
+  ctx.beginPath();
+  ctx.moveTo(-16, -81);
+  ctx.quadraticCurveTo(-18, -97, -6, -98);
+  ctx.lineTo(1, -104);
+  ctx.lineTo(7, -97);
+  ctx.lineTo(15, -101);
+  ctx.quadraticCurveTo(20, -90, 15, -84);
+  ctx.quadraticCurveTo(6, -90, -8, -88);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Confident big-brother eyes & smile
+  ctx.fillStyle = INK;
+  if (stumbling) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(4, -83);
+    ctx.lineTo(9, -80);
+    ctx.lineTo(4, -77);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(7, -82, 2.6, 0, Math.PI * 2);
+    ctx.arc(14, -82, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(7.8, -83, 1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(9, -76, 5, 0.1, Math.PI * 0.8);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Spider-Isaac: Classic Red & Blue Spider-Man suit with crisp web lines,
+ * expressive white lenses, and chest spider emblem!
+ */
+function drawSpiderIsaac(ctx, runCycle, inAir, swinging) {
+  const stride = inAir ? 0.92 : Math.sin(runCycle);
+  const armSwing = swinging ? -1.4 : inAir ? -0.9 : Math.sin(runCycle + Math.PI);
+  const bob = inAir ? 0 : Math.abs(Math.cos(runCycle)) * -5;
+
+  ctx.save();
+  ctx.translate(0, bob);
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = INK;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Back leg (blue upper, red Spider-boot)
+  drawLimb(ctx, -4, -36, -5 - stride * 17, -6, 10, '#2563eb');
+  drawSneaker(ctx, -5 - stride * 17, -5, '#ef4444', '#ef4444');
+
+  // Back arm
+  drawLimb(ctx, 3, -64, 6 + armSwing * 17, -44, 8.5, '#ef4444');
+
+  // Front leg
+  drawLimb(ctx, 4, -36, 5 + stride * 17, -6, 10, '#2563eb');
+  drawSneaker(ctx, 5 + stride * 17, -5, '#ef4444', '#ef4444');
+
+  // Classic Red & Blue Spider-Man torso
+  ctx.fillStyle = '#2563eb';
+  roundRect(ctx, -16, -70, 32, 36, 9);
+  ctx.fill();
+
+  // Red chest & shoulder panel
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, -16, -70, 32, 36, 9);
+  ctx.clip();
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(-16, -70, 32, 16);
+  ctx.fillRect(-8, -70, 16, 36);
+  // Crisp chest spider emblem
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.ellipse(2, -55, 3.8, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-4, -58);
+  ctx.lineTo(8, -52);
+  ctx.moveTo(-4, -52);
+  ctx.lineTo(8, -58);
+  ctx.moveTo(-5, -55);
+  ctx.lineTo(9, -55);
+  ctx.stroke();
+  ctx.restore();
+
+  roundRect(ctx, -16, -70, 32, 36, 9);
+  ctx.stroke();
+
+  // Front arm (reaches up-right if web-slinging!)
+  if (swinging) {
+    drawLimb(ctx, 2, -64, 21, -84, 8.5, '#ef4444');
+  } else {
+    drawLimb(ctx, -3, -64, -5 - armSwing * 17, -44, 8.5, '#ef4444');
+  }
+
+  // Red Spider-Man Mask!
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.arc(1, -86, 18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle black web lines on mask
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(1, -86, 17, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(26, 26, 46, 0.55)';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI * i) / 3;
+    ctx.beginPath();
+    ctx.moveTo(8, -84);
+    ctx.lineTo(8 + Math.cos(a) * 26, -84 + Math.sin(a) * 26);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(8, -84, 11, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Iconic angular WHITE Spider-Man lenses with bold black rims!
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  // Inner lens
+  ctx.beginPath();
+  ctx.moveTo(-2, -91);
+  ctx.quadraticCurveTo(5, -94, 9, -86);
+  ctx.quadraticCurveTo(2, -83, -2, -91);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Outer lens
+  ctx.beginPath();
+  ctx.moveTo(19, -91);
+  ctx.quadraticCurveTo(14, -93, 12, -86);
+  ctx.quadraticCurveTo(17, -84, 19, -91);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Daisy the Dog: Cute golden-tan & white cartoon pup wearing a fluttering red superhero cape!
+ */
+export function drawDaisySprite(ctx, x, y, runCycle, tailPhase, barking, inAir) {
+  const stride = inAir ? 0.85 : Math.sin(runCycle);
+  const bob = inAir ? -4 : Math.abs(Math.cos(runCycle)) * -5;
+
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = INK;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Wagging tail!
+  const wag = Math.sin(tailPhase) * 0.45;
+  ctx.save();
+  ctx.translate(-22, -22);
+  ctx.rotate(-0.6 + wag);
+  ctx.fillStyle = '#d97706';
+  roundRect(ctx, -14, -4, 16, 8, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Back paws
+  drawLimb(ctx, -14, -14, -18 - stride * 9, -3, 7, '#f59e0b');
+  drawLimb(ctx, 10, -14, 14 + stride * 9, -3, 7, '#f59e0b');
+
+  // Plump happy golden-tan body
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath();
+  ctx.ellipse(-2, -20, 22, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cream chest patch
+  ctx.fillStyle = '#fef3c7';
+  ctx.beginPath();
+  ctx.ellipse(12, -18, 9, 8, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Fluttering tiny RED superhero cape!
+  const capeWave = Math.sin(tailPhase * 0.8) * 6;
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath();
+  ctx.moveTo(6, -30);
+  ctx.quadraticCurveTo(-12, -38 + capeWave, -32, -26 + capeWave);
+  ctx.lineTo(-26, -15 + capeWave * 0.6);
+  ctx.quadraticCurveTo(-8, -22, 6, -24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Yellow star clasp on collar
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.arc(8, -26, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Front paws (white tips!)
+  drawLimb(ctx, -9, -13, -11 + stride * 10, -3, 7, '#fef3c7');
+  drawLimb(ctx, 13, -13, 17 - stride * 10, -3, 7, '#fef3c7');
+
+  // Cute Dog Head
+  ctx.fillStyle = '#fbbf24';
+  ctx.beginPath();
+  ctx.arc(18, -32, 13, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Snout
+  ctx.fillStyle = '#fef3c7';
+  ctx.beginPath();
+  ctx.ellipse(29, -29, 8, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute black button nose
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.ellipse(34, -31, 3.6, 2.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Happy pink tongue (extra open when barking!)
+  ctx.fillStyle = '#fb7185';
+  ctx.beginPath();
+  ctx.ellipse(30, barking ? -22 : -24, 3.5, barking ? 5.5 : 3.5, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Floppy caramel ear
+  ctx.fillStyle = '#b45309';
+  ctx.beginPath();
+  ctx.ellipse(10, -30, 6.5, 11, 0.35, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Joyful eye
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(22, -35, 2.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(22.8, -36, 1, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/** Draws the Venom symbiote orb icon (used on Power-Ups, Start Card badge & HUD) */
+export function drawVenomIcon(ctx, cx, cy, r, time = 0) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Swirling mini symbiote tendrils around orb
+  ctx.strokeStyle = '#18181b';
+  ctx.lineWidth = r * 0.16;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const a = (Math.PI * 2 * i) / 5 + time * 1.4;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8);
+    ctx.quadraticCurveTo(
+      Math.cos(a + 0.3) * r * 1.25,
+      Math.sin(a + 0.3) * r * 1.25,
+      Math.cos(a + 0.15) * r * 1.35,
+      Math.sin(a + 0.15) * r * 1.35
+    );
+    ctx.stroke();
+  }
+
+  // Glossy black orb
+  ctx.fillStyle = '#18181b';
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = r * 0.11;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Expressive jagged white Venom eyes
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.65, -r * 0.25);
+  ctx.quadraticCurveTo(-r * 0.15, -r * 0.45, -r * 0.08, r * 0.14);
+  ctx.quadraticCurveTo(-r * 0.45, r * 0.22, -r * 0.65, -r * 0.25);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(r * 0.65, -r * 0.25);
+  ctx.quadraticCurveTo(r * 0.15, -r * 0.45, r * 0.08, r * 0.14);
+  ctx.quadraticCurveTo(r * 0.45, r * 0.22, r * 0.65, -r * 0.25);
+  ctx.fill();
+
+  // Playful white grin curve
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.45, r * 0.34);
+  ctx.quadraticCurveTo(0, r * 0.62, r * 0.45, r * 0.34);
+  ctx.quadraticCurveTo(0, r * 0.46, -r * 0.45, r * 0.34);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/** Draws the Red & Blue Spider-Man emblem icon (Power-Ups, Start Card badge & HUD) */
+export function drawSpiderIcon(ctx, cx, cy, r) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Red & blue medallion circle
+  const grad = ctx.createLinearGradient(-r, -r, r, r);
+  grad.addColorStop(0, '#ef4444');
+  grad.addColorStop(0.55, '#dc2626');
+  grad.addColorStop(1, '#2563eb');
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = r * 0.12;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Subtle web lines
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(26, 26, 46, 0.45)';
+  ctx.lineWidth = Math.max(1.2, r * 0.05);
+  for (let i = 0; i < 8; i++) {
+    const a = (Math.PI * i) / 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Iconic white Spider-Man lenses
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = r * 0.11;
+
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.62, -r * 0.14);
+  ctx.quadraticCurveTo(-r * 0.2, -r * 0.34, -r * 0.1, r * 0.12);
+  ctx.quadraticCurveTo(-r * 0.42, r * 0.28, -r * 0.62, -r * 0.14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(r * 0.62, -r * 0.14);
+  ctx.quadraticCurveTo(r * 0.2, -r * 0.34, r * 0.1, r * 0.12);
+  ctx.quadraticCurveTo(r * 0.42, r * 0.28, r * 0.62, -r * 0.14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Draws the live animated character preview inside the Start Screen cards!
+ * Xavier is noticeably shorter (4yo) and Isaac is noticeably taller (7yo).
+ */
+export function drawCharacterCardPreview(canvas, character, time) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Soft ground shadow oval
+  ctx.fillStyle = 'rgba(26, 26, 46, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(w * 0.5, h - 22, 46, 11, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Playful bouncing character (use same scale so Isaac is visibly taller than Xavier!)
+  const bounce = Math.abs(Math.sin(time * 3.4 + (character === 'isaac' ? 1.1 : 0))) * 10;
+  ctx.save();
+  ctx.translate(w * 0.5, h - 26 - bounce);
+  ctx.scale(1.62, 1.62);
+  drawHeroCharacter(ctx, {
+    character,
+    hasSuit: false,
+    runCycle: time * 7,
+    inAir: bounce > 5,
+    swinging: false,
+    time,
+    stumbling: false,
+  });
+  ctx.restore();
+}
+
+export function drawBadgeCanvas(canvas, type, time = 0) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const r = Math.min(w, h) * 0.36;
+  if (type === 'venom') {
+    drawVenomIcon(ctx, w * 0.5, h * 0.5, r, time);
+  } else if (type === 'spider') {
+    drawSpiderIcon(ctx, w * 0.5, h * 0.5, r);
+  } else {
+    // Boy badge (cheerful star face color)
+    ctx.fillStyle = type === 'xavier' ? '#22c55e' : '#3b82f6';
+    ctx.beginPath();
+    ctx.arc(w * 0.5, h * 0.5, r * 1.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 22px Bangers, Impact, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(type === 'xavier' ? 'X' : 'I', w * 0.5, h * 0.53);
+  }
+}
+
+/* ==========================================================================
+   Low-Level Vector Primitives
+   ========================================================================== */
+
+function drawLimb(ctx, x1, y1, x2, y2, thickness, color) {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.lineWidth = thickness + 5;
+  ctx.strokeStyle = INK;
+  ctx.stroke();
+
+  ctx.lineWidth = thickness;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.lineWidth = 3.2;
+  ctx.strokeStyle = INK;
+}
+
+function drawSneaker(ctx, x, y, color, soleColor) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.ellipse(4, 0, 9.5, 5.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = soleColor;
+  ctx.fillRect(-3, 2, 14, 2.5);
+  ctx.restore();
+}
+
+function drawGooglyEye(ctx, x, y, r, px, py) {
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(x + px, y + py, r * 0.45, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawStarShape(ctx, cx, cy, spikes, outerR, innerR) {
+  let rot = (Math.PI / 2) * 3;
+  const step = Math.PI / spikes;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - outerR);
+  for (let i = 0; i < spikes; i++) {
+    ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+    rot += step;
+    ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+    rot += step;
+  }
+  ctx.closePath();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}

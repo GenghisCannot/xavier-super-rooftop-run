@@ -1,0 +1,754 @@
+/* ==========================================================================
+   Xavier's Super Rooftop Run — Saturday-Morning Cartoon Tablet-First Styles
+   ========================================================================== */
+
+:root {
+  --ink: #1a1a2e;
+  --sky-top: #0ea5e9;
+  --sky-mid: #38bdf8;
+  --sky-low: #bae6fd;
+  --sun-gold: #facc15;
+  --sun-orange: #f97316;
+  --hero-red: #ef4444;
+  --hero-green: #22c55e;
+  --hero-blue: #2563eb;
+  --venom-dark: #18181b;
+  --white: #ffffff;
+  --font-comic: 'Bangers', 'Impact', 'Arial Black', sans-serif;
+  --font-ui: 'Fredoka', 'Nunito', 'Trebuchet MS', system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  position: fixed;
+  inset: 0;
+  background: var(--sky-mid);
+  font-family: var(--font-ui);
+  color: var(--ink);
+  /* Disable all accidental browser gestures on tablet/iPad */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.game-root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   In-Game HUD Overlay
+   ========================================================================== */
+
+.hud-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  gap: 12px;
+  z-index: 20;
+}
+
+.hud-left,
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.hud-icon-btn {
+  width: 54px;
+  height: 54px;
+  border-radius: 18px;
+  border: 3.5px solid var(--ink);
+  background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+  box-shadow: 0 5px 0 var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+  touch-action: manipulation;
+}
+
+.hud-icon-btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+#btnMute {
+  background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+}
+
+#btnMute.muted {
+  background: linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%);
+}
+
+/* Birthday Party Meter */
+.party-meter-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  max-width: 380px;
+  min-width: 160px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 3.5px solid var(--ink);
+  border-radius: 999px;
+  padding: 5px 12px 5px 6px;
+  box-shadow: 0 5px 0 var(--ink);
+  pointer-events: none;
+}
+
+.party-meter-wrap.party-active {
+  background: #fef08a;
+  animation: partyPulse 0.4s ease-in-out infinite alternate;
+}
+
+@keyframes partyPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.05); }
+}
+
+.party-cake-badge {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 50%;
+  background: #fef9c3;
+  border: 3px solid var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.party-bar-track {
+  position: relative;
+  flex: 1;
+  height: 22px;
+  background: #e2e8f0;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.party-bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ef4444 0%, #f97316 25%, #facc15 50%, #22c55e 75%, #38bdf8 100%);
+  background-size: 200% 100%;
+  transition: width 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: rainbowSlide 1.8s linear infinite;
+}
+
+@keyframes rainbowSlide {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+.party-bar-shine {
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  right: 6px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+
+.party-blast-pill {
+  position: absolute;
+  left: 50%;
+  bottom: -24px;
+  transform: translateX(-50%);
+  background: #ef4444;
+  color: #fef08a;
+  font-family: var(--font-comic);
+  font-size: 1.15rem;
+  letter-spacing: 0.08em;
+  padding: 2px 14px;
+  border-radius: 999px;
+  border: 3px solid var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+  white-space: nowrap;
+  animation: blastPop 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes blastPop {
+  from { transform: translateX(-50%) scale(1) rotate(-1.5deg); }
+  to { transform: translateX(-50%) scale(1.08) rotate(1.5deg); }
+}
+
+/* Hero Status & Score */
+.hero-status-badge {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 3.5px solid var(--ink);
+  background: #ffffff;
+  box-shadow: 0 5px 0 var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.hero-status-badge.powered {
+  background: #fef08a;
+  transform: scale(1.08);
+}
+
+.score-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 54px;
+  padding: 0 18px 0 12px;
+  border-radius: 999px;
+  border: 3.5px solid var(--ink);
+  background: #ffffff;
+  box-shadow: 0 5px 0 var(--ink);
+}
+
+.score-value {
+  font-family: var(--font-comic);
+  font-size: 2rem;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  min-width: 2ch;
+  text-align: right;
+}
+
+/* ==========================================================================
+   Start & Character Select Screen
+   ========================================================================== */
+
+.start-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  background: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.28) 0%, rgba(14, 165, 233, 0.42) 100%);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  overflow: hidden;
+}
+
+/* Festive Bunting Flags */
+.bunting-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-around;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.bunting-bar .flag {
+  width: 0;
+  height: 0;
+  border-left: 20px solid transparent;
+  border-right: 20px solid transparent;
+  border-top: 32px solid var(--hero-red);
+  filter: drop-shadow(0 3px 0 var(--ink));
+  transform-origin: top center;
+  animation: flagSway 2.8s ease-in-out infinite alternate;
+}
+
+.bunting-bar .f2, .bunting-bar .f7 { border-top-color: var(--sun-gold); animation-delay: 0.2s; }
+.bunting-bar .f3, .bunting-bar .f8 { border-top-color: var(--hero-green); animation-delay: 0.4s; }
+.bunting-bar .f4, .bunting-bar .f9 { border-top-color: #38bdf8; animation-delay: 0.6s; }
+.bunting-bar .f5, .bunting-bar .f10 { border-top-color: var(--sun-orange); animation-delay: 0.8s; }
+
+@keyframes flagSway {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+
+.start-header {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-top: 10px;
+  gap: 6px;
+}
+
+.birthday-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(180deg, #fef08a 0%, #facc15 100%);
+  border: 4px solid var(--ink);
+  border-radius: 999px;
+  padding: 6px 24px;
+  box-shadow: 0 6px 0 var(--ink);
+  transform: rotate(-1deg);
+  animation: ribbonBob 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes ribbonBob {
+  from { transform: rotate(-1.2deg) translateY(0); }
+  to { transform: rotate(1.2deg) translateY(-4px); }
+}
+
+.birthday-text {
+  font-family: var(--font-comic);
+  font-size: clamp(1.35rem, 3.2vw, 2.25rem);
+  letter-spacing: 0.08em;
+  color: #dc2626;
+  text-shadow: 2px 2px 0 #ffffff;
+}
+
+.sparkle-star {
+  color: #ea580c;
+  font-size: clamp(1.2rem, 2.5vw, 1.8rem);
+}
+
+.game-title {
+  margin: 4px 0 0;
+  font-family: var(--font-comic);
+  font-size: clamp(2.1rem, 5.4vw, 4.1rem);
+  line-height: 1.02;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  -webkit-text-stroke: 2.5px var(--ink);
+  text-shadow: 0 6px 0 var(--ink), 4px 4px 0 #0284c7;
+}
+
+/* Character Cards Grid */
+.character-cards {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(16px, 3vw, 36px);
+  width: min(880px, 94vw);
+  flex: 1 1 auto;
+  align-items: center;
+  max-height: 58vh;
+  margin: 6px 0;
+}
+
+.char-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: min(370px, 52vh);
+  min-height: 230px;
+  padding: 14px 16px 16px;
+  border-radius: 30px;
+  border: 5px solid var(--ink);
+  box-shadow: 0 11px 0 var(--ink), 0 18px 28px rgba(26, 26, 46, 0.25);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease;
+  touch-action: manipulation;
+}
+
+.char-card-xavier {
+  background: linear-gradient(165deg, #fffbeb 0%, #dcfce7 55%, #bbf7d0 100%);
+}
+
+.char-card-isaac {
+  background: linear-gradient(165deg, #eff6ff 0%, #dbeafe 55%, #bfdbfe 100%);
+}
+
+.char-card:hover {
+  transform: translateY(-6px) scale(1.02);
+  box-shadow: 0 16px 0 var(--ink), 0 24px 32px rgba(26, 26, 46, 0.28);
+}
+
+.char-card:active {
+  transform: translateY(6px) scale(0.98);
+  box-shadow: 0 4px 0 var(--ink);
+}
+
+.card-burst-bg {
+  position: absolute;
+  inset: -40%;
+  opacity: 0.26;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 0deg,
+    #ffffff 0deg 15deg,
+    transparent 15deg 30deg
+  );
+  animation: slowSpin 26s linear infinite;
+}
+
+@keyframes slowSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.hero-emblem-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: clamp(58px, 8vw, 76px);
+  height: clamp(58px, 8vw, 76px);
+  border-radius: 50%;
+  border: 4px solid var(--ink);
+  box-shadow: 0 5px 0 var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  animation: badgeFloat 2.1s ease-in-out infinite alternate;
+}
+
+.badge-venom {
+  background: radial-gradient(circle at 35% 30%, #3f3f46 0%, #18181b 70%);
+}
+
+.badge-spider {
+  background: radial-gradient(circle at 35% 30%, #f87171 0%, #dc2626 70%);
+}
+
+.hero-emblem-badge canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes badgeFloat {
+  from { transform: translateY(0) rotate(-4deg); }
+  to { transform: translateY(-5px) rotate(4deg); }
+}
+
+.char-stage {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.char-stage canvas {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: 100%;
+  object-fit: contain;
+}
+
+.char-card-footer {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  border-radius: 18px;
+  border: 3.5px solid var(--ink);
+  background: #ffffff;
+  box-shadow: 0 4px 0 var(--ink);
+}
+
+.char-name {
+  font-family: var(--font-comic);
+  font-size: clamp(1.7rem, 3.6vw, 2.6rem);
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  line-height: 1;
+}
+
+.play-pill {
+  width: clamp(42px, 5vw, 52px);
+  height: clamp(42px, 5vw, 52px);
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  box-shadow: 0 3px 0 var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: playPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes playPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+/* Bottom Tap Hint */
+.start-tap-hint {
+  position: relative;
+  z-index: 2;
+  margin-bottom: 2px;
+}
+
+.tap-hand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ink);
+  color: #ffffff;
+  font-family: var(--font-comic);
+  font-size: clamp(1.15rem, 2.2vw, 1.5rem);
+  letter-spacing: 0.09em;
+  padding: 7px 20px;
+  border-radius: 999px;
+  border: 3px solid #ffffff;
+  box-shadow: 0 5px 0 rgba(26, 26, 46, 0.35);
+}
+
+/* ==========================================================================
+   Subtle Non-Blocking Portrait Rotate Hint
+   ========================================================================== */
+
+.rotate-hint {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(26, 26, 46, 0.88);
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2.5px solid #facc15;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+  pointer-events: auto;
+  white-space: nowrap;
+}
+
+.rotate-icon {
+  animation: tiltHint 2s ease-in-out infinite;
+}
+
+@keyframes tiltHint {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-90deg); }
+}
+
+.rotate-dismiss {
+  background: rgba(255, 255, 255, 0.16);
+  border: none;
+  color: #ffffff;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+/* ==========================================================================
+   Responsive Breakpoints (Portrait Tablets, Phones & Wide Desktops)
+   ========================================================================== */
+
+@media (max-width: 720px) {
+  .hud-overlay {
+    padding: max(10px, env(safe-area-inset-top)) 10px 0 10px;
+    gap: 8px;
+  }
+
+  .hud-icon-btn,
+  .hero-status-badge {
+    width: 46px;
+    height: 46px;
+  }
+
+  .score-pill {
+    height: 46px;
+    padding: 0 12px 0 8px;
+  }
+
+  .score-value {
+    font-size: 1.55rem;
+  }
+
+  .party-meter-wrap {
+    min-width: 120px;
+    padding: 4px 8px 4px 4px;
+  }
+
+  .party-cake-badge {
+    width: 34px;
+    height: 34px;
+    flex-basis: 34px;
+  }
+
+  .party-bar-track {
+    height: 18px;
+  }
+
+  .character-cards {
+    gap: 12px;
+    width: 96vw;
+  }
+
+  .char-card {
+    border-radius: 22px;
+    border-width: 4px;
+    padding: 10px 10px 12px;
+    height: min(300px, 46vh);
+    min-height: 205px;
+  }
+
+  .char-card-footer {
+    padding: 5px 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hud-overlay {
+    padding: max(8px, env(safe-area-inset-top)) 8px 0 8px;
+    gap: 6px;
+  }
+
+  .hud-left,
+  .hud-right {
+    gap: 6px;
+  }
+
+  .hud-icon-btn,
+  .hero-status-badge {
+    width: 40px;
+    height: 40px;
+    border-width: 3px;
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .hud-icon-btn svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .party-meter-wrap {
+    min-width: 96px;
+    padding: 3px 6px 3px 3px;
+    gap: 5px;
+    border-width: 3px;
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .party-cake-badge {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+
+  .party-cake-badge svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .party-bar-track {
+    height: 15px;
+    border-width: 2.5px;
+  }
+
+  .score-pill {
+    height: 40px;
+    padding: 0 10px 0 7px;
+    gap: 4px;
+    border-width: 3px;
+    box-shadow: 0 3px 0 var(--ink);
+  }
+
+  .score-star {
+    width: 20px;
+    height: 20px;
+  }
+
+  .score-value {
+    font-size: 1.3rem;
+  }
+}
+
+@media (max-height: 540px) {
+  .bunting-bar {
+    display: none;
+  }
+
+  .start-header {
+    margin-top: 2px;
+    gap: 2px;
+  }
+
+  .birthday-ribbon {
+    padding: 3px 16px;
+    border-width: 3px;
+  }
+
+  .game-title {
+    font-size: clamp(1.7rem, 4.5vw, 2.5rem);
+  }
+
+  .char-card {
+    height: min(260px, 58vh);
+    min-height: 175px;
+    padding: 8px 12px 10px;
+  }
+
+  .start-tap-hint {
+    display: none;
+  }
+}

@@ -1,0 +1,427 @@
+/**
+ * Modular Web Audio Engine for Xavier's Super Rooftop Run
+ * -------------------------------------------------------
+ * - Zero external audio files required in v1: all SFX are cleanly synthesized
+ *   with Web Audio API oscillators, envelopes, and filtered noise bursts.
+ * - Future-proofed for Xavier's recorded voice clips via `js/voiceConfig.js`
+ *   and `assets/audio/voices/manifest.json` with zero 404 console spam.
+ * - Cleanly unlocks on iOS/iPad Safari on the very first user tap.
+ */
+
+import {
+  VOICE_BASE_PATH,
+  VOICE_COOLDOWN_MS,
+  VOICE_EVENT_COOLDOWN_MS,
+  VOICE_CONFIG,
+} from './voiceConfig.js';
+
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.masterGain = null;
+    this.noiseBuffer = null;
+    this.muted = false;
+    this.unlocked = false;
+
+    /** @type {Map<string, AudioBuffer>} */
+    this.voiceBuffers = new Map();
+    this.voicesLoaded = false;
+    this.loadingVoices = false;
+
+    this.lastAnyVoiceTime = 0;
+    /** @type {Map<string, number>} */
+    this.lastEventVoiceTime = new Map();
+    this.activeVoiceSource = null;
+
+    // Restore mute preference if available
+    try {
+      const saved = localStorage.getItem('xavier_run_muted');
+      if (saved === '1') this.muted = true;
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+
+  /** Must be called inside a user gesture (tap / click / keydown) */
+  unlock() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    if (!this.ctx) {
+      this.ctx = new AudioCtx();
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.muted ? 0 : 0.72;
+      this.masterGain.connect(this.ctx.destination);
+      this.noiseBuffer = this._createNoiseBuffer();
+    }
+
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+
+    if (!this.unlocked && this.ctx) {
+      // Prime iOS Safari Web Audio with a silent 1-sample buffer
+      try {
+        const silent = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(this.ctx.destination);
+        src.start(0);
+        this.unlocked = true;
+      } catch {
+        // Ignore
+      }
+    }
+
+    if (!this.voicesLoaded && !this.loadingVoices) {
+      this.preloadConfiguredVoices();
+    }
+  }
+
+  setMuted(muted) {
+    this.muted = Boolean(muted);
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setTargetAtTime(
+        this.muted ? 0 : 0.72,
+        this.ctx.currentTime,
+        0.02
+      );
+    }
+    if (this.muted && this.activeVoiceSource) {
+      try {
+        this.activeVoiceSource.stop();
+      } catch {
+        // Ignore
+      }
+      this.activeVoiceSource = null;
+    }
+    try {
+      localStorage.setItem('xavier_run_muted', this.muted ? '1' : '0');
+    } catch {
+      // Ignore
+    }
+    return this.muted;
+  }
+
+  toggleMute() {
+    this.unlock();
+    return this.setMuted(!this.muted);
+  }
+
+  /**
+   * Preloads only voice clips that are explicitly enabled in voiceConfig.js
+   * or listed in assets/audio/voices/manifest.json — guaranteeing zero 404 spam.
+   */
+  async preloadConfiguredVoices() {
+    if (this.loadingVoices || this.voicesLoaded) return;
+    this.loadingVoices = true;
+
+    const availableFiles = new Set();
+    try {
+      const resp = await fetch(`${VOICE_BASE_PATH}manifest.json`, {
+        cache: 'no-cache',
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data?.available)) {
+          for (const f of data.available) {
+            if (typeof f === 'string') availableFiles.add(f);
+          }
+        }
+      }
+    } catch {
+      // Silently ignore if running from file:// or offline
+    }
+
+    const loadTasks = [];
+    for (const [eventKey, cfg] of Object.entries(VOICE_CONFIG)) {
+      if (!cfg || !cfg.file) continue;
+      if (!cfg.enabled && !availableFiles.has(cfg.file)) continue;
+
+      const url = `${VOICE_BASE_PATH}${cfg.file}`;
+      loadTasks.push(
+        fetch(url)
+          .then((r) => (r.ok ? r.arrayBuffer() : null))
+          .then((buf) => (buf && this.ctx ? this.ctx.decodeAudioData(buf) : null))
+          .then((decoded) => {
+            if (decoded) this.voiceBuffers.set(eventKey, decoded);
+          })
+          .catch(() => {
+            // Gracefully fall back to synthesized SFX
+          })
+      );
+    }
+
+    await Promise.all(loadTasks);
+    this.voicesLoaded = true;
+    this.loadingVoices = false;
+  }
+
+  /**
+   * Attempts to play a custom recorded voice clip for `eventKey`.
+   * Enforces cooldown so clips never overlap chaotically.
+   * Returns true if a voice clip played, false if falling back to SFX only.
+   */
+  playVoiceEvent(eventKey) {
+    if (this.muted || !this.ctx || !this.masterGain) return false;
+    const buffer = this.voiceBuffers.get(eventKey);
+    if (!buffer) return false;
+
+    const now = performance.now();
+    if (now - this.lastAnyVoiceTime < VOICE_COOLDOWN_MS) return false;
+
+    const lastForEvent = this.lastEventVoiceTime.get(eventKey) || 0;
+    if (now - lastForEvent < VOICE_EVENT_COOLDOWN_MS) return false;
+
+    try {
+      if (this.activeVoiceSource) {
+        try {
+          this.activeVoiceSource.stop();
+        } catch {
+          // Ignore
+        }
+      }
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 1.05;
+      source.connect(gain);
+      gain.connect(this.masterGain);
+      source.onended = () => {
+        if (this.activeVoiceSource === source) {
+          this.activeVoiceSource = null;
+        }
+      };
+      source.start(0);
+      this.activeVoiceSource = source;
+      this.lastAnyVoiceTime = now;
+      this.lastEventVoiceTime.set(eventKey, now);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  _ready() {
+    if (this.muted) return false;
+    if (!this.ctx || !this.masterGain) return false;
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return true;
+  }
+
+  _createNoiseBuffer() {
+    const length = Math.floor(this.ctx.sampleRate * 0.6);
+    const buffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    return buffer;
+  }
+
+  _tone(type, startFreq, endFreq, duration, volume = 0.25, delay = 0) {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = type;
+    osc.frequency.setValueAtTime(Math.max(20, startFreq), now);
+    if (endFreq !== startFreq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    }
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + Math.min(0.015, duration * 0.25));
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  _noise(filterType, freqStart, freqEnd, q, duration, volume = 0.22, delay = 0) {
+    if (!this._ready() || !this.noiseBuffer) return;
+    const now = this.ctx.currentTime + delay;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(freqStart, now);
+    if (freqEnd !== freqStart) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+    }
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + duration + 0.02);
+  }
+
+  /* ========================================================================
+     Synthesized Saturday-Morning Cartoon Sound Effects
+     ======================================================================== */
+
+  playSelect(character) {
+    this.unlock();
+    const eventKey = character === 'xavier' ? 'selectXavier' : 'selectIsaac';
+    this.playVoiceEvent(eventKey);
+
+    // Cheerful hero pop chord
+    this._tone('triangle', 330, 520, 0.12, 0.26, 0);
+    this._tone('sine', 523.25, 659.25, 0.16, 0.22, 0.07);
+    this._tone('triangle', 783.99, 1046.5, 0.22, 0.24, 0.13);
+  }
+
+  playJump() {
+    // Bouncy cartoon spring "boing!"
+    this._tone('sine', 240, 590, 0.16, 0.28, 0);
+    this._tone('triangle', 320, 680, 0.12, 0.16, 0.02);
+  }
+
+  playDoubleJump(character, hasSuit) {
+    if (hasSuit && character === 'isaac') {
+      // Iconic Spider-Man web "THWIP!"
+      this._noise('bandpass', 2600, 950, 5.5, 0.13, 0.36, 0);
+      this._tone('triangle', 620, 1480, 0.1, 0.18, 0.01);
+      return;
+    }
+
+    if (hasSuit && character === 'xavier') {
+      // Organic Venom symbiote tendril "SHWIP-WHOOSH!"
+      this._noise('bandpass', 720, 2100, 3.2, 0.18, 0.32, 0);
+      this._tone('sawtooth', 140, 340, 0.15, 0.16, 0);
+      this._tone('sine', 260, 580, 0.14, 0.18, 0.03);
+      return;
+    }
+
+    // Boy form playful mid-air flip pop
+    this._tone('sine', 380, 820, 0.15, 0.24, 0);
+    this._tone('triangle', 520, 960, 0.11, 0.16, 0.03);
+  }
+
+  playPowerUp(character) {
+    const isVenom = character === 'xavier';
+    this.playVoiceEvent(isVenom ? 'powerUpVenom' : 'powerUpSpider');
+
+    if (isVenom) {
+      // Friendly cartoon Venom symbiote roar/whoosh + power chord!
+      this._noise('bandpass', 300, 1400, 2.2, 0.36, 0.28, 0);
+      this._tone('sawtooth', 110, 210, 0.26, 0.19, 0);
+      this._tone('sawtooth', 210, 155, 0.22, 0.16, 0.16);
+      // Heroic rising sting
+      this._tone('triangle', 261.6, 523.2, 0.22, 0.22, 0.14);
+      this._tone('triangle', 392.0, 784.0, 0.28, 0.22, 0.24);
+    } else {
+      // Spider-Isaac energetic web zing + bright hero fanfare
+      this._noise('bandpass', 2400, 1100, 5.0, 0.14, 0.26, 0);
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, idx) => {
+        this._tone('triangle', n, n * 1.03, 0.16, 0.22, idx * 0.065);
+      });
+    }
+  }
+
+  playSuitLost(character) {
+    this.playVoiceEvent('suitLost');
+
+    if (character === 'xavier') {
+      // Comical stretchy symbiote splat-bloop
+      this._noise('lowpass', 1400, 260, 2.5, 0.26, 0.3, 0);
+      this._tone('sawtooth', 320, 110, 0.22, 0.16, 0);
+      this._tone('sine', 440, 190, 0.2, 0.22, 0.06);
+    } else {
+      // Playful web twang-poof
+      this._noise('bandpass', 1900, 600, 3.0, 0.2, 0.26, 0);
+      this._tone('triangle', 540, 210, 0.24, 0.22, 0);
+      this._tone('sine', 340, 170, 0.18, 0.18, 0.08);
+    }
+  }
+
+  playStumble() {
+    // Goofy rubber cartoon "BOING-WOBBLE!" (friendly & silly!)
+    this._tone('sine', 190, 420, 0.11, 0.26, 0);
+    this._tone('sine', 420, 210, 0.12, 0.24, 0.1);
+    this._tone('triangle', 220, 340, 0.12, 0.18, 0.2);
+  }
+
+  playTrampolineBounce() {
+    // Extra big joyful spring bounce when saved from a rooftop gap
+    this._tone('sine', 180, 740, 0.26, 0.3, 0);
+    this._tone('triangle', 260, 880, 0.22, 0.18, 0.04);
+  }
+
+  playCollect(type, combo = 1) {
+    if (type === 'pizza') {
+      this.playVoiceEvent('pizzaCollect');
+      // Extra sparkly pizza chime!
+      this._tone('triangle', 587.3, 880, 0.12, 0.24, 0);
+      this._tone('sine', 880, 1174.6, 0.18, 0.22, 0.07);
+      return;
+    }
+
+    // Pop/chime gently pitching up with combo
+    const semitoneBoost = Math.min(combo, 10);
+    const base = 523.25 * Math.pow(2, semitoneBoost / 18);
+    this._tone('sine', base, base * 1.28, 0.11, 0.22, 0);
+    this._tone('triangle', base * 1.5, base * 1.52, 0.13, 0.14, 0.045);
+  }
+
+  playDaisyBark() {
+    // Adorable cartoon double "ARF! ARF!"
+    this._tone('triangle', 460, 760, 0.075, 0.22, 0);
+    this._tone('triangle', 720, 380, 0.075, 0.18, 0.065);
+    this._noise('bandpass', 1400, 900, 2.0, 0.06, 0.1, 0.01);
+
+    this._tone('triangle', 500, 840, 0.075, 0.22, 0.17);
+    this._tone('triangle', 800, 420, 0.08, 0.18, 0.235);
+    this._noise('bandpass', 1500, 950, 2.0, 0.06, 0.1, 0.18);
+  }
+
+  playBigGoal() {
+    this.playVoiceEvent('bigGoal');
+
+    // Crowd cheer swell + stadium fanfare + firework pops
+    this._noise('bandpass', 900, 1700, 1.2, 0.55, 0.22, 0.02);
+    const fanfare = [523.25, 659.25, 783.99, 1046.5];
+    fanfare.forEach((f, idx) => {
+      this._tone('triangle', f, f, 0.18, 0.22, idx * 0.08);
+      this._tone('sine', f * 0.5, f * 0.5, 0.18, 0.12, idx * 0.08);
+    });
+    // Firework pops
+    this._noise('highpass', 1800, 900, 1.5, 0.09, 0.2, 0.28);
+    this._noise('highpass', 2200, 1100, 1.5, 0.1, 0.2, 0.42);
+  }
+
+  playBirthdayBlast() {
+    this.playVoiceEvent('birthdayParty');
+
+    // Party popper POP + joyful Happy Birthday motif!
+    this._noise('highpass', 1600, 600, 1.2, 0.12, 0.34, 0);
+    const melody = [
+      { f: 523.25, t: 0.04, d: 0.12 },
+      { f: 523.25, t: 0.16, d: 0.1 },
+      { f: 587.33, t: 0.27, d: 0.18 },
+      { f: 523.25, t: 0.46, d: 0.18 },
+      { f: 698.46, t: 0.65, d: 0.2 },
+      { f: 659.25, t: 0.87, d: 0.34 },
+    ];
+    for (const n of melody) {
+      this._tone('triangle', n.f, n.f * 1.01, n.d, 0.26, n.t);
+      this._tone('sine', n.f * 2, n.f * 2, n.d * 0.7, 0.1, n.t);
+    }
+  }
+}
+
+export const soundEngine = new SoundEngine();

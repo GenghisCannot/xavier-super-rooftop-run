@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Xavier's Run" />
+  <meta name="theme-color" content="#38bdf8" />
+  <meta
+    name="description"
+    content="Xavier's Super Rooftop Run — a joyful tablet-first superhero rooftop runner built for Xavier's 4th birthday!"
+  />
+  <title>Xavier's Super Rooftop Run — Happy 4th Birthday!</title>
+
+  <!-- Inline comic star favicon to prevent 404 requests -->
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2318181b' stroke='%23facc15' stroke-width='4'/%3E%3Cpath d='M16 28 Q26 20 30 34 Q22 38 16 28 Z' fill='%23ffffff'/%3E%3Cpath d='M48 28 Q38 20 34 34 Q42 38 48 28 Z' fill='%23ffffff'/%3E%3C/svg%3E"
+  />
+
+  <!-- Saturday-morning cartoon comic typography with friendly fallbacks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bangers&family=Fredoka:wght@600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main id="gameRoot" class="game-root">
+    <!-- Full-viewport High-DPI Game Canvas -->
+    <canvas id="gameCanvas" aria-label="Xavier's Super Rooftop Run game canvas"></canvas>
+
+    <!-- In-Game HUD (shown only during active play) -->
+    <div id="hudOverlay" class="hud-overlay hidden" aria-live="polite">
+      <div class="hud-left">
+        <button
+          id="btnHome"
+          class="hud-icon-btn"
+          type="button"
+          aria-label="Choose Character"
+          title="Character Select"
+        >
+          <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+            <path
+              d="M4 15L16 5l12 10v12a2 2 0 0 1-2 2h-6v-8h-8v8H6a2 2 0 0 1-2-2V15z"
+              fill="#ffffff"
+              stroke="#1a1a2e"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+
+        <button
+          id="btnMute"
+          class="hud-icon-btn"
+          type="button"
+          aria-label="Mute or unmute sound"
+          title="Sound On/Off"
+        >
+          <!-- Sound ON icon -->
+          <svg id="iconSoundOn" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+            <path
+              d="M5 12h6l8-6v20l-8-6H5z"
+              fill="#ffffff"
+              stroke="#1a1a2e"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M23 11a7 7 0 0 1 0 10M26 7a12 12 0 0 1 0 18"
+              fill="none"
+              stroke="#ffffff"
+              stroke-width="2.8"
+              stroke-linecap="round"
+            />
+          </svg>
+          <!-- Sound OFF icon -->
+          <svg id="iconSoundOff" class="hidden" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+            <path
+              d="M5 12h6l8-6v20l-8-6H5z"
+              fill="#fca5a5"
+              stroke="#1a1a2e"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M22 12l7 8M29 12l-7 8"
+              stroke="#ef4444"
+              stroke-width="3.2"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Birthday Party Meter (Visual, Zero-Reading) -->
+      <div id="partyMeterWrap" class="party-meter-wrap" role="progressbar" aria-label="Birthday Party Meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="party-cake-badge" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="32" height="32">
+            <!-- Candle -->
+            <rect x="18" y="6" width="4" height="10" rx="1.5" fill="#38bdf8" stroke="#1a1a2e" stroke-width="2"/>
+            <path d="M20 1 C23 4 23 7 20 8 C17 7 17 4 20 1 Z" fill="#facc15" stroke="#ea580c" stroke-width="1.4"/>
+            <!-- Cake body -->
+            <rect x="7" y="16" width="26" height="18" rx="4" fill="#fb7185" stroke="#1a1a2e" stroke-width="2.4"/>
+            <!-- Frosting drips -->
+            <path d="M7 20 Q11 25 15 20 Q19 25 23 20 Q27 25 33 20 L33 17 Q33 15 30 15 L10 15 Q7 15 7 17 Z" fill="#fef08a" stroke="#1a1a2e" stroke-width="2"/>
+            <!-- Number 4 badge -->
+            <text x="20" y="31" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="11" fill="#ffffff" stroke="#1a1a2e" stroke-width="1">4</text>
+          </svg>
+        </div>
+        <div class="party-bar-track">
+          <div id="partyBarFill" class="party-bar-fill"></div>
+          <div class="party-bar-shine"></div>
+        </div>
+        <div id="partyBlastPill" class="party-blast-pill hidden">BIRTHDAY BLAST!</div>
+      </div>
+
+      <!-- Score & Hero Status Badge -->
+      <div class="hud-right">
+        <div id="heroStatusBadge" class="hero-status-badge" aria-label="Hero status">
+          <canvas id="heroStatusCanvas" width="44" height="44"></canvas>
+        </div>
+        <div class="score-pill" aria-label="Score">
+          <svg class="score-star" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+            <path
+              d="M16 2l4.3 8.8 9.7 1.4-7 6.8 1.7 9.6L16 24l-8.7 4.6L9 19l-7-6.8 9.7-1.4z"
+              fill="#facc15"
+              stroke="#1a1a2e"
+              stroke-width="2.4"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span id="scoreValue" class="score-value">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Start & Character Select Screen -->
+    <section id="startOverlay" class="start-overlay" aria-label="Choose your hero">
+      <!-- Festive Bunting Flags -->
+      <div class="bunting-bar" aria-hidden="true">
+        <span class="flag f1"></span>
+        <span class="flag f2"></span>
+        <span class="flag f3"></span>
+        <span class="flag f4"></span>
+        <span class="flag f5"></span>
+        <span class="flag f6"></span>
+        <span class="flag f7"></span>
+        <span class="flag f8"></span>
+        <span class="flag f9"></span>
+        <span class="flag f10"></span>
+      </div>
+
+      <header class="start-header">
+        <div class="birthday-ribbon">
+          <span class="sparkle-star" aria-hidden="true">★</span>
+          <span class="birthday-text">HAPPY 4TH BIRTHDAY XAVIER!</span>
+          <span class="sparkle-star" aria-hidden="true">★</span>
+        </div>
+        <h1 class="game-title">XAVIER'S SUPER ROOFTOP RUN</h1>
+      </header>
+
+      <!-- Two Giant Tappable Character Cards -->
+      <div class="character-cards" role="group" aria-label="Character Selection">
+        <!-- Xavier Card -->
+        <button
+          id="cardXavier"
+          class="char-card char-card-xavier"
+          type="button"
+          data-character="xavier"
+          aria-label="Play as Xavier with Venom Power-Up"
+        >
+          <div class="card-burst-bg"></div>
+          <div class="hero-emblem-badge badge-venom" title="Venom Power-Up">
+            <canvas id="badgeVenomCanvas" width="76" height="76"></canvas>
+          </div>
+          <div class="char-stage">
+            <canvas id="previewXavierCanvas" width="240" height="220"></canvas>
+          </div>
+          <div class="char-card-footer">
+            <span class="char-name">XAVIER</span>
+            <span class="play-pill" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22">
+                <path d="M6 4l14 8-14 8z" fill="#ffffff" stroke="#1a1a2e" stroke-width="2" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </div>
+        </button>
+
+        <!-- Isaac Card -->
+        <button
+          id="cardIsaac"
+          class="char-card char-card-isaac"
+          type="button"
+          data-character="isaac"
+          aria-label="Play as Isaac with Spider-Man Power-Up"
+        >
+          <div class="card-burst-bg"></div>
+          <div class="hero-emblem-badge badge-spider" title="Spider-Man Power-Up">
+            <canvas id="badgeSpiderCanvas" width="76" height="76"></canvas>
+          </div>
+          <div class="char-stage">
+            <canvas id="previewIsaacCanvas" width="240" height="220"></canvas>
+          </div>
+          <div class="char-card-footer">
+            <span class="char-name">ISAAC</span>
+            <span class="play-pill" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22">
+                <path d="M6 4l14 8-14 8z" fill="#ffffff" stroke="#1a1a2e" stroke-width="2" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </div>
+        </button>
+      </div>
+
+      <!-- Visual Tap Hint (No reading required) -->
+      <div class="start-tap-hint" aria-hidden="true">
+        <div class="tap-hand-pill">
+          <svg viewBox="0 0 36 36" width="26" height="26">
+            <circle cx="18" cy="14" r="10" fill="none" stroke="#facc15" stroke-width="2.5" stroke-dasharray="4 3"/>
+            <path d="M18 12v14M13 18l5-6 5 6" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>TAP A HERO!</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Subtle Non-Blocking Portrait Rotate Hint -->
+    <div id="rotateHint" class="rotate-hint hidden" role="status" aria-live="polite">
+      <svg class="rotate-icon" viewBox="0 0 36 36" width="26" height="26" aria-hidden="true">
+        <rect x="10" y="6" width="16" height="24" rx="3" fill="#ffffff" stroke="#1a1a2e" stroke-width="2.4"/>
+        <circle cx="18" cy="26" r="1.4" fill="#1a1a2e"/>
+        <path d="M29 14a11 11 0 0 1 1 8" fill="none" stroke="#facc15" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M27 21l3 2 2-3" fill="none" stroke="#facc15" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>Rotate for bigger view</span>
+      <button id="btnDismissRotate" class="rotate-dismiss" type="button" aria-label="Dismiss rotate hint">✕</button>
+    </div>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

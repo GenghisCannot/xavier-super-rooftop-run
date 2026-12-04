@@ -1,0 +1,793 @@
+/**
+ * Main Game Controller — Xavier's Super Rooftop Run
+ * -------------------------------------------------
+ * - Clean state machine ('START' | 'PLAYING')
+ * - Responsive High-DPI Canvas scaling for iPad, tablets, phones & desktops
+ * - Tablet-first single-tap jump & mid-air double-jump + desktop Space/Up/Click
+ * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
+ */
+
+import { soundEngine } from './audio.js';
+import {
+  WORLD_HEIGHT,
+  Player,
+  Daisy,
+  WorldSpawner,
+  TapRipple,
+  ComicPopup,
+  rectsOverlap,
+  spawnStarBurst,
+  spawnSymbioteBurst,
+  spawnWebBurst,
+  spawnFireworks,
+  spawnConfettiCannon,
+} from './entities.js';
+import {
+  GameRenderer,
+  drawCharacterCardPreview,
+  drawBadgeCanvas,
+} from './renderer.js';
+
+const BASE_SPEED = 295;
+const MAX_SPEED = 435;
+const PARTY_DURATION = 6.0;
+
+class SuperRooftopGame {
+  constructor() {
+    this.canvas = document.getElementById('gameCanvas');
+    this.ctx = this.canvas.getContext('2d');
+
+    // UI Elements
+    this.startOverlay = document.getElementById('startOverlay');
+    this.hudOverlay = document.getElementById('hudOverlay');
+    this.cardXavier = document.getElementById('cardXavier');
+    this.cardIsaac = document.getElementById('cardIsaac');
+    this.previewXavierCanvas = document.getElementById('previewXavierCanvas');
+    this.previewIsaacCanvas = document.getElementById('previewIsaacCanvas');
+    this.badgeVenomCanvas = document.getElementById('badgeVenomCanvas');
+    this.badgeSpiderCanvas = document.getElementById('badgeSpiderCanvas');
+    this.heroStatusCanvas = document.getElementById('heroStatusCanvas');
+    this.heroStatusBadge = document.getElementById('heroStatusBadge');
+
+    this.btnHome = document.getElementById('btnHome');
+    this.btnMute = document.getElementById('btnMute');
+    this.iconSoundOn = document.getElementById('iconSoundOn');
+    this.iconSoundOff = document.getElementById('iconSoundOff');
+
+    this.scoreValueEl = document.getElementById('scoreValue');
+    this.partyMeterWrap = document.getElementById('partyMeterWrap');
+    this.partyBarFill = document.getElementById('partyBarFill');
+    this.partyBlastPill = document.getElementById('partyBlastPill');
+
+    this.rotateHint = document.getElementById('rotateHint');
+    this.btnDismissRotate = document.getElementById('btnDismissRotate');
+    this.rotateHintDismissed = false;
+
+    // Viewport & Logical World Metrics
+    this.cssWidth = window.innerWidth;
+    this.cssHeight = window.innerHeight;
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.scale = 1;
+    this.worldWidth = 1024;
+    this.worldHeight = WORLD_HEIGHT;
+    this.groundBaseY = 560;
+
+    // Subsystems
+    this.renderer = new GameRenderer();
+    this.spawner = new WorldSpawner();
+
+    // Game State
+    this.mode = 'START'; // 'START' | 'PLAYING'
+    this.selectedCharacter = 'xavier';
+    this.time = 0;
+    this.scrollDistance = 0;
+    this.speed = BASE_SPEED;
+    this.score = 0;
+    this.combo = 0;
+
+    // Birthday Party Meter (0..100)
+    this.partyMeter = 0;
+    this.partyActive = false;
+    this.partyTimer = 0;
+    this.confettiTimer = 0;
+
+    // Entities
+    this.player = null;
+    this.daisy = null;
+    this.rooftops = [];
+    this.collectibles = [];
+    this.powerUps = [];
+    this.hazards = [];
+    this.goals = [];
+    this.particles = [];
+    this.tapRipples = [];
+    this.popups = [];
+
+    this._lastTimestamp = performance.now();
+    this._setupResize();
+    this._setupControls();
+    this._syncMuteIcon();
+    this._initStartBackgroundWorld();
+
+    // Expose safe inspection hook for verification & debugging
+    window.__GAME__ = this;
+
+    requestAnimationFrame((ts) => this._loop(ts));
+  }
+
+  /* ========================================================================
+     Responsive High-DPI Canvas Scaling
+     ======================================================================== */
+
+  _setupResize() {
+    const onResize = () => this.resize();
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('orientationchange', () => {
+      setTimeout(onResize, 80);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', onResize, { passive: true });
+    }
+    this.resize();
+  }
+
+  resize() {
+    const vv = window.visualViewport;
+    this.cssWidth = Math.max(320, Math.floor(vv ? vv.width : window.innerWidth));
+    this.cssHeight = Math.max(320, Math.floor(vv ? vv.height : window.innerHeight));
+    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    this.canvas.width = Math.floor(this.cssWidth * this.dpr);
+    this.canvas.height = Math.floor(this.cssHeight * this.dpr);
+    this.canvas.style.width = `${this.cssWidth}px`;
+    this.canvas.style.height = `${this.cssHeight}px`;
+
+    // Adapt gracefully to both landscape tablets & portrait screens
+    const scaleH = this.cssHeight / WORLD_HEIGHT;
+    const scaleW = this.cssWidth / 640;
+    this.scale = Math.min(scaleH, scaleW);
+
+    this.worldWidth = this.cssWidth / this.scale;
+    this.worldHeight = this.cssHeight / this.scale;
+
+    const prevGround = this.groundBaseY;
+    this.groundBaseY = Math.round(this.worldHeight * 0.78);
+
+    // Keep active entities smoothly anchored if device is rotated mid-run
+    if (this.player) {
+      const playerTargetX = Math.min(265, Math.max(155, this.worldWidth * 0.24));
+      this.player.x = playerTargetX;
+      const dy = this.groundBaseY - prevGround;
+      if (Math.abs(dy) > 2) {
+        this.player.y += dy;
+        if (this.daisy) this.daisy.y += dy;
+        for (const r of this.rooftops) r.y += dy;
+        for (const c of this.collectibles) {
+          c.baseY += dy;
+          c.y += dy;
+        }
+        for (const p of this.powerUps) {
+          p.baseY += dy;
+          p.y += dy;
+        }
+        for (const h of this.hazards) {
+          h.baseY += dy;
+          h.y += dy;
+        }
+        for (const g of this.goals) g.y += dy;
+      }
+    }
+
+    // Subtle non-blocking rotate hint ONLY when portrait is quite narrow
+    const isNarrowPortrait = this.cssHeight > this.cssWidth && this.cssWidth / this.cssHeight < 0.78;
+    if (isNarrowPortrait && !this.rotateHintDismissed) {
+      this.rotateHint.classList.remove('hidden');
+    } else {
+      this.rotateHint.classList.add('hidden');
+    }
+  }
+
+  /* ========================================================================
+     Controls (Tablet Touch + Desktop Keyboard/Mouse)
+     ======================================================================== */
+
+  _setupControls() {
+    // Character Select Cards — first tap unlocks mobile Web Audio & launches right in!
+    const pickCharacter = (character) => {
+      soundEngine.playSelect(character);
+      this.startGame(character);
+    };
+
+    this.cardXavier.addEventListener('click', () => pickCharacter('xavier'));
+    this.cardIsaac.addEventListener('click', () => pickCharacter('isaac'));
+
+    // Top-corner HUD buttons (stop propagation so tapping them never triggers a jump)
+    this.btnHome.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.btnHome.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundEngine.unlock();
+      this.returnToStart();
+    });
+
+    this.btnMute.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.btnMute.addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundEngine.toggleMute();
+      this._syncMuteIcon();
+    });
+
+    this.btnDismissRotate.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.btnDismissRotate.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.rotateHintDismissed = true;
+      this.rotateHint.classList.add('hidden');
+    });
+
+    // Prevent pinch/double-tap zoom & scroll on iPad Safari
+    this.canvas.addEventListener(
+      'touchstart',
+      (e) => {
+        if (this.mode === 'PLAYING') {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+
+    // Unified Pointer input (handles touch, stylus, and mouse with zero double-fire)
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.mode !== 'PLAYING') return;
+      e.preventDefault();
+      soundEngine.unlock();
+
+      const rect = this.canvas.getBoundingClientRect();
+      const worldX = (e.clientX - rect.left) / this.scale;
+      const worldY = (e.clientY - rect.top) / this.scale;
+      this._triggerJumpInput(worldX, worldY);
+    });
+
+    // Desktop keyboard support (Space / Up Arrow / W)
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyM') {
+        soundEngine.toggleMute();
+        this._syncMuteIcon();
+        return;
+      }
+
+      if (this.mode !== 'PLAYING') return;
+
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        e.preventDefault();
+        if (e.repeat) return;
+        soundEngine.unlock();
+        this._triggerJumpInput(
+          this.player ? this.player.x + 12 : this.worldWidth * 0.25,
+          this.player ? this.player.y - 45 : this.groundBaseY - 45
+        );
+      } else if (e.code === 'Escape') {
+        this.returnToStart();
+      }
+    });
+  }
+
+  _triggerJumpInput(rippleX, rippleY) {
+    if (!this.player) return;
+
+    // Always show joyful tap ripple right where the screen was touched
+    const rippleColor = this.player.hasSuit
+      ? this.player.character === 'xavier'
+        ? '#38bdf8'
+        : '#ef4444'
+      : '#facc15';
+    this.tapRipples.push(new TapRipple(rippleX, rippleY, rippleColor));
+
+    this.player.requestJump(soundEngine, this.particles, this.popups);
+  }
+
+  _syncMuteIcon() {
+    const isMuted = soundEngine.muted;
+    this.btnMute.classList.toggle('muted', isMuted);
+    this.iconSoundOn.classList.toggle('hidden', isMuted);
+    this.iconSoundOff.classList.toggle('hidden', !isMuted);
+    this.btnMute.setAttribute('aria-pressed', String(isMuted));
+  }
+
+  /* ========================================================================
+     State Transitions
+     ======================================================================== */
+
+  _initStartBackgroundWorld() {
+    const { rooftops, collectibles } = this.spawner.createInitialWorld(
+      this.worldWidth,
+      this.groundBaseY,
+      'xavier',
+      false
+    );
+    this.rooftops = rooftops;
+    this.collectibles = collectibles;
+    this.powerUps = [];
+    this.hazards = [];
+    this.goals = [];
+    this.particles = [];
+    this.tapRipples = [];
+    this.popups = [];
+    this.player = null;
+    this.daisy = null;
+  }
+
+  startGame(character) {
+    this.selectedCharacter = character === 'isaac' ? 'isaac' : 'xavier';
+    this.mode = 'PLAYING';
+    this.scrollDistance = 0;
+    this.speed = BASE_SPEED;
+    this.score = 0;
+    this.combo = 0;
+    this.partyMeter = 0;
+    this.partyActive = false;
+    this.partyTimer = 0;
+    this.confettiTimer = 0;
+
+    // Build welcoming starter world with immediate Hero Power-Up & friendly hazards!
+    const { rooftops, collectibles, powerUps, hazards, goals } = this.spawner.createInitialWorld(
+      this.worldWidth,
+      this.groundBaseY,
+      this.selectedCharacter,
+      true
+    );
+    this.rooftops = rooftops;
+    this.collectibles = collectibles;
+    this.powerUps = powerUps;
+    this.hazards = hazards;
+    this.goals = goals;
+    this.particles = [];
+    this.tapRipples = [];
+    this.popups = [];
+
+    // Spawn hero (always starts as regular boy!) + Daisy the Dog!
+    this.player = new Player(this.selectedCharacter, this.groundBaseY);
+    this.player.x = Math.min(265, Math.max(155, this.worldWidth * 0.24));
+    this.daisy = new Daisy(this.player.x, this.groundBaseY);
+
+    // Friendly celebration burst on launch!
+    spawnStarBurst(this.particles, this.player.x, this.player.y - 50, 14, '#facc15');
+    this.popups.push(
+      new ComicPopup(
+        this.player.x + 60,
+        this.player.y - 115,
+        this.selectedCharacter === 'xavier' ? 'GO XAVIER!' : 'GO ISAAC!',
+        '#facc15',
+        '#1a1a2e'
+      )
+    );
+
+    // Toggle overlays
+    this.startOverlay.classList.add('hidden');
+    this.hudOverlay.classList.remove('hidden');
+    this._updateHUD(true);
+  }
+
+  returnToStart() {
+    this.mode = 'START';
+    this.partyActive = false;
+    this.partyTimer = 0;
+    this.hudOverlay.classList.add('hidden');
+    this.startOverlay.classList.remove('hidden');
+    this._initStartBackgroundWorld();
+  }
+
+  /* ========================================================================
+     Gameplay Events & Mechanics
+     ======================================================================== */
+
+  _handleCollectItem(item, byDaisy = false) {
+    this.combo++;
+    const isPizza = item.type === 'pizza';
+    const basePoints = isPizza ? 3 : 1;
+    const points = this.partyActive ? basePoints * 2 : basePoints;
+    this.score += points;
+
+    soundEngine.playCollect(item.type, this.combo);
+
+    const burstColor = isPizza ? '#f97316' : item.type === 'footy' ? '#ef4444' : '#facc15';
+    spawnStarBurst(this.particles, item.x, item.y, isPizza ? 12 : 7, burstColor);
+
+    if (isPizza) {
+      this.popups.push(new ComicPopup(item.x, item.y - 34, 'YUM! +' + points, '#facc15', '#1a1a2e'));
+    } else if (byDaisy && (!this._lastPawPopupTime || this.time - this._lastPawPopupTime > 0.65)) {
+      this._lastPawPopupTime = this.time;
+      this.popups.push(new ComicPopup(item.x, item.y - 34, 'PAW! +' + points, '#fef08a', '#1a1a2e'));
+    }
+
+    if (!this.partyActive) {
+      this._addPartyCharge(byDaisy ? 2.5 : isPizza ? 7 : 3.5);
+    }
+  }
+
+  _handlePowerUpCollect(pu) {
+    const alreadyHadSuit = this.player.hasSuit;
+    this.player.hasSuit = true;
+    this.player.transformTimer = 0.7;
+    this.player.squashX = 1.25;
+    this.player.squashY = 1.25;
+
+    this.score += alreadyHadSuit ? 10 : 5;
+    soundEngine.playPowerUp(this.player.character);
+
+    if (this.player.character === 'xavier') {
+      spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 50, 28);
+      this.popups.push(
+        new ComicPopup(this.player.x + 30, this.player.y - 120, 'VENOM XAVIER!', '#18181b', '#ffffff')
+      );
+    } else {
+      spawnWebBurst(this.particles, this.player.x, this.player.y - 55, 28);
+      this.popups.push(
+        new ComicPopup(this.player.x + 30, this.player.y - 125, 'SPIDER ISAAC!', '#ef4444', '#ffffff')
+      );
+    }
+
+    // Daisy barks happily during transformations!
+    if (this.daisy) {
+      this.daisy.bark(soundEngine, this.popups, 'WOOF!');
+    }
+
+    if (!this.partyActive) {
+      this._addPartyCharge(10);
+    }
+
+    this._updateHUD(true);
+  }
+
+  _handleHazardHit(hazard) {
+    // During Birthday Blast, player is invincible and launches hazards into confetti!
+    if (this.partyActive) {
+      hazard.knockAway();
+      this.score += 2;
+      soundEngine.playCollect('basketball', this.combo + 2);
+      spawnStarBurst(this.particles, hazard.x, hazard.y - 20, 12, '#facc15');
+      this.popups.push(new ComicPopup(hazard.x, hazard.y - 45, 'BAM!', '#facc15', '#1a1a2e'));
+      return;
+    }
+
+    if (this.player.invulnTimer > 0) return;
+
+    hazard.hit = true;
+    hazard.knockAway();
+
+    if (this.player.hasSuit) {
+      // Super Mario-style suit loss: knocks suit off back to regular boy + 2.5s flashing invuln!
+      this.player.hasSuit = false;
+      this.player.invulnTimer = 2.5;
+      this.player.vy = -420;
+      this.player.grounded = false;
+      this.player.squashX = 1.28;
+      this.player.squashY = 0.78;
+
+      soundEngine.playSuitLost(this.player.character);
+
+      if (this.player.character === 'xavier') {
+        spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 45, 30);
+        this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 100, 'SPLAT!', '#18181b', '#ffffff'));
+      } else {
+        spawnWebBurst(this.particles, this.player.x, this.player.y - 50, 30);
+        this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 100, 'POOF!', '#ef4444', '#ffffff'));
+      }
+      this._updateHUD(true);
+    } else {
+      // Regular boy: ZERO frustration! Goofy rubber boing stumble, reset combo, 2s invuln, Daisy encourages!
+      this.combo = 0;
+      this.speed = Math.max(BASE_SPEED, this.speed - 38);
+      this.player.invulnTimer = 2.0;
+      this.player.stumbleTimer = 0.55;
+      this.player.vy = -370;
+      this.player.grounded = false;
+      this.player.squashX = 1.3;
+      this.player.squashY = 0.74;
+
+      soundEngine.playStumble();
+      spawnStarBurst(this.particles, this.player.x, this.player.y - 36, 10, '#38bdf8');
+      this.popups.push(new ComicPopup(this.player.x + 18, this.player.y - 95, 'BOING!', '#38bdf8', '#ffffff'));
+
+      if (this.daisy) {
+        this.daisy.bark(soundEngine, this.popups, 'GO! WOOF!');
+      }
+    }
+  }
+
+  _handleGoalScored(goal) {
+    goal.scored = true;
+    goal.celebrateTimer = 1.6;
+    this.score += 10;
+
+    soundEngine.playBigGoal();
+    spawnFireworks(this.particles, goal.x, goal.y - 120);
+
+    const label = goal.type === 'hoop' ? 'SWISH! +10' : 'GOAL!! +10';
+    this.popups.push(new ComicPopup(goal.x, goal.y - 170, label, '#22c55e', '#ffffff'));
+
+    if (this.daisy) {
+      this.daisy.bark(soundEngine, this.popups, 'WOOF!');
+    }
+
+    if (!this.partyActive) {
+      this._addPartyCharge(16);
+    }
+  }
+
+  _addPartyCharge(amount) {
+    this.partyMeter = Math.min(100, this.partyMeter + amount);
+    if (this.partyMeter >= 100 && !this.partyActive) {
+      this._triggerBirthdayBlast();
+    }
+  }
+
+  _triggerBirthdayBlast() {
+    this.partyActive = true;
+    this.partyTimer = PARTY_DURATION;
+    this.partyMeter = 100;
+    this.confettiTimer = 0;
+
+    soundEngine.playBirthdayBlast();
+    spawnConfettiCannon(this.particles, this.worldWidth, this.worldHeight);
+    this.popups.push(
+      new ComicPopup(
+        this.worldWidth * 0.5,
+        this.worldHeight * 0.34,
+        'BIRTHDAY BLAST!!',
+        '#ef4444',
+        '#fef08a'
+      )
+    );
+
+    if (this.daisy) {
+      this.daisy.bark(soundEngine, this.popups, 'PARTY WOOF!');
+    }
+
+    this._updateHUD(true);
+  }
+
+  /* ========================================================================
+     Main Update & Render Loop
+     ======================================================================== */
+
+  _loop(timestamp) {
+    const dt = Math.min(0.05, Math.max(0.001, (timestamp - this._lastTimestamp) / 1000));
+    this._lastTimestamp = timestamp;
+    this.time += dt;
+
+    if (this.mode === 'START') {
+      this._updateStartScreen(dt);
+    } else {
+      this._updateGameplay(dt);
+    }
+
+    this._render();
+    requestAnimationFrame((ts) => this._loop(ts));
+  }
+
+  _updateStartScreen(dt) {
+    // Gently scroll sunlit rooftops in the background of the Start Screen!
+    const idleSpeed = 85;
+    this.scrollDistance += idleSpeed * dt;
+
+    for (const roof of this.rooftops) {
+      roof.x -= idleSpeed * dt;
+    }
+    for (const item of this.collectibles) {
+      item.update(dt, idleSpeed);
+    }
+    this.rooftops = this.rooftops.filter((r) => r.x + r.w > -200);
+    this.collectibles = this.collectibles.filter((c) => c.x > -80);
+
+    let rightEdge = this.rooftops.length
+      ? this.rooftops[this.rooftops.length - 1].x + this.rooftops[this.rooftops.length - 1].w
+      : 0;
+    while (rightEdge < this.worldWidth + 600) {
+      rightEdge = this.spawner.spawnNextRooftop(
+        this.rooftops,
+        this.collectibles,
+        [],
+        [],
+        [],
+        this.groundBaseY,
+        'xavier',
+        false,
+        false
+      );
+    }
+
+    // Animate the live character cards & superhero emblem badges!
+    drawCharacterCardPreview(this.previewXavierCanvas, 'xavier', this.time);
+    drawCharacterCardPreview(this.previewIsaacCanvas, 'isaac', this.time);
+    drawBadgeCanvas(this.badgeVenomCanvas, 'venom', this.time);
+    drawBadgeCanvas(this.badgeSpiderCanvas, 'spider', this.time);
+  }
+
+  _updateGameplay(dt) {
+    // Gentle kid-friendly speed progression based on score
+    const targetSpeed = Math.min(MAX_SPEED, BASE_SPEED + this.score * 0.95);
+    const activeTarget = this.partyActive ? targetSpeed + 45 : targetSpeed;
+    this.speed += (activeTarget - this.speed) * Math.min(1, dt * 1.4);
+
+    this.scrollDistance += this.speed * dt;
+    this.spawner.powerUpCooldown = Math.max(0, this.spawner.powerUpCooldown - dt);
+
+    // Update Birthday Blast timer & periodic confetti cannons
+    if (this.partyActive) {
+      this.partyTimer -= dt;
+      this.partyMeter = Math.max(0, (this.partyTimer / PARTY_DURATION) * 100);
+      this.confettiTimer -= dt;
+      if (this.confettiTimer <= 0) {
+        spawnConfettiCannon(this.particles, this.worldWidth, this.worldHeight);
+        this.confettiTimer = 1.4;
+      }
+      if (this.partyTimer <= 0) {
+        this.partyActive = false;
+        this.partyTimer = 0;
+        this.partyMeter = 0;
+        this._updateHUD(true);
+      }
+    }
+
+    // Scroll rooftops
+    for (const roof of this.rooftops) {
+      roof.x -= this.speed * dt;
+    }
+
+    // Spawn new rooftops ahead before they enter view
+    let rightEdge = this.rooftops.length
+      ? this.rooftops[this.rooftops.length - 1].x + this.rooftops[this.rooftops.length - 1].w
+      : 0;
+    while (rightEdge < this.worldWidth + 750) {
+      rightEdge = this.spawner.spawnNextRooftop(
+        this.rooftops,
+        this.collectibles,
+        this.powerUps,
+        this.hazards,
+        this.goals,
+        this.groundBaseY,
+        this.player.character,
+        this.player.hasSuit,
+        this.partyActive
+      );
+    }
+
+    // Update entities
+    for (const item of this.collectibles) item.update(dt, this.speed);
+    for (const pu of this.powerUps) pu.update(dt, this.speed);
+    for (const hz of this.hazards) hz.update(dt, this.speed);
+    for (const g of this.goals) g.update(dt, this.speed);
+
+    // Update Player
+    this.player.update(
+      dt,
+      this.rooftops,
+      this.speed,
+      soundEngine,
+      this.particles,
+      this.popups,
+      this.partyActive,
+      this.worldHeight
+    );
+
+    // Update Daisy the Dog (with collectible magnet!)
+    this.daisy.update(
+      dt,
+      this.player,
+      this.rooftops,
+      this.hazards,
+      this.collectibles,
+      this.speed,
+      this.worldHeight,
+      this.particles,
+      this.partyActive,
+      (item, byDaisy) => this._handleCollectItem(item, byDaisy)
+    );
+
+    // Collisions: Player <-> Collectibles (generous joyful magnet radius)
+    const pBox = this.player.getHitbox();
+    const pCenterX = pBox.x + pBox.w * 0.5;
+    const pCenterY = pBox.y + pBox.h * 0.5;
+
+    for (const item of this.collectibles) {
+      if (item.collected) continue;
+      const dist = Math.hypot(pCenterX - item.x, pCenterY - item.y);
+      if (dist < item.radius + 36) {
+        item.collected = true;
+        this._handleCollectItem(item, false);
+      }
+    }
+
+    // Collisions: Player <-> Hero Power-Ups
+    for (const pu of this.powerUps) {
+      if (pu.collected) continue;
+      const dist = Math.hypot(pCenterX - pu.x, pCenterY - pu.y);
+      if (dist < pu.radius + 40) {
+        pu.collected = true;
+        this._handlePowerUpCollect(pu);
+      }
+    }
+
+    // Collisions: Player <-> Rooftop Sports Goals
+    for (const goal of this.goals) {
+      if (goal.scored) continue;
+      if (rectsOverlap(pBox, goal.getTriggerZone())) {
+        this._handleGoalScored(goal);
+      }
+    }
+
+    // Collisions: Player <-> Hazards
+    for (const hz of this.hazards) {
+      if (hz.hit || hz.knockedAway) continue;
+      if (rectsOverlap(pBox, hz.getHitbox())) {
+        this._handleHazardHit(hz);
+      }
+    }
+
+    // Update visual effects
+    for (const p of this.particles) p.update(dt);
+    for (const r of this.tapRipples) r.update(dt);
+    for (const pop of this.popups) pop.update(dt);
+
+    // Cleanup off-screen / expired objects
+    this.rooftops = this.rooftops.filter((r) => r.x + r.w > -220);
+    this.collectibles = this.collectibles.filter((c) => !c.collected && c.x > -100);
+    this.powerUps = this.powerUps.filter((p) => !p.collected && p.x > -100);
+    this.hazards = this.hazards.filter((h) => h.x > -140 && h.x < this.worldWidth + 900 && h.y < this.worldHeight + 250);
+    this.goals = this.goals.filter((g) => g.x > -180);
+    this.particles = this.particles.filter((p) => p.life > 0);
+    this.tapRipples = this.tapRipples.filter((r) => r.life > 0);
+    this.popups = this.popups.filter((pop) => pop.life > 0);
+
+    this._updateHUD(false);
+  }
+
+  _updateHUD(forceBadgeRedraw = false) {
+    this.scoreValueEl.textContent = String(this.score);
+    const pct = Math.max(0, Math.min(100, Math.round(this.partyMeter)));
+    this.partyBarFill.style.width = `${pct}%`;
+    this.partyMeterWrap.setAttribute('aria-valuenow', String(pct));
+    this.partyMeterWrap.classList.toggle('party-active', this.partyActive);
+    this.partyBlastPill.classList.toggle('hidden', !this.partyActive);
+
+    if (this.player) {
+      this.heroStatusBadge.classList.toggle('powered', this.player.hasSuit);
+      if (forceBadgeRedraw || this.player.hasSuit) {
+        const badgeType = this.player.hasSuit
+          ? this.player.character === 'xavier'
+            ? 'venom'
+            : 'spider'
+          : this.player.character;
+        drawBadgeCanvas(this.heroStatusCanvas, badgeType, this.time);
+      }
+    }
+  }
+
+  _render() {
+    this.ctx.save();
+    this.ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, 0, 0);
+
+    this.renderer.render(this.ctx, {
+      worldWidth: this.worldWidth,
+      worldHeight: this.worldHeight,
+      time: this.time,
+      scrollDistance: this.scrollDistance,
+      partyActive: this.partyActive,
+      rooftops: this.rooftops,
+      goals: this.goals,
+      hazards: this.hazards,
+      collectibles: this.collectibles,
+      powerUps: this.powerUps,
+      player: this.player,
+      daisy: this.daisy,
+      particles: this.particles,
+      tapRipples: this.tapRipples,
+      popups: this.popups,
+    });
+
+    this.ctx.restore();
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  new SuperRooftopGame();
+});
