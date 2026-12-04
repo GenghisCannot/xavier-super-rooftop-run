@@ -511,29 +511,51 @@ export class Daisy {
     const desiredX = Math.max(54, player.x + this.targetOffsetX + Math.sin(this.tailPhase * 0.22) * 14);
     this.x += (desiredX - this.x) * Math.min(1, dt * 6);
 
-    // Auto-jump lookahead for gaps, higher upcoming rooftops, and hazards
+    // Find current rooftop under dog & upcoming rooftop ahead
+    const currentRoof = rooftops.find((r) => this.x + 18 >= r.x && this.x - 18 <= r.x + r.w);
+    const nextRoof =
+      rooftops.find((r) => r !== currentRoof && r.x + r.w > this.x + 16) || currentRoof || rooftops[0];
+
+    // Smart auto-jump lookahead for gaps, higher upcoming rooftops, and hazards
     if (this.grounded) {
       let shouldJump = false;
-      const currentRoof = rooftops.find((r) => this.x >= r.x - 16 && this.x <= r.x + r.w + 10);
-      if (currentRoof && this.x > currentRoof.x + currentRoof.w - 72) {
+      let jumpVy = -760;
+
+      // Edge-of-rooftop jump scaled smoothly for gap distance & next building elevation!
+      if (currentRoof && this.x > currentRoof.x + currentRoof.w - 96) {
         shouldJump = true;
+        const climb = nextRoof ? Math.max(0, this.y - nextRoof.y) : 0;
+        const gapWidth = nextRoof && nextRoof !== currentRoof ? Math.max(0, nextRoof.x - (currentRoof.x + currentRoof.w)) : 140;
+        jumpVy = -Math.min(960, 760 + climb * 1.65 + gapWidth * 0.5);
       }
 
-      for (const hz of hazards) {
-        if (!hz.knockedAway && hz.x > this.x + 12 && hz.x < this.x + 110 && Math.abs(hz.y - this.y) < 70) {
-          shouldJump = true;
-          break;
+      // Leap cleanly over oncoming hazards (including Grandma & Hulk Grandpa!)
+      if (!shouldJump) {
+        for (const hz of hazards) {
+          if (!hz.knockedAway && hz.x > this.x + 10 && hz.x < this.x + 120 && Math.abs(hz.y - this.y) < 85) {
+            shouldJump = true;
+            jumpVy = hz.type === 'grandma' || hz.type === 'grandpa' ? -830 : -760;
+            break;
+          }
         }
       }
 
-      // Also leap happily if player jumped high
-      if (!shouldJump && !player.grounded && player.y < this.y - 90 && this.happyJumpCooldown <= 0) {
+      // Playful happy jump with hero ONLY when plenty of rooftop remains ahead (won't waste jump before a gap)
+      if (
+        !shouldJump &&
+        currentRoof &&
+        currentRoof.x + currentRoof.w - this.x > 165 &&
+        !player.grounded &&
+        player.y < this.y - 90 &&
+        this.happyJumpCooldown <= 0
+      ) {
         shouldJump = true;
-        this.happyJumpCooldown = 0.65;
+        jumpVy = -720;
+        this.happyJumpCooldown = 0.7;
       }
 
       if (shouldJump) {
-        this.vy = -730;
+        this.vy = jumpVy;
         this.grounded = false;
       }
     }
@@ -547,15 +569,36 @@ export class Daisy {
     }
 
     const prevY = this.y;
-    this.vy += 1880 * dt;
-    this.vy = Math.min(this.vy, 1000);
+    // Slightly floatier cape gravity in mid-air so leaps across wide gaps look effortless!
+    this.vy += 1720 * dt;
+    this.vy = Math.min(this.vy, 900);
+
+    // Smooth mid-air superhero cape flutter/double-jump: prevents EVER falling below a rooftop ledge!
+    if (!wasGrounded) {
+      const targetRoof = currentRoof || nextRoof;
+      if (targetRoof) {
+        const approachingLedge = !currentRoof && targetRoof.x - this.x < 280;
+        const safeLineY = targetRoof.y - 32;
+        if (approachingLedge && this.y > safeLineY) {
+          // Graceful upward cape-boost arc so the dog clears even steep higher rooftops cleanly!
+          const deficit = this.y - safeLineY;
+          const desiredVy = -Math.min(820, 440 + deficit * 3.0);
+          if (this.vy > desiredVy) {
+            this.vy += (desiredVy - this.vy) * Math.min(1, dt * 16);
+          }
+        } else if (this.vy > -40 && this.y > targetRoof.y + 8) {
+          this.vy = Math.min(this.vy, -560);
+        }
+      }
+    }
+
     this.y += this.vy * dt;
 
     let landed = false;
     for (const roof of rooftops) {
       if (this.x + 18 >= roof.x && this.x - 18 <= roof.x + roof.w) {
         const stickSnap = wasGrounded ? 10 : 0;
-        if (this.vy >= 0 && prevY <= roof.y + 26 && this.y >= roof.y - stickSnap) {
+        if (this.vy >= 0 && prevY <= roof.y + 32 && this.y >= roof.y - stickSnap) {
           this.y = roof.y;
           this.vy = 0;
           this.grounded = true;
@@ -568,14 +611,17 @@ export class Daisy {
       this.grounded = false;
     }
 
-    // Superhero cape rescue if Daisy ever slips below a gap edge
-    const daisyWall = rooftops.find(
-      (r) => this.x + 16 >= r.x && this.x - 16 <= r.x + r.w && this.y > r.y + 30
-    );
-    if (daisyWall || this.y > worldHeight - 40) {
-      const nextRoof = daisyWall || rooftops.find((r) => r.x + r.w > this.x) || rooftops[0];
-      this.y = (nextRoof ? nextRoof.y : worldHeight - 160) - 8;
-      this.vy = -620;
+    // Soft continuous aerodynamic glide clamp if ever dipping near a building edge (never teleports!)
+    const safetyRoof = currentRoof || nextRoof;
+    if (!landed && safetyRoof) {
+      const minClearY = safetyRoof.y - 6;
+      if (this.x + 22 >= safetyRoof.x && this.x - 18 <= safetyRoof.x + safetyRoof.w && this.y > safetyRoof.y + 8) {
+        // Smoothly glide right up onto the rooftop surface instead of dropping into the wall
+        this.y += (minClearY - this.y) * Math.min(1, dt * 18);
+        this.vy = Math.min(this.vy, -360);
+      } else if (this.y > worldHeight - 90) {
+        this.vy = Math.min(this.vy, -620);
+      }
     }
 
     this.runCycle += dt * (this.grounded ? speed / 22 : 6);
