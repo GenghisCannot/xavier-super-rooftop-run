@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=13';
+import { soundEngine } from './audio.js?v=14';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,18 +22,18 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=13';
+} from './entities.js?v=14';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=13';
+} from './renderer.js?v=14';
 import {
   loadLeaderboard,
   recordHighScore,
   saveLeaderboardEntry,
-} from './leaderboard.js?v=13';
+} from './leaderboard.js?v=14';
 
 const BASE_SPEED = 335;
 const PARTY_DURATION = 6.0;
@@ -748,19 +748,27 @@ class SuperRooftopGame {
      Gameplay Events & Mechanics
      ======================================================================== */
 
-  _spawnPopup(x, y, text, bgColor, textColor, vx = 22) {
+  _spawnPopup(x, y, text, bgColor, textColor, vx = 22, vy = -82) {
     // Keep popups safely inside horizontal margins and well clear of the top HUD
     let px = Math.max(66, Math.min(this.worldWidth - 74, x));
     let py = Math.max(108, y);
 
-    // Anti-overlap nudge if another popup is currently nearby
-    for (const existing of this.popups) {
-      if (Math.abs(existing.x - px) < 118 && Math.abs(existing.y - py) < 34) {
-        py = Math.max(98, existing.y - 38);
+    // Keep popups completely outside the player's body + bounce clearance zone!
+    if (this.player) {
+      const clearTopY = this.player.y - this.player.height - 118;
+      if (Math.abs(px - this.player.x) < 76 && py > clearTopY) {
+        py = Math.max(104, clearTopY);
       }
     }
 
-    this.popups.push(new ComicPopup(px, py, text, bgColor, textColor, vx));
+    // Anti-overlap nudge if another popup is currently nearby
+    for (const existing of this.popups) {
+      if (Math.abs(existing.x - px) < 122 && Math.abs(existing.y - py) < 34) {
+        py = Math.max(96, existing.y - 38);
+      }
+    }
+
+    this.popups.push(new ComicPopup(px, py, text, bgColor, textColor, vx, vy));
   }
 
   _handleCollectItem(item, byDaisy = false) {
@@ -776,12 +784,12 @@ class SuperRooftopGame {
     spawnStarBurst(this.particles, item.x, item.y, isPizza ? 12 : 7, burstColor);
 
     if (isPizza) {
-      const clearY = Math.min(item.y - 78, this.player.y - this.player.height - 58);
-      this._spawnPopup(item.x + 58, clearY, 'YUM! +' + points, '#facc15', '#1a1a2e', 30);
+      const clearY = Math.min(item.y - 96, this.player.y - this.player.height - 92);
+      this._spawnPopup(item.x + 68, clearY, 'YUM! +' + points, '#facc15', '#1a1a2e', 30, -86);
     } else if (byDaisy && (!this._lastPawPopupTime || this.time - this._lastPawPopupTime > 0.65)) {
       this._lastPawPopupTime = this.time;
-      const dogClearY = this.daisy ? Math.min(item.y - 84, this.daisy.y - 108) : item.y - 84;
-      this._spawnPopup(item.x - 20, dogClearY, 'PAW! +' + points, '#fef08a', '#1a1a2e', -12);
+      const dogClearY = this.daisy ? Math.min(item.y - 96, this.daisy.y - 122) : item.y - 96;
+      this._spawnPopup(item.x - 24, dogClearY, 'PAW! +' + points, '#fef08a', '#1a1a2e', -14, -84);
     }
 
     if (!this.partyActive) {
@@ -807,12 +815,13 @@ class SuperRooftopGame {
       spawnStarBurst(this.particles, this.player.x, this.player.y - 55, 24, '#facc15');
       const dogUpper = this._getDogName(true);
       this._spawnPopup(
-        this.player.x + 74,
-        this.player.y - this.player.height - 68,
+        this.player.x + 86,
+        this.player.y - this.player.height - 118,
         alreadyRiding ? `SUPER ${dogUpper} +30s!` : `FLY ${dogUpper}! 30s`,
         '#facc15',
         '#1a1a2e',
-        26
+        26,
+        -88
       );
 
       if (!this.partyActive) {
@@ -831,16 +840,16 @@ class SuperRooftopGame {
     this.score += alreadyHadSuit ? 10 : 5;
     soundEngine.playPowerUp(this.player.character);
 
-    const heroPopupY = this.player.y - this.player.height - 68;
+    const heroPopupY = this.player.y - this.player.height - 114;
     if (this.player.character === 'xavier') {
       spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 50, 28);
-      this._spawnPopup(this.player.x + 74, heroPopupY, 'VENOM XAVIER!', '#18181b', '#ffffff', 26);
+      this._spawnPopup(this.player.x + 86, heroPopupY, 'VENOM XAVIER!', '#18181b', '#ffffff', 28, -88);
     } else if (this.player.character === 'kaia') {
       spawnStarBurst(this.particles, this.player.x, this.player.y - 45, 28, '#c084fc');
-      this._spawnPopup(this.player.x + 74, heroPopupY, 'HUNTER KAIA!', '#7e22ce', '#fef08a', 26);
+      this._spawnPopup(this.player.x + 86, heroPopupY, 'HUNTER KAIA!', '#7e22ce', '#fef08a', 28, -88);
     } else {
       spawnWebBurst(this.particles, this.player.x, this.player.y - 55, 28);
-      this._spawnPopup(this.player.x + 74, heroPopupY, 'SPIDER ISSAC!', '#ef4444', '#ffffff', 26);
+      this._spawnPopup(this.player.x + 86, heroPopupY, 'SPIDER ISSAC!', '#ef4444', '#ffffff', 28, -88);
     }
 
     // Dog sidekick (Daisy or Winston) barks happily during transformations!
@@ -863,12 +872,13 @@ class SuperRooftopGame {
       soundEngine.playCollect('basketball', this.combo + 2);
       spawnStarBurst(this.particles, hazard.x, hazard.y - 20, 12, '#facc15');
       this._spawnPopup(
-        hazard.x + 44,
-        hazard.y - 82,
+        hazard.x + 56,
+        hazard.y - 112,
         this.player.ridingDaisy ? 'WOOF! BONK!' : 'BAM!',
         '#facc15',
         '#1a1a2e',
-        24
+        26,
+        -88
       );
       return;
     }
@@ -878,7 +888,10 @@ class SuperRooftopGame {
     hazard.hit = true;
     hazard.knockAway();
 
-    const hitPopupY = this.player.y - this.player.height - 64;
+    // Place damage/ouch popups high above the full knockback bounce peak & forward in open sky!
+    const hitPopupX = this.player.x + 96;
+    const hitPopupY = Math.min(this.player.y - this.player.height - 146, this.worldHeight * 0.36);
+
     if (this.player.hasSuit) {
       // Super Mario-style suit loss: knocks suit off back to regular kid + 2.5s flashing invuln!
       this.player.hasSuit = false;
@@ -892,13 +905,13 @@ class SuperRooftopGame {
 
       if (this.player.character === 'xavier') {
         spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 45, 30);
-        this._spawnPopup(this.player.x + 64, hitPopupY, 'SPLAT!', '#18181b', '#ffffff', 24);
+        this._spawnPopup(hitPopupX, hitPopupY, 'SPLAT!', '#18181b', '#ffffff', 32, -98);
       } else if (this.player.character === 'kaia') {
         spawnStarBurst(this.particles, this.player.x, this.player.y - 45, 24, '#c084fc');
-        this._spawnPopup(this.player.x + 64, hitPopupY, 'POOF!', '#7e22ce', '#fef08a', 24);
+        this._spawnPopup(hitPopupX, hitPopupY, 'POOF!', '#7e22ce', '#fef08a', 32, -98);
       } else {
         spawnWebBurst(this.particles, this.player.x, this.player.y - 50, 30);
-        this._spawnPopup(this.player.x + 64, hitPopupY, 'POOF!', '#ef4444', '#ffffff', 24);
+        this._spawnPopup(hitPopupX, hitPopupY, 'POOF!', '#ef4444', '#ffffff', 32, -98);
       }
       this._updateHUD(true);
     } else {
@@ -916,13 +929,13 @@ class SuperRooftopGame {
       spawnStarBurst(this.particles, this.player.x, this.player.y - 36, 12, '#ef4444');
 
       if (this.player.hearts <= 0) {
-        this._spawnPopup(this.player.x + 62, hitPopupY, 'OOPS!', '#ef4444', '#ffffff', 22);
+        this._spawnPopup(hitPopupX, hitPopupY, 'OOPS!', '#ef4444', '#ffffff', 32, -98);
         this._triggerRunOver();
         return;
       }
 
       soundEngine.playStumble();
-      this._spawnPopup(this.player.x + 62, hitPopupY, 'OUCH! -1 ❤️', '#ef4444', '#ffffff', 22);
+      this._spawnPopup(hitPopupX, hitPopupY, 'OUCH! -1 ❤️', '#ef4444', '#ffffff', 32, -98);
 
       if (this.daisy) {
         this.daisy.bark(soundEngine, this.popups, 'GO! WOOF!');

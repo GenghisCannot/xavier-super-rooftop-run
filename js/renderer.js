@@ -1417,80 +1417,144 @@ export class GameRenderer {
   }
 
   _drawSwingLine(ctx, player, time) {
-    const handX = player.x + 14;
-    const handY = player.y - player.height * 0.62;
+    const duration = player.swingDuration || 0.5;
+    const p = Math.max(0, Math.min(1, 1 - player.swingTimer / duration));
+    // Smooth shoot-out during first 16%, smooth release fade during final 26%
+    const shootT = Math.min(1, p / 0.16);
+    const easedShoot = 1 - Math.pow(1 - shootT, 3);
+    const releaseAlpha = p > 0.74 ? Math.max(0, (1 - p) / 0.26) : 1;
+    const swingBlend = Math.sin(p * Math.PI);
+
+    // Track the hero's raised front hand smoothly as the body tilts through the swing
+    const handX = player.x + 18 + swingBlend * 6;
+    const handY = player.y - player.height * (0.72 + swingBlend * 0.14);
     const ax = player.swingAnchorX;
     const ay = player.swingAnchorY;
+    const tipX = handX + (ax - handX) * easedShoot;
+    const tipY = handY + (ay - handY) * easedShoot;
 
     ctx.save();
+    ctx.globalAlpha = releaseAlpha;
+
     if (player.character === 'xavier') {
-      // Swirling black Venom symbiote tendrils shooting up off-screen!
-      for (let t = -1; t <= 1; t++) {
-        ctx.beginPath();
-        ctx.moveTo(handX, handY);
-        const mx = (handX + ax) * 0.5 + Math.sin(time * 28 + t * 2) * 18 + t * 14;
-        const my = (handY + ay) * 0.5 + t * 10;
-        ctx.quadraticCurveTo(mx, my, ax + t * 26, ay);
-        ctx.lineWidth = t === 0 ? 9 : 4.5;
-        ctx.strokeStyle = '#18181b';
-        ctx.lineCap = 'round';
-        ctx.stroke();
+      // Smooth taut Venom symbiote tendril with cool silver-ice specular highlight (legible on dark night sky!)
+      const midX = (handX + tipX) * 0.5;
+      const midY = (handY + tipY) * 0.5;
+      const sag = (1 - swingBlend) * 18 + Math.sin(time * 7) * 4;
 
-        if (t === 0) {
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
-          ctx.stroke();
-        }
-      }
-    } else if (player.character === 'kaia') {
-      // K-Pop Demon Hunter neon purple & cyan crystal sword crescent energy slash!
-      const alpha = Math.min(1, player.swingTimer / 0.32);
-      ctx.globalAlpha = alpha;
-      ctx.translate(player.x + 16, player.y - player.height * 0.58);
-      ctx.rotate(-0.25 + (0.42 - player.swingTimer) * 2.2);
-
-      // Outer glowing purple slash crescent
-      ctx.strokeStyle = '#a855f7';
-      ctx.lineWidth = 14;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(0, 0, 52, -Math.PI * 0.58, Math.PI * 0.34);
-      ctx.stroke();
-
-      // Inner razor cyan energy streak
-      ctx.strokeStyle = '#67e8f9';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.arc(0, 0, 52, -Math.PI * 0.52, Math.PI * 0.28);
-      ctx.stroke();
-
-      // Sparkling gold K-Pop star accent at slash tip
-      ctx.fillStyle = '#fef08a';
-      drawStarShape(ctx, Math.cos(-Math.PI * 0.35) * 56, Math.sin(-Math.PI * 0.35) * 56, 4, 14, 5);
-      ctx.fill();
-    } else {
-      // Iconic crisp white Spider-Man web-sling line!
+      // Subtle cool symbiote outer rim glow so black tendril pops cleanly off dark skyline
       ctx.beginPath();
       ctx.moveTo(handX, handY);
-      ctx.lineTo(ax, ay);
-      ctx.lineWidth = 7;
-      ctx.strokeStyle = INK;
+      ctx.quadraticCurveTo(midX - 8, midY + sag, tipX, tipY);
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
       ctx.lineCap = 'round';
       ctx.stroke();
 
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = '#ffffff';
+      // Core obsidian symbiote strand
+      ctx.lineWidth = 6.5;
+      ctx.strokeStyle = '#090d16';
       ctx.stroke();
 
-      // Radial web puff at hand
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 6; i++) {
-        const a = (Math.PI * 2 * i) / 6;
+      // Crisp metallic-white symbiote sheen along spine
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.82)';
+      ctx.stroke();
+
+      // Secondary smooth organic wrap strand (gentle motion, zero jitter)
+      ctx.beginPath();
+      ctx.moveTo(handX, handY);
+      const wave = Math.sin(p * Math.PI * 2) * 14;
+      ctx.quadraticCurveTo(midX + wave, midY - 6 + sag * 0.5, tipX + 8, tipY);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#18181b';
+      ctx.stroke();
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = 'rgba(148, 210, 255, 0.55)';
+      ctx.stroke();
+
+      // Wrist symbiote launch flare during shoot-out
+      if (p < 0.28) {
+        const burstAlpha = (1 - p / 0.28) * 0.85;
+        ctx.globalAlpha = burstAlpha;
+        ctx.fillStyle = '#e2e8f0';
         ctx.beginPath();
-        ctx.moveTo(handX, handY);
-        ctx.lineTo(handX + Math.cos(a) * 16, handY + Math.sin(a) * 16);
-        ctx.stroke();
+        ctx.arc(handX, handY, 6 + p * 22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (player.character === 'kaia') {
+      // K-Pop Demon Hunter smooth sweeping neon-purple & cyan crystal-sword crescent slash!
+      const slashEase = 1 - Math.pow(1 - Math.min(1, p / 0.72), 3);
+      const slashAlpha = p < 0.12 ? p / 0.12 : Math.max(0, (1 - p) / 0.88);
+      ctx.globalAlpha = Math.min(1, slashAlpha * 1.15);
+      ctx.translate(player.x + 18, player.y - player.height * 0.56);
+      ctx.rotate(-0.65 + slashEase * 1.55);
+
+      // Soft magenta-purple outer glow arc
+      ctx.strokeStyle = 'rgba(168, 85, 247, 0.35)';
+      ctx.lineWidth = 20;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, 48, -Math.PI * 0.52, Math.PI * 0.26);
+      ctx.stroke();
+
+      // Core neon violet crescent
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(0, 0, 48, -Math.PI * 0.48, Math.PI * 0.24);
+      ctx.stroke();
+
+      // Razor cyan inner blade highlight
+      ctx.strokeStyle = '#a5f3fc';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 48, -Math.PI * 0.44, Math.PI * 0.2);
+      ctx.stroke();
+
+      // Sparkling gold K-Pop star accent riding the leading tip of the slash
+      const tipAng = Math.PI * 0.22;
+      ctx.fillStyle = '#fef08a';
+      drawStarShape(ctx, Math.cos(tipAng) * 48, Math.sin(tipAng) * 48, 4, 12, 4.5);
+      ctx.fill();
+    } else {
+      // Iconic taut Spider-Man web-sling silk line!
+      const midX = (handX + tipX) * 0.5;
+      const midY = (handY + tipY) * 0.5;
+      const sag = (1 - swingBlend) * 10;
+
+      // Soft silver-white glow halo
+      ctx.beginPath();
+      ctx.moveTo(handX, handY);
+      ctx.quadraticCurveTo(midX, midY + sag, tipX, tipY);
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.24)';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // Crisp dark outline + bright silk core
+      ctx.lineWidth = 4.6;
+      ctx.strokeStyle = 'rgba(9, 13, 22, 0.72)';
+      ctx.stroke();
+
+      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = '#f8fafc';
+      ctx.stroke();
+
+      // Brief crisp "THWIP!" radial web flare at wrist during initial shoot-out
+      if (p < 0.26) {
+        const burstAlpha = (1 - p / 0.26) * 0.9;
+        const burstR = 9 + p * 34;
+        ctx.globalAlpha = burstAlpha;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI * 2 * i) / 6 + 0.3;
+          ctx.beginPath();
+          ctx.moveTo(handX + Math.cos(a) * 3, handY + Math.sin(a) * 3);
+          ctx.lineTo(handX + Math.cos(a) * burstR, handY + Math.sin(a) * burstR);
+          ctx.stroke();
+        }
       }
     }
     ctx.restore();
@@ -1561,12 +1625,17 @@ export class GameRenderer {
 
     ctx.scale(player.squashX, player.squashY);
 
+    const swingDur = player.swingDuration || 0.5;
+    const swingProgress =
+      player.swingTimer > 0 ? Math.max(0, Math.min(1, 1 - player.swingTimer / swingDur)) : 0;
+
     drawHeroCharacter(ctx, {
       character: player.character,
       hasSuit: player.hasSuit,
       runCycle: player.runCycle,
       inAir: !player.grounded,
       swinging: player.swingTimer > 0,
+      swingProgress,
       time,
       stumbling: player.stumbleTimer > 0,
       vy: player.vy,
@@ -1859,7 +1928,18 @@ export class GameRenderer {
    ========================================================================== */
 
 export function drawHeroCharacter(ctx, opts) {
-  const { character, hasSuit, runCycle, inAir, swinging, time = 0, stumbling = false, vy = 0, riding = false } = opts;
+  const {
+    character,
+    hasSuit,
+    runCycle,
+    inAir,
+    swinging,
+    swingProgress = 0,
+    time = 0,
+    stumbling = false,
+    vy = 0,
+    riding = false,
+  } = opts;
 
   // Exact child sprite heights — zero scale change when putting on superhero suits!
   // Kaia (1.5yo) = 82px < Xavier (4yo) = 96px < Issac (7yo) = 114px
@@ -1884,6 +1964,8 @@ export function drawHeroCharacter(ctx, opts) {
         {
           isIsaac: character === 'isaac',
           swinging,
+          swingProgress,
+          isKaiaHunter: character === 'kaia',
           venomTendrils: character === 'xavier' && !riding,
         }
       );
@@ -1922,9 +2004,9 @@ export function drawHeroCharacter(ctx, opts) {
 }
 
 /**
- * Brings Xavier and Isaac's child sprites (both regular and wearing their Venom / Spider-Man suits)
+ * Brings Xavier, Issac, and Kaia's child sprites (both regular and suited)
  * to life with real swinging arms & pumping legs via their articulated cutout rigs, plus running
- * bob, jump pitch, swing reach, and stumble wobble.
+ * bob, jump pitch, smooth pendulum swing reach, and stumble wobble.
  */
 function drawAnimatedBoySprite(
   ctx,
@@ -1938,13 +2020,19 @@ function drawAnimatedBoySprite(
   time,
   extra = {}
 ) {
-  const { isIsaac = rigKey === 'isaac', swinging = false, venomTendrils = false } = extra;
+  const {
+    isIsaac = rigKey === 'isaac',
+    swinging = false,
+    swingProgress = 0,
+    isKaiaHunter = rigKey === 'kaiaHero',
+    venomTendrils = false,
+  } = extra;
   ctx.save();
 
   // Playful wriggling black symbiote tendrils behind Venom-suited Xavier
   if (venomTendrils) {
     for (let i = 0; i < 3; i++) {
-      const wave = Math.sin(time * 13 + i * 2.1) * 7;
+      const wave = Math.sin(time * 9 + i * 2.1) * 5;
       ctx.beginPath();
       ctx.moveTo(-10, -52 + i * 7);
       ctx.quadraticCurveTo(-26, -60 + i * 8 + wave, -42, -50 + i * 9 - wave * 0.6);
@@ -1976,6 +2064,40 @@ function drawAnimatedBoySprite(
       frontArm: (18 + w * 30) * DEG,
       body: w * 4 * DEG,
     };
+  } else if (inAir && swinging) {
+    // Smooth eased full-body superhero swing / sword-slash choreography (zero joint snap!)
+    const p = Math.max(0, Math.min(1, swingProgress));
+    const blend = Math.sin(p * Math.PI); // 0 -> 1 -> 0 smooth bell curve
+
+    if (isKaiaHunter) {
+      // K-Pop Demon Hunter smooth crystal-sword crescent slash arc!
+      const slashEase = 1 - Math.pow(1 - Math.min(1, p / 0.78), 3);
+      tilt = (-0.14 + slashEase * 0.3) * blend;
+      sx = 1 + blend * 0.04;
+      sy = 1 - blend * 0.025;
+      angles = {
+        backLeg: (16 * blend) * DEG,
+        frontLeg: (-18 * blend) * DEG,
+        backArm: (24 * blend) * DEG,
+        // Crystal sword raises overhead (-26°) then sweeps smoothly forward (+42°)
+        frontArm: (-26 + slashEase * 68) * blend * DEG,
+        body: (-3 + slashEase * 8) * blend * DEG,
+      };
+    } else {
+      // Classic Spider-Man / Venom pendulum web-swing arc!
+      // Body leans smoothly back into the catch (-0.20 rad) then vaults cleanly forward (+0.16 rad)
+      tilt = (-0.2 + p * 0.36) * Math.min(1, blend * 1.25);
+      sx = 1 - blend * 0.035;
+      sy = 1 + blend * 0.05;
+      angles = {
+        backLeg: (18 * blend) * DEG,
+        frontLeg: (-22 * blend) * DEG,
+        backArm: (24 * blend) * DEG,
+        // Front arm reaches cleanly up toward the web/tendril line with seamless shoulder
+        frontArm: (-46 * blend) * DEG,
+        body: (-4 + p * 8) * blend * DEG,
+      };
+    }
   } else if (inAir) {
     // Heroic mid-air leap pose: legs stride wide & arms reach up enthusiastically!
     tilt = Math.max(-0.18, Math.min(0.14, vy * 0.00022));
@@ -1987,7 +2109,7 @@ function drawAnimatedBoySprite(
       backLeg: (-8 * (1 - rise)) * DEG,
       frontLeg: (-6 * rise + 14 * (1 - rise)) * DEG,
       backArm: (-14 * rise) * DEG,
-      frontArm: (swinging ? -38 : -10 * rise + 16 * (1 - rise)) * DEG,
+      frontArm: (-10 * rise + 16 * (1 - rise)) * DEG,
       body: -3 * rise * DEG,
     };
   } else {

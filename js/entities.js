@@ -125,6 +125,7 @@ export class Player {
     this.spinAngle = 0;
 
     // Superhero swing visual state (tendrils / web-sling)
+    this.swingDuration = 0.5;
     this.swingTimer = 0;
     this.swingAnchorX = 0;
     this.swingAnchorY = 0;
@@ -278,19 +279,21 @@ export class Player {
       audio.playDoubleJump(this.character, this.hasSuit);
 
       if (this.hasSuit) {
-        // Trigger symbiote tendril swing (Xavier) or web-sling (Issac)
-        this.swingTimer = 0.42;
-        this.swingAnchorX = this.x + 210;
-        this.swingAnchorY = -30;
+        // Trigger smooth pendulum symbiote swing (Xavier), crystal sword slash (Kaia), or web-sling (Issac)
+        this.swingDuration = 0.5;
+        this.swingTimer = this.swingDuration;
+        this.swingAnchorX = this.x + 255;
+        this.swingAnchorY = -24;
+        const popY = Math.max(108, this.y - this.height - 96);
         if (this.character === 'xavier') {
-          spawnSymbioteBurst(particles, this.x, this.y - this.height * 0.5, 14);
-          popups.push(new ComicPopup(this.x + 68, Math.max(96, this.y - this.height - 66), 'SWING!', '#18181b', '#ffffff'));
+          spawnSymbioteBurst(particles, this.x + 12, this.y - this.height * 0.65, 12);
+          popups.push(new ComicPopup(this.x + 82, popY, 'SWING!', '#18181b', '#ffffff', 28, -88));
         } else if (this.character === 'kaia') {
-          spawnStarBurst(particles, this.x + 18, this.y - this.height * 0.55, 16, '#c084fc');
-          popups.push(new ComicPopup(this.x + 68, Math.max(96, this.y - this.height - 66), 'SLASH!', '#7e22ce', '#fef08a'));
+          spawnStarBurst(particles, this.x + 22, this.y - this.height * 0.55, 16, '#c084fc');
+          popups.push(new ComicPopup(this.x + 82, popY, 'SLASH!', '#7e22ce', '#fef08a', 28, -88));
         } else {
-          spawnWebBurst(particles, this.x, this.y - this.height * 0.5, 14);
-          popups.push(new ComicPopup(this.x + 68, Math.max(96, this.y - this.height - 66), 'THWIP!', '#ef4444', '#ffffff'));
+          spawnWebBurst(particles, this.x + 12, this.y - this.height * 0.65, 12);
+          popups.push(new ComicPopup(this.x + 82, popY, 'THWIP!', '#ef4444', '#ffffff', 28, -88));
         }
       } else {
         // Playful mid-air spin flip!
@@ -311,8 +314,8 @@ export class Player {
     if (this.transformTimer > 0) this.transformTimer = Math.max(0, this.transformTimer - dt);
     if (this.swingTimer > 0) {
       this.swingTimer = Math.max(0, this.swingTimer - dt);
-      // Anchor scrolls past slightly as hero swings forward
-      this.swingAnchorX -= speed * dt * 0.45;
+      // Anchor sweeps past smoothly so the web/tendril forms a true pendulum arc
+      this.swingAnchorX -= speed * dt * 1.15;
     }
 
     // Smooth squash & stretch recovery
@@ -381,7 +384,7 @@ export class Player {
         this.vy = Math.max(this.vy, 240);
         if (hitBuildingWall) {
           this.x = Math.max(36, Math.min(this.x, hitBuildingWall.x - 16));
-          popups.push(new ComicPopup(this.x + 10, Math.min(this.y - 54, worldHeight - 90), 'WHOA!!', '#ef4444', '#ffffff'));
+          popups.push(new ComicPopup(this.x + 76, Math.max(108, this.y - this.height - 118), 'WHOA!!', '#ef4444', '#ffffff', 28, -94));
         }
       }
     }
@@ -480,7 +483,7 @@ export class Daisy {
     this.barkTimer = 0.85;
     audio.playDaisyBark();
     if (popups) {
-      popups.push(new ComicPopup(Math.max(58, this.x - 16), Math.max(96, this.y - 108), text, '#facc15', '#1a1a2e'));
+      popups.push(new ComicPopup(Math.max(58, this.x - 24), Math.max(108, this.y - 126), text, '#facc15', '#1a1a2e', -14, -84));
     }
   }
 
@@ -778,21 +781,22 @@ export class TapRipple {
 }
 
 export class ComicPopup {
-  constructor(x, y, text, bgColor = '#facc15', textColor = '#1a1a2e', vx = 18) {
+  constructor(x, y, text, bgColor = '#facc15', textColor = '#1a1a2e', vx = 18, vy = -76) {
     this.x = x;
     this.y = y;
     this.vx = vx;
+    this.vy = vy;
     this.text = text;
     this.bgColor = bgColor;
     this.textColor = textColor;
-    this.life = 0.92;
-    this.maxLife = 0.92;
+    this.life = 0.88;
+    this.maxLife = 0.88;
   }
 
   update(dt) {
     this.life -= dt;
     this.x += this.vx * dt;
-    this.y -= 74 * dt;
+    this.y += this.vy * dt;
   }
 }
 
