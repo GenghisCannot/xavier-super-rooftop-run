@@ -226,16 +226,16 @@ export class GameRenderer {
     this.farBuildings = Array.from({ length: 18 }, (_, i) => ({
       x: i * 115,
       w: 75 + ((i * 37) % 55),
-      h: 150 + ((i * 73) % 190),
-      color: i % 3 === 0 ? '#7dd3fc' : i % 3 === 1 ? '#93c5fd' : '#bae6fd',
+      h: 165 + ((i * 73) % 210),
+      color: i % 3 === 0 ? '#0b1224' : i % 3 === 1 ? '#0e172c' : '#121e38',
       hasSpire: i % 4 === 0,
     }));
 
     this.midBuildings = Array.from({ length: 14 }, (_, i) => ({
       x: i * 165,
       w: 110 + ((i * 43) % 65),
-      h: 120 + ((i * 59) % 150),
-      color: i % 3 === 0 ? '#60a5fa' : i % 3 === 1 ? '#38bdf8' : '#818cf8',
+      h: 130 + ((i * 59) % 165),
+      color: i % 3 === 0 ? '#111b30' : i % 3 === 1 ? '#15223b' : '#182742',
     }));
 
     this.blimpX = 760;
@@ -351,178 +351,219 @@ export class GameRenderer {
   _drawSky(ctx, w, h, time, partyActive, levelTheme = 'sunny') {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     if (partyActive) {
-      const shift = Math.sin(time * 5) * 14;
-      grad.addColorStop(0, `hsl(${200 + shift}, 92%, 56%)`);
-      grad.addColorStop(0.55, `hsl(${46 + shift * 0.5}, 96%, 72%)`);
-      grad.addColorStop(1, '#fecdd3');
+      grad.addColorStop(0, '#070a14');
+      grad.addColorStop(0.45, '#2b1024');
+      grad.addColorStop(0.82, '#7f1d1d');
+      grad.addColorStop(1, '#b45309');
     } else if (levelTheme === 'sunset') {
-      grad.addColorStop(0, '#0284c7');
-      grad.addColorStop(0.45, '#fb923c');
-      grad.addColorStop(0.82, '#fde047');
-      grad.addColorStop(1, '#fef9c3');
+      // CRIMSON DUSK — dramatic Spider-Man ember skyline
+      grad.addColorStop(0, '#070914');
+      grad.addColorStop(0.42, '#241126');
+      grad.addColorStop(0.76, '#6b182c');
+      grad.addColorStop(1, '#b43e21');
     } else if (levelTheme === 'twilight') {
-      grad.addColorStop(0, '#1e3a8a');
-      grad.addColorStop(0.5, '#0284c7');
-      grad.addColorStop(0.85, '#f472b6');
-      grad.addColorStop(1, '#fef08a');
+      // STORM SKYLINE — electric midnight steel
+      grad.addColorStop(0, '#040812');
+      grad.addColorStop(0.48, '#0b1c36');
+      grad.addColorStop(0.82, '#133a5c');
+      grad.addColorStop(1, '#1e4b6e');
     } else if (levelTheme === 'starlight') {
-      grad.addColorStop(0, '#0f172a');
-      grad.addColorStop(0.52, '#1d4ed8');
-      grad.addColorStop(0.88, '#38bdf8');
-      grad.addColorStop(1, '#bae6fd');
+      // APEX NIGHTFALL — deep obsidian cosmos
+      grad.addColorStop(0, '#02040a');
+      grad.addColorStop(0.5, '#0a1228');
+      grad.addColorStop(0.84, '#14254a');
+      grad.addColorStop(1, '#1f3666');
     } else {
-      grad.addColorStop(0, '#0284c7');
-      grad.addColorStop(0.52, '#38bdf8');
-      grad.addColorStop(0.85, '#bae6fd');
-      grad.addColorStop(1, '#fef9c3');
+      // MIDNIGHT METRO — classic nocturnal superhero twilight
+      grad.addColorStop(0, '#050814');
+      grad.addColorStop(0.46, '#0d1a33');
+      grad.addColorStop(0.8, '#173052');
+      grad.addColorStop(1, '#2a344c');
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Twinkling comic stars for Twilight & Starlight harder levels!
-    if (!partyActive && (levelTheme === 'twilight' || levelTheme === 'starlight')) {
-      ctx.save();
-      for (let i = 0; i < 24; i++) {
-        const sx = ((i * 137 + 40) % Math.max(600, w));
-        const sy = 28 + ((i * 67) % 210);
-        const tw = 0.45 + 0.55 * Math.abs(Math.sin(time * 2.8 + i * 1.3));
-        ctx.globalAlpha = tw;
-        ctx.fillStyle = i % 3 === 0 ? '#fef08a' : '#ffffff';
-        drawStarShape(ctx, sx, sy, 4, i % 4 === 0 ? 6 : 3.5, 1.5);
-        ctx.fill();
-      }
-      ctx.restore();
+    // Subtle crisp night stars scattered organically across the upper sky
+    ctx.save();
+    const starCount = levelTheme === 'starlight' ? 42 : 28;
+    for (let i = 0; i < starCount; i++) {
+      const hx = Math.abs(Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1;
+      const hy = Math.abs(Math.sin(i * 269.5 + 183.3) * 43758.5453) % 1;
+      const sx = hx * Math.max(640, w);
+      const sy = 18 + hy * 225;
+      const tw = 0.25 + 0.65 * Math.abs(Math.sin(time * 1.9 + i * 1.7));
+      ctx.globalAlpha = tw;
+      ctx.fillStyle = i % 4 === 0 ? '#fde68a' : '#e2e8f0';
+      const r = i % 5 === 0 ? 2.0 : 1.25;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
     }
+    ctx.restore();
 
-    // Subtle celebratory sunburst rays during Birthday Blast!
-    if (partyActive) {
+    // Sweeping nocturnal city searchlights (signature modern superhero atmosphere)
+    ctx.save();
+    const beams = [
+      { x: w * 0.22, angle: -0.24 + Math.sin(time * 0.42) * 0.18, spread: 0.11 },
+      { x: w * 0.78, angle: 0.22 + Math.cos(time * 0.36) * 0.16, spread: 0.1 },
+    ];
+    for (const beam of beams) {
       ctx.save();
-      ctx.translate(w * 0.5, h * 0.35);
-      ctx.rotate(time * 0.5);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-      for (let i = 0; i < 12; i++) {
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, Math.max(w, h) * 1.2, (i * Math.PI) / 6, (i * Math.PI) / 6 + Math.PI / 12);
-        ctx.closePath();
-        ctx.fill();
+      ctx.translate(beam.x, h);
+      ctx.rotate(beam.angle);
+      const beamGrad = ctx.createLinearGradient(0, 0, 0, -h * 0.92);
+      if (partyActive) {
+        beamGrad.addColorStop(0, 'rgba(251, 191, 36, 0.24)');
+        beamGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      } else {
+        beamGrad.addColorStop(0, 'rgba(148, 197, 255, 0.11)');
+        beamGrad.addColorStop(1, 'rgba(148, 197, 255, 0)');
       }
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(-16, 0);
+      ctx.lineTo(-h * beam.spread, -h * 0.96);
+      ctx.lineTo(h * beam.spread, -h * 0.96);
+      ctx.lineTo(16, 0);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     }
+    ctx.restore();
+
+    // Warm city horizon glow at the base of the skyline
+    const horizonGrad = ctx.createLinearGradient(0, h * 0.65, 0, h);
+    horizonGrad.addColorStop(0, 'rgba(245, 158, 11, 0)');
+    horizonGrad.addColorStop(
+      1,
+      partyActive
+        ? 'rgba(245, 158, 11, 0.28)'
+        : levelTheme === 'sunset'
+        ? 'rgba(234, 88, 12, 0.24)'
+        : 'rgba(56, 189, 248, 0.12)'
+    );
+    ctx.fillStyle = horizonGrad;
+    ctx.fillRect(0, h * 0.65, w, h * 0.35);
   }
 
   _drawFinishGate(ctx, gate, time) {
     const x = gate.x;
     const y = gate.y;
     const archH = 225;
-    const halfSpan = 56;
+    const halfSpan = 58;
 
     ctx.save();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#060912';
+    ctx.lineWidth = 3.5;
 
-    // Two tall celebratory gold/red poles
+    // Two sleek metallic-gold beacon towers
     for (const side of [-1, 1]) {
       const px = x + side * halfSpan;
-      ctx.fillStyle = '#facc15';
-      roundRect(ctx, px - 8, y - archH, 16, archH, 6);
+      ctx.fillStyle = '#1e293b';
+      roundRect(ctx, px - 8, y - archH, 16, archH, 5);
       ctx.fill();
       ctx.stroke();
 
-      // Festive waving pennant flag on top of each pole
-      const wave = Math.sin(time * 10 + side) * 6;
-      ctx.fillStyle = side < 0 ? '#ef4444' : '#22c55e';
+      // Gold vertical light strip
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(px - 2.5, y - archH + 14, 5, archH - 22);
+
+      // Sharp crimson/amber pennant
+      const wave = Math.sin(time * 10 + side) * 5;
+      ctx.fillStyle = side < 0 ? '#e11d48' : '#f59e0b';
       ctx.beginPath();
       ctx.moveTo(px + side * 6, y - archH + 4);
-      ctx.lineTo(px + side * 44, y - archH + 14 + wave);
-      ctx.lineTo(px + side * 6, y - archH + 28);
+      ctx.lineTo(px + side * 44, y - archH + 13 + wave);
+      ctx.lineTo(px + side * 6, y - archH + 26);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
     }
 
-    // Checkered Racing Finish Banner across the top!
-    const bx = x - halfSpan - 12;
-    const by = y - archH + 10;
-    const bw = (halfSpan + 12) * 2;
+    // Modern Obsidian & Gold Finish Banner across the top
+    const bx = x - halfSpan - 14;
+    const by = y - archH + 8;
+    const bw = (halfSpan + 14) * 2;
     const bh = 46;
-    ctx.fillStyle = '#ffffff';
-    roundRect(ctx, bx, by, bw, bh, 10);
+    ctx.fillStyle = '#0b1120';
+    roundRect(ctx, bx, by, bw, bh, 8);
     ctx.fill();
 
-    // Top & bottom checkered squares
+    // Checkered tactical accent bars top & bottom
     ctx.save();
     ctx.beginPath();
-    roundRect(ctx, bx, by, bw, bh, 10);
+    roundRect(ctx, bx, by, bw, bh, 8);
     ctx.clip();
     const sq = 12;
     for (let col = 0; col < Math.ceil(bw / sq); col++) {
-      ctx.fillStyle = col % 2 === 0 ? INK : '#ffffff';
-      ctx.fillRect(bx + col * sq, by, sq, 10);
-      ctx.fillStyle = col % 2 === 1 ? INK : '#ffffff';
-      ctx.fillRect(bx + col * sq, by + bh - 10, sq, 10);
+      ctx.fillStyle = col % 2 === 0 ? '#f59e0b' : '#1e293b';
+      ctx.fillRect(bx + col * sq, by, sq, 7);
+      ctx.fillStyle = col % 2 === 1 ? '#f59e0b' : '#1e293b';
+      ctx.fillRect(bx + col * sq, by + bh - 7, sq, 7);
     }
     ctx.restore();
 
-    roundRect(ctx, bx, by, bw, bh, 10);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, bx, by, bw, bh, 8);
     ctx.stroke();
 
-    // Bold comic "FINISH!" text in the banner
-    ctx.fillStyle = '#dc2626';
-    ctx.font = '700 24px Bangers, Impact, sans-serif';
+    // Bold modern italic FINISH callout
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'italic 900 24px "Barlow Condensed", Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`LVL ${gate.level} FINISH!`, x, by + bh * 0.52);
+    ctx.fillText(`LVL ${gate.level} FINISH`, x, by + bh * 0.52);
 
     ctx.restore();
   }
 
   _drawSunAndClouds(ctx, w, time, scrollDistance) {
-    // Cheerful cartoon sun in upper right
-    const sunX = w - 125;
-    const sunY = 105;
-    ctx.save();
-    ctx.translate(sunX, sunY);
-    ctx.rotate(time * 0.22);
-    ctx.fillStyle = 'rgba(254, 240, 138, 0.45)';
-    for (let i = 0; i < 10; i++) {
-      ctx.rotate((Math.PI * 2) / 10);
-      ctx.beginPath();
-      ctx.moveTo(-10, -52);
-      ctx.lineTo(0, -78);
-      ctx.lineTo(10, -52);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.restore();
+    // Cinematic Luminous Hero Full Moon in upper right
+    const moonX = w - 120;
+    const moonY = 104;
 
     ctx.save();
+    // Soft atmospheric moonlight aura
+    const aura = ctx.createRadialGradient(moonX, moonY, 22, moonX, moonY, 128);
+    aura.addColorStop(0, 'rgba(226, 232, 240, 0.34)');
+    aura.addColorStop(0.45, 'rgba(148, 197, 255, 0.14)');
+    aura.addColorStop(1, 'rgba(148, 197, 255, 0)');
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(sunX, sunY, 44, 0, Math.PI * 2);
-    ctx.fillStyle = '#facc15';
+    ctx.arc(moonX, moonY, 128, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = '#f59e0b';
-    ctx.stroke();
-    // Sun highlight
+
+    // Moon disc
+    const moonGrad = ctx.createRadialGradient(moonX - 12, moonY - 12, 6, moonX, moonY, 44);
+    moonGrad.addColorStop(0, '#f8fafc');
+    moonGrad.addColorStop(0.7, '#e2e8f0');
+    moonGrad.addColorStop(1, '#94a3b8');
+    ctx.fillStyle = moonGrad;
     ctx.beginPath();
-    ctx.arc(sunX - 13, sunY - 13, 12, 0, Math.PI * 2);
-    ctx.fillStyle = '#fef9c3';
+    ctx.arc(moonX, moonY, 42, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle moon craters
+    ctx.fillStyle = 'rgba(100, 116, 139, 0.26)';
+    ctx.beginPath();
+    ctx.arc(moonX - 12, moonY - 8, 9, 0, Math.PI * 2);
+    ctx.arc(moonX + 14, moonY + 6, 7, 0, Math.PI * 2);
+    ctx.arc(moonX - 3, moonY + 15, 5, 0, Math.PI * 2);
+    ctx.arc(moonX + 10, moonY - 16, 4.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Fluffy cartoon clouds
+    // Sleek nocturnal rim-lit clouds
     const span = w + 320;
     for (const c of this.clouds) {
-      const cx = ((c.x - scrollDistance * 0.06 - time * c.speed) % span + span) % span - 140;
+      const cx = ((c.x - scrollDistance * 0.05 - time * c.speed) % span + span) % span - 140;
       const cy = c.y;
       const s = c.scale;
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(s, s);
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = 'rgba(26, 26, 46, 0.22)';
-      ctx.lineWidth = 3;
+      ctx.fillStyle = 'rgba(15, 25, 48, 0.62)';
       ctx.beginPath();
       ctx.arc(-28, 8, 22, 0, Math.PI * 2);
       ctx.arc(0, -4, 30, 0, Math.PI * 2);
@@ -530,66 +571,89 @@ export class GameRenderer {
       ctx.arc(54, 14, 17, 0, Math.PI * 2);
       ctx.arc(-48, 16, 16, 0, Math.PI * 2);
       ctx.fill();
+
+      // Subtle moonlight top rim highlight
+      ctx.fillStyle = 'rgba(148, 197, 255, 0.1)';
+      ctx.beginPath();
+      ctx.arc(0, -8, 24, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.fill();
       ctx.restore();
     }
   }
 
   _drawBirthdayBlimp(ctx, w, time) {
     const span = w + 360;
-    const bx = ((this.blimpX - time * 26) % span + span) % span - 180;
-    const by = 148 + Math.sin(time * 1.8) * 9;
+    const bx = ((this.blimpX - time * 24) % span + span) % span - 180;
+    const by = 148 + Math.sin(time * 1.6) * 8;
 
     ctx.save();
     ctx.translate(bx, by);
 
-    // Tail fins
-    ctx.fillStyle = '#ef4444';
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.6;
+    // Subtle downward patrol spotlight cone
+    const cone = ctx.createLinearGradient(0, 22, -24, 170);
+    cone.addColorStop(0, 'rgba(251, 191, 36, 0.2)');
+    cone.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = cone;
     ctx.beginPath();
-    ctx.moveTo(42, -8);
-    ctx.lineTo(66, -24);
-    ctx.lineTo(62, -2);
+    ctx.moveTo(-10, 24);
+    ctx.lineTo(-56, 170);
+    ctx.lineTo(14, 170);
+    ctx.lineTo(6, 24);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sleek crimson tail fins
+    ctx.fillStyle = '#be123c';
+    ctx.strokeStyle = '#060912';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(42, -7);
+    ctx.lineTo(66, -22);
+    ctx.lineTo(61, -2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(42, 8);
-    ctx.lineTo(66, 22);
-    ctx.lineTo(62, 2);
+    ctx.moveTo(42, 7);
+    ctx.lineTo(66, 20);
+    ctx.lineTo(61, 2);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Gondola
-    ctx.fillStyle = '#facc15';
-    roundRect(ctx, -16, 18, 32, 11, 4);
+    // Armored gondola
+    ctx.fillStyle = '#1e293b';
+    roundRect(ctx, -16, 17, 32, 10, 3);
     ctx.fill();
     ctx.stroke();
 
-    // Main blimp body
-    ctx.fillStyle = '#ffffff';
+    // Main stealth metallic dirigible hull
+    const hullGrad = ctx.createLinearGradient(0, -22, 0, 22);
+    hullGrad.addColorStop(0, '#334155');
+    hullGrad.addColorStop(0.5, '#1e293b');
+    hullGrad.addColorStop(1, '#090d16');
+    ctx.fillStyle = hullGrad;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 54, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 56, 21, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Festive racing stripe
-    ctx.fillStyle = '#22c55e';
+    // Subtle tactical crimson hull stripe
+    ctx.fillStyle = '#e11d48';
     ctx.beginPath();
-    ctx.ellipse(0, 0, 50, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 52, 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // "4!" birthday badge on blimp
-    ctx.fillStyle = '#facc15';
+    // Illuminated Golden "4!" Beacon Emblem
+    ctx.fillStyle = '#fbbf24';
     ctx.beginPath();
-    ctx.arc(-6, 0, 13, 0, Math.PI * 2);
+    ctx.arc(-6, 0, 12.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#dc2626';
-    ctx.font = '700 17px Fredoka, sans-serif';
+    ctx.fillStyle = '#090d16';
+    ctx.font = 'italic 900 16px "Barlow Condensed", Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('4!', -6, 1);
@@ -598,46 +662,69 @@ export class GameRenderer {
   }
 
   _drawParallaxSkyline(ctx, w, h, scrollDistance) {
-    // Far pastel skyline
+    // Far nocturnal metropolis silhouettes with red aviation spire beacons
     const farSpan = 18 * 115;
     const farOffset = (scrollDistance * 0.12) % farSpan;
     for (let repeat = 0; repeat < 2; repeat++) {
-      for (const b of this.farBuildings) {
+      for (let idx = 0; idx < this.farBuildings.length; idx++) {
+        const b = this.farBuildings[idx];
         const bx = b.x - farOffset + repeat * farSpan;
         if (bx + b.w < -20 || bx > w + 20) continue;
         const by = h - b.h - 40;
         ctx.fillStyle = b.color;
         ctx.fillRect(bx, by, b.w, b.h + 60);
+
+        // Subtle rim-lit edge
+        ctx.fillStyle = 'rgba(148, 197, 255, 0.08)';
+        ctx.fillRect(bx, by, b.w, 2);
+
         if (b.hasSpire) {
+          ctx.fillStyle = b.color;
           ctx.beginPath();
-          ctx.moveTo(bx + b.w * 0.35, by);
-          ctx.lineTo(bx + b.w * 0.5, by - 38);
-          ctx.lineTo(bx + b.w * 0.65, by);
+          ctx.moveTo(bx + b.w * 0.42, by);
+          ctx.lineTo(bx + b.w * 0.5, by - 44);
+          ctx.lineTo(bx + b.w * 0.58, by);
           ctx.closePath();
+          ctx.fill();
+
+          // Red aviation warning beacon at spire tip
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+          ctx.beginPath();
+          ctx.arc(bx + b.w * 0.5, by - 44, 2.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
     }
 
-    // Mid cartoon skyline
+    // Mid nocturnal skyscrapers with warm illuminated office window grids
     const midSpan = 14 * 165;
     const midOffset = (scrollDistance * 0.26) % midSpan;
     for (let repeat = 0; repeat < 2; repeat++) {
-      for (const b of this.midBuildings) {
+      for (let idx = 0; idx < this.midBuildings.length; idx++) {
+        const b = this.midBuildings[idx];
         const bx = b.x - midOffset + repeat * midSpan;
         if (bx + b.w < -20 || bx > w + 20) continue;
         const by = h - b.h - 15;
         ctx.fillStyle = b.color;
-        ctx.globalAlpha = 0.55;
         ctx.fillRect(bx, by, b.w, b.h + 40);
-        ctx.globalAlpha = 0.35;
-        ctx.fillStyle = '#fef9c3';
-        for (let wy = by + 18; wy < h - 30; wy += 28) {
-          for (let wx = bx + 14; wx < bx + b.w - 22; wx += 26) {
-            ctx.fillRect(wx, wy, 12, 14);
+
+        // Top moonlight edge
+        ctx.fillStyle = 'rgba(148, 197, 255, 0.14)';
+        ctx.fillRect(bx, by, b.w, 2.5);
+
+        let row = 0;
+        for (let wy = by + 16; wy < h - 30; wy += 24) {
+          let col = 0;
+          for (let wx = bx + 14; wx < bx + b.w - 20; wx += 22) {
+            const hash = (idx * 7 + row * 13 + col * 5) % 11;
+            if (hash < 4) {
+              ctx.fillStyle = hash === 0 ? 'rgba(251, 191, 36, 0.42)' : 'rgba(186, 230, 253, 0.26)';
+              ctx.fillRect(wx, wy, 10, 12);
+            }
+            col++;
           }
+          row++;
         }
-        ctx.globalAlpha = 1;
       }
     }
   }
@@ -646,26 +733,32 @@ export class GameRenderer {
     const p = roof.palette;
     const buildingHeight = Math.max(200, worldHeight - roof.y + 80);
 
-    // Optional background rooftop decorations (water tower, antenna, birthday balloons)
+    // Optional iconic New York / Gotham rooftop silhouette water tower
     if (roof.hasWaterTower) {
       const tx = roof.x + roof.w * 0.25;
       ctx.save();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 3.5;
-      // Legs
+      ctx.strokeStyle = '#060912';
+      ctx.lineWidth = 3;
+      // Steel trestle legs
       ctx.beginPath();
       ctx.moveTo(tx - 20, roof.y);
       ctx.lineTo(tx - 14, roof.y - 36);
       ctx.moveTo(tx + 20, roof.y);
       ctx.lineTo(tx + 14, roof.y - 36);
+      ctx.moveTo(tx - 17, roof.y - 16);
+      ctx.lineTo(tx + 17, roof.y - 16);
       ctx.stroke();
-      // Wooden barrel tank
-      ctx.fillStyle = '#d97706';
-      roundRect(ctx, tx - 24, roof.y - 78, 48, 44, 6);
+      // Weathered dark cedar tank
+      ctx.fillStyle = '#47362b';
+      roundRect(ctx, tx - 24, roof.y - 78, 48, 44, 4);
       ctx.fill();
       ctx.stroke();
-      // Conical cap
-      ctx.fillStyle = '#92400e';
+      // Steel bands
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(tx - 24, roof.y - 64, 48, 4);
+      ctx.fillRect(tx - 24, roof.y - 48, 48, 4);
+      // Conical steel cap
+      ctx.fillStyle = '#334155';
       ctx.beginPath();
       ctx.moveTo(tx - 28, roof.y - 76);
       ctx.lineTo(tx, roof.y - 98);
@@ -678,14 +771,14 @@ export class GameRenderer {
 
     if (roof.hasBalloons) {
       const bx = roof.x + 42;
-      const colors = ['#ef4444', '#facc15', '#22c55e'];
+      const colors = ['#e11d48', '#f59e0b', '#38bdf8'];
       ctx.save();
       for (let i = 0; i < 3; i++) {
         const sway = Math.sin(time * 2.5 + i * 1.4 + roof.decorSeed) * 8;
         const xOff = (i - 1) * 18 + sway;
         const yOff = -58 - (i === 1 ? 16 : 0);
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(226, 232, 240, 0.65)';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(bx, roof.y);
         ctx.quadraticCurveTo(bx + xOff * 0.5, roof.y - 26, bx + xOff, roof.y + yOff);
@@ -693,62 +786,78 @@ export class GameRenderer {
 
         ctx.fillStyle = colors[i];
         ctx.beginPath();
-        ctx.ellipse(bx + xOff, roof.y + yOff, 12, 15, 0, 0, Math.PI * 2);
+        ctx.ellipse(bx + xOff, roof.y + yOff, 11.5, 14.5, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = '#060912';
+        ctx.lineWidth = 2.2;
         ctx.stroke();
 
-        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.fillStyle = 'rgba(255,255,255,0.42)';
         ctx.beginPath();
-        ctx.ellipse(bx + xOff - 4, roof.y + yOff - 5, 3, 5, -0.3, 0, Math.PI * 2);
+        ctx.ellipse(bx + xOff - 4, roof.y + yOff - 5, 2.8, 4.6, -0.3, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    // Main building facade
+    // Main dark architectural building facade
     ctx.save();
     ctx.fillStyle = p.wall;
     ctx.fillRect(roof.x, roof.y, roof.w, buildingHeight);
 
-    // Side shadow strip for crisp comic depth
+    // Architectural side shadow depth strip
     ctx.fillStyle = p.shade;
-    ctx.fillRect(roof.x + roof.w - 22, roof.y, 22, buildingHeight);
+    ctx.fillRect(roof.x + roof.w - 24, roof.y, 24, buildingHeight);
 
-    // Cheerful cartoon windows
+    // Subtle vertical glass/concrete mullion ribs
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+    for (let rx = roof.x + 18; rx < roof.x + roof.w - 26; rx += 52) {
+      ctx.fillRect(rx, roof.y + 18, 4, buildingHeight);
+    }
+
+    // Illuminated nocturnal skyscraper windows
     const padX = 28;
     const stepX = 52;
     const stepY = 46;
-    for (let wy = roof.y + 38; wy < worldHeight + 20; wy += stepY) {
+    for (let wy = roof.y + 40; wy < worldHeight + 20; wy += stepY) {
       let col = 0;
       for (let wx = roof.x + padX; wx < roof.x + roof.w - 46; wx += stepX) {
-        const lit = (col + Math.floor(wy / stepY) + roof.decorSeed) % 3 !== 0;
+        const lit = (col * 3 + Math.floor(wy / stepY) * 2 + roof.decorSeed) % 5 < 3;
         ctx.fillStyle = lit ? p.windowLit : p.windowDark;
-        roundRect(ctx, wx, wy, 26, 28, 5);
+        roundRect(ctx, wx, wy, 26, 26, 3);
         ctx.fill();
-        ctx.lineWidth = 2.6;
-        ctx.strokeStyle = INK;
+        if (lit) {
+          // Subtle inner window reflection bar
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.fillRect(wx + 2, wy + 2, 22, 5);
+        }
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = 'rgba(6, 9, 18, 0.72)';
         ctx.stroke();
         col++;
       }
     }
 
-    // Thick comic building outline
-    ctx.lineWidth = 4.5;
-    ctx.strokeStyle = INK;
+    // Crisp architectural silhouette outline
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#060912';
     ctx.strokeRect(roof.x, roof.y, roof.w, buildingHeight);
 
-    // Bright unmistakable rooftop running ledge!
+    // Unmistakable High-Contrast Steel Concrete Rooftop Ledge
     ctx.fillStyle = p.ledge;
-    roundRect(ctx, roof.x - 6, roof.y - 4, roof.w + 12, 22, 8);
+    roundRect(ctx, roof.x - 5, roof.y - 3, roof.w + 10, 18, 4);
     ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#060912';
     ctx.stroke();
 
-    // Top highlight on ledge
-    ctx.fillStyle = 'rgba(255,255,255,0.65)';
-    ctx.fillRect(roof.x + 6, roof.y, roof.w - 12, 5);
+    // Signature colored architectural under-trim strip (makes gaps pop clearly!)
+    ctx.fillStyle = p.trim || '#f59e0b';
+    ctx.fillRect(roof.x - 2, roof.y + 12, roof.w + 4, 4);
+
+    // Crisp moonlight top edge highlight on running ledge
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillRect(roof.x + 2, roof.y - 1, roof.w - 4, 3.5);
 
     ctx.restore();
   }
@@ -1711,28 +1820,36 @@ export class GameRenderer {
 
   _drawComicPopup(ctx, pop) {
     const progress = 1 - pop.life / pop.maxLife;
-    const scale = progress < 0.2 ? 0.6 + (progress / 0.2) * 0.55 : 1.15 - progress * 0.15;
-    const alpha = progress > 0.7 ? (1 - progress) / 0.3 : 1;
+    const scale = progress < 0.18 ? 0.65 + (progress / 0.18) * 0.45 : 1.1 - progress * 0.12;
+    const alpha = progress > 0.72 ? (1 - progress) / 0.28 : 1;
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
     ctx.translate(pop.x, pop.y);
     ctx.scale(scale, scale);
+    // Sharp kinetic comic skew
+    ctx.transform(1, 0, -0.15, 1, 0, 0);
 
-    ctx.font = '700 28px Bangers, Impact, sans-serif';
+    ctx.font = 'italic 900 26px "Barlow Condensed", Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const textW = Math.max(76, ctx.measureText(pop.text).width + 26);
+    const textW = Math.max(82, ctx.measureText(pop.text).width + 30);
 
+    // Offset hard shadow
+    ctx.fillStyle = 'rgba(4, 7, 14, 0.75)';
+    roundRect(ctx, -textW * 0.5 + 4, -14, textW, 34, 6);
+    ctx.fill();
+
+    // Main plaque fill
     ctx.fillStyle = pop.bgColor;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 3.5;
-    roundRect(ctx, -textW * 0.5, -18, textW, 36, 14);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, -textW * 0.5, -18, textW, 34, 6);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = pop.textColor;
-    ctx.fillText(pop.text, 0, 2);
+    ctx.fillText(pop.text, 0, 0);
     ctx.restore();
   }
 }
@@ -3219,17 +3336,17 @@ export function drawBadgeCanvas(canvas, type, time = 0) {
   } else if (type === 'ghost') {
     drawGhostSpiderIcon(ctx, w * 0.5, h * 0.5, r);
   } else {
-    // Child badge (cheerful color + initial)
-    ctx.fillStyle = type === 'xavier' ? '#22c55e' : type === 'kaia' ? '#ec4899' : '#3b82f6';
+    // Child badge (hero color + sharp initial)
+    ctx.fillStyle = type === 'xavier' ? '#10b981' : type === 'kaia' ? '#e11d48' : '#2563eb';
     ctx.beginPath();
     ctx.arc(w * 0.5, h * 0.5, r * 1.15, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.font = '700 22px Bangers, Impact, sans-serif';
+    ctx.font = 'italic 900 22px "Barlow Condensed", Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const initial = type === 'xavier' ? 'X' : type === 'kaia' ? 'K' : 'I';
-    ctx.fillText(initial, w * 0.5, h * 0.53);
+    ctx.fillText(initial, w * 0.5, h * 0.52);
   }
 }
 

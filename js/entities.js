@@ -15,7 +15,7 @@ export const WORLD_HEIGHT = 720;
 
 const LEVEL_THEMES = [
   {
-    name: 'SUNNY ROOFTOPS',
+    name: 'MIDNIGHT METRO',
     theme: 'sunny',
     targetDistance: 10800,
     baseSpeed: 335,
@@ -26,7 +26,7 @@ const LEVEL_THEMES = [
     doubleHazardChance: 0.35,
   },
   {
-    name: 'SUNSET SKYLINE',
+    name: 'CRIMSON DUSK',
     theme: 'sunset',
     targetDistance: 13800,
     baseSpeed: 380,
@@ -37,7 +37,7 @@ const LEVEL_THEMES = [
     doubleHazardChance: 0.6,
   },
   {
-    name: 'NEON TWILIGHT',
+    name: 'STORM SKYLINE',
     theme: 'twilight',
     targetDistance: 16800,
     baseSpeed: 425,
@@ -48,7 +48,7 @@ const LEVEL_THEMES = [
     doubleHazardChance: 0.8,
   },
   {
-    name: 'STARLIGHT TURBO',
+    name: 'APEX NIGHTFALL',
     theme: 'starlight',
     targetDistance: 19800,
     baseSpeed: 465,
@@ -67,7 +67,7 @@ export function getLevelConfig(levelNumber = 1) {
   const extra = Math.max(0, lvl - LEVEL_THEMES.length);
   return {
     level: lvl,
-    name: extra > 0 ? `SUPER TURBO ${lvl}` : base.name,
+    name: extra > 0 ? `APEX OVERDRIVE ${lvl}` : base.name,
     theme: LEVEL_THEMES[(lvl - 1) % LEVEL_THEMES.length].theme,
     targetDistance: base.targetDistance + extra * 2500,
     baseSpeed: Math.min(560, base.baseSpeed + extra * 22),
@@ -94,12 +94,12 @@ export class FinishGate {
 }
 
 const BUILDING_PALETTES = [
-  { wall: '#f97316', shade: '#ea580c', ledge: '#fef08a', windowLit: '#fffbeb', windowDark: '#7c2d12' },
-  { wall: '#3b82f6', shade: '#2563eb', ledge: '#e0f2fe', windowLit: '#fef9c3', windowDark: '#1e3a8a' },
-  { wall: '#ec4899', shade: '#db2777', ledge: '#fce7f3', windowLit: '#fef9c3', windowDark: '#831843' },
-  { wall: '#10b981', shade: '#059669', ledge: '#d1fae5', windowLit: '#fef9c3', windowDark: '#064e3b' },
-  { wall: '#eab308', shade: '#ca8a04', ledge: '#fef9c3', windowLit: '#ffffff', windowDark: '#713f12' },
-  { wall: '#ef4444', shade: '#dc2626', ledge: '#fee2e2', windowLit: '#fef08a', windowDark: '#7f1d1d' },
+  { wall: '#182234', shade: '#0f172a', ledge: '#e2e8f0', trim: '#f59e0b', windowLit: '#fde68a', windowDark: '#0b1120' },
+  { wall: '#1e293b', shade: '#111827', ledge: '#cbd5e1', trim: '#38bdf8', windowLit: '#bae6fd', windowDark: '#0f172a' },
+  { wall: '#281d2b', shade: '#1a121d', ledge: '#e2e8f0', trim: '#e11d48', windowLit: '#fed7aa', windowDark: '#120c14' },
+  { wall: '#17252f', shade: '#0d171f', ledge: '#cbd5e1', trim: '#10b981', windowLit: '#fef08a', windowDark: '#091118' },
+  { wall: '#27232c', shade: '#18151d', ledge: '#e2e8f0', trim: '#fbbf24', windowLit: '#fef3c7', windowDark: '#110f16' },
+  { wall: '#1b2438', shade: '#111827', ledge: '#f1f5f9', trim: '#ef4444', windowLit: '#fde68a', windowDark: '#0a0f1d' },
 ];
 
 export class Player {

@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=11';
+import { soundEngine } from './audio.js?v=12';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,18 +22,18 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=11';
+} from './entities.js?v=12';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=11';
+} from './renderer.js?v=12';
 import {
   loadLeaderboard,
   recordHighScore,
   saveLeaderboardEntry,
-} from './leaderboard.js?v=11';
+} from './leaderboard.js?v=12';
 
 const BASE_SPEED = 335;
 const PARTY_DURATION = 6.0;
@@ -236,9 +236,13 @@ class SuperRooftopGame {
       }
     }
 
-    // Subtle non-blocking rotate hint ONLY when portrait is quite narrow
+    this._syncRotateHint();
+  }
+
+  _syncRotateHint() {
+    // Subtle non-blocking rotate hint ONLY during active narrow-portrait gameplay
     const isNarrowPortrait = this.cssHeight > this.cssWidth && this.cssWidth / this.cssHeight < 0.78;
-    if (isNarrowPortrait && !this.rotateHintDismissed) {
+    if (this.mode === 'PLAYING' && isNarrowPortrait && !this.rotateHintDismissed) {
       this.rotateHint.classList.remove('hidden');
     } else {
       this.rotateHint.classList.add('hidden');
@@ -576,6 +580,7 @@ class SuperRooftopGame {
     this.startOverlay.classList.add('hidden');
     this.levelCompleteOverlay.classList.add('hidden');
     this.hudOverlay.classList.remove('hidden');
+    this._syncRotateHint();
     this._updateHUD(true);
   }
 
@@ -622,6 +627,7 @@ class SuperRooftopGame {
     this._renderLeaderboardList(loadLeaderboard(), this.lastSavedEntryId);
     this.daisyRidePill.classList.add('hidden');
     this.levelCompleteOverlay.classList.remove('hidden');
+    this._syncRotateHint();
     this._updateHUD(true);
   }
 
@@ -667,6 +673,7 @@ class SuperRooftopGame {
     this._renderLeaderboardList(loadLeaderboard(), this.lastSavedEntryId);
     this.daisyRidePill.classList.add('hidden');
     this.levelCompleteOverlay.classList.remove('hidden');
+    this._syncRotateHint();
     this._updateHUD(true);
   }
 
@@ -735,6 +742,7 @@ class SuperRooftopGame {
     this.levelCompleteOverlay.classList.add('hidden');
     this.hudOverlay.classList.add('hidden');
     this.startOverlay.classList.remove('hidden');
+    this._syncRotateHint();
     this._initStartBackgroundWorld();
   }
 
