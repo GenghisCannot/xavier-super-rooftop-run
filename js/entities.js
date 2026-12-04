@@ -13,6 +13,86 @@
 
 export const WORLD_HEIGHT = 720;
 
+const LEVEL_THEMES = [
+  {
+    name: 'SUNNY ROOFTOPS',
+    theme: 'sunny',
+    targetDistance: 10500,
+    baseSpeed: 295,
+    maxSpeed: 345,
+    gapMin: 95,
+    gapMax: 150,
+    heightSwing: 80,
+    doubleHazardChance: 0,
+  },
+  {
+    name: 'SUNSET SKYLINE',
+    theme: 'sunset',
+    targetDistance: 13500,
+    baseSpeed: 335,
+    maxSpeed: 395,
+    gapMin: 112,
+    gapMax: 175,
+    heightSwing: 100,
+    doubleHazardChance: 0.35,
+  },
+  {
+    name: 'NEON TWILIGHT',
+    theme: 'twilight',
+    targetDistance: 16500,
+    baseSpeed: 375,
+    maxSpeed: 440,
+    gapMin: 125,
+    gapMax: 195,
+    heightSwing: 118,
+    doubleHazardChance: 0.6,
+  },
+  {
+    name: 'STARLIGHT TURBO',
+    theme: 'starlight',
+    targetDistance: 19500,
+    baseSpeed: 410,
+    maxSpeed: 485,
+    gapMin: 138,
+    gapMax: 210,
+    heightSwing: 132,
+    doubleHazardChance: 0.78,
+  },
+];
+
+export function getLevelConfig(levelNumber = 1) {
+  const lvl = Math.max(1, Math.floor(levelNumber));
+  const idx = Math.min(lvl - 1, LEVEL_THEMES.length - 1);
+  const base = LEVEL_THEMES[idx];
+  const extra = Math.max(0, lvl - LEVEL_THEMES.length);
+  return {
+    level: lvl,
+    name: extra > 0 ? `SUPER TURBO ${lvl}` : base.name,
+    theme: LEVEL_THEMES[(lvl - 1) % LEVEL_THEMES.length].theme,
+    targetDistance: base.targetDistance + extra * 2500,
+    baseSpeed: Math.min(520, base.baseSpeed + extra * 22),
+    maxSpeed: Math.min(580, base.maxSpeed + extra * 24),
+    gapMin: Math.min(165, base.gapMin + extra * 6),
+    gapMax: Math.min(235, base.gapMax + extra * 8),
+    heightSwing: Math.min(150, base.heightSwing + extra * 6),
+    doubleHazardChance: Math.min(0.9, base.doubleHazardChance + extra * 0.05),
+    finishBonus: lvl * 50,
+  };
+}
+
+export class FinishGate {
+  constructor(x, y, level) {
+    this.x = x;
+    this.y = y; // Rooftop surface y
+    this.level = level;
+    this.crossed = false;
+  }
+
+  update(dt, speed) {
+    this.x -= speed * dt;
+  }
+}
+
 const BUILDING_PALETTES = [
   { wall: '#f97316', shade: '#ea580c', ledge: '#fef08a', windowLit: '#fffbeb', windowDark: '#7c2d12' },
   { wall: '#3b82f6', shade: '#2563eb', ledge: '#e0f2fe', windowLit: '#fef9c3', windowDark: '#1e3a8a' },
@@ -813,7 +893,13 @@ export class WorldSpawner {
     this.goalCooldown = 2; // Spawn a fun sports goal every few rooftops
   }
 
-  createInitialWorld(worldWidth, groundBaseY, character = 'xavier', includeGameplayObjects = true) {
+  createInitialWorld(
+    worldWidth,
+    groundBaseY,
+    character = 'xavier',
+    includeGameplayObjects = true,
+    levelConfig = getLevelConfig(1)
+  ) {
     this.reset();
     const rooftops = [];
     const collectibles = [];
@@ -850,10 +936,26 @@ export class WorldSpawner {
         character,
         false,
         false,
-        false
+        false,
+        levelConfig
       );
     }
     return { rooftops, collectibles, powerUps, hazards, goals };
+  }
+
+  spawnFinishRooftop(rooftops, collectibles, groundBaseY, levelConfig) {
+    const prev = rooftops[rooftops.length - 1];
+    const prevRight = prev ? prev.x + prev.w : 0;
+    const gap = 105;
+    const width = 960;
+    const roof = new Rooftop(prevRight + gap, groundBaseY, width, this.nextPalette++, this.decorCounter++);
+    roof.hasBalloons = true;
+    rooftops.push(roof);
+
+    // Celebratory victory trail leading straight into the Finish Gate!
+    this._spawnCollectibleArc(collectibles, roof.x + 110, groundBaseY - 62, 4, 62, 45, true);
+    const gate = new FinishGate(roof.x + 420, groundBaseY, levelConfig.level);
+    return { gate, rightEdge: roof.x + roof.w };
   }
 
   spawnNextRooftop(
@@ -866,20 +968,20 @@ export class WorldSpawner {
     character,
     playerHasSuit,
     partyActive,
-    ridingDaisy = false
+    ridingDaisy = false,
+    levelConfig = getLevelConfig(1)
   ) {
     const prev = rooftops[rooftops.length - 1];
     const prevRight = prev ? prev.x + prev.w : 0;
 
-    // Gentle, forgiving rooftop gap for a 4-year-old
-    const gap = 95 + Math.random() * 65;
+    // Difficulty-scaled gaps & rooftop heights (still fair and joyful for kids!)
+    const gap = levelConfig.gapMin + Math.random() * (levelConfig.gapMax - levelConfig.gapMin);
     const width = 480 + Math.random() * 340;
 
-    // Gentle height changes so jumps always feel fun and fair
-    const minY = groundBaseY - 75;
+    const minY = groundBaseY - Math.min(110, 70 + (levelConfig.level - 1) * 14);
     const maxY = groundBaseY + 35;
     const prevY = prev ? prev.y : groundBaseY;
-    const deltaY = (Math.random() - 0.5) * 85;
+    const deltaY = (Math.random() - 0.5) * levelConfig.heightSwing;
     const y = Math.max(minY, Math.min(maxY, prevY + deltaY));
 
     const roof = new Rooftop(prevRight + gap, y, width, this.nextPalette++, this.decorCounter++);
@@ -924,18 +1026,26 @@ export class WorldSpawner {
       collectibles.push(new Collectible(gx, roof.y - 135, gType === 'afl' ? 'footy' : 'basketball'));
     }
 
-    // Spawn friendly cartoon hazards with plenty of landing room
-    const hazardSafeStart = spawnedPowerUp ? roof.x + 280 : roof.x + 150;
+    // Spawn friendly cartoon hazards (harder levels occasionally add a second spaced hazard!)
+    const hazardSafeStart = spawnedPowerUp ? roof.x + 275 : roof.x + 145;
     const hazardSafeEnd = spawnedGoal ? roof.x + roof.w - 230 : roof.x + roof.w - 115;
+    const hazardSpan = hazardSafeEnd - hazardSafeStart;
 
-    if (hazardSafeEnd - hazardSafeStart >= 70) {
+    if (hazardSpan >= 70) {
       const types = ['cone', 'robot', 'puddle'];
-      const hx = hazardSafeStart + (hazardSafeEnd - hazardSafeStart) * (0.3 + Math.random() * 0.45);
-      const hType = types[Math.floor(Math.random() * types.length)];
-      hazards.push(new Hazard(hx, roof.y, hType));
-
-      // Place a helpful collectible arc RIGHT over the hazard to teach jumping visually!
-      this._spawnCollectibleArc(collectibles, hx - 68, roof.y - 54, 3, 68, 88, partyActive);
+      if (hazardSpan >= 285 && Math.random() < levelConfig.doubleHazardChance) {
+        const hx1 = hazardSafeStart + 45;
+        const hx2 = hazardSafeEnd - 45;
+        hazards.push(new Hazard(hx1, roof.y, types[Math.floor(Math.random() * types.length)]));
+        hazards.push(new Hazard(hx2, roof.y, types[Math.floor(Math.random() * types.length)]));
+        this._spawnCollectibleArc(collectibles, hx1 - 58, roof.y - 54, 3, 58, 86, partyActive);
+        this._spawnCollectibleArc(collectibles, hx2 - 58, roof.y - 54, 3, 58, 86, partyActive);
+      } else {
+        const hx = hazardSafeStart + hazardSpan * (0.3 + Math.random() * 0.45);
+        const hType = types[Math.floor(Math.random() * types.length)];
+        hazards.push(new Hazard(hx, roof.y, hType));
+        this._spawnCollectibleArc(collectibles, hx - 68, roof.y - 54, 3, 68, 88, partyActive);
+      }
     } else {
       // No hazard on this section: fill with a joyful arc of goodies
       this._spawnCollectibleArc(

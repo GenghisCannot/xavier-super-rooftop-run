@@ -9,14 +9,14 @@
 const INK = '#1a1a2e';
 
 const SPRITE_PATHS = {
-  xavier: 'assets/sprites/xavier.png?v=4',
-  isaac: 'assets/sprites/isaac.png?v=4',
-  daisy: 'assets/sprites/daisy.png?v=4',
-  venom: 'assets/sprites/venom.png?v=4',
-  xavierRig: 'assets/sprites/xavier_rig.png?v=4',
-  isaacRig: 'assets/sprites/isaac_rig.png?v=4',
-  daisyRig: 'assets/sprites/daisy_rig.png?v=4',
-  venomRig: 'assets/sprites/venom_rig.png?v=4',
+  xavier: 'assets/sprites/xavier.png?v=5',
+  isaac: 'assets/sprites/isaac.png?v=5',
+  daisy: 'assets/sprites/daisy.png?v=5',
+  venom: 'assets/sprites/venom.png?v=5',
+  xavierRig: 'assets/sprites/xavier_rig.png?v=5',
+  isaacRig: 'assets/sprites/isaac_rig.png?v=5',
+  daisyRig: 'assets/sprites/daisy_rig.png?v=5',
+  venomRig: 'assets/sprites/venom_rig.png?v=5',
 };
 
 export const SPRITES = {
@@ -187,6 +187,8 @@ export class GameRenderer {
       time,
       scrollDistance,
       partyActive,
+      levelTheme = 'sunny',
+      finishGate = null,
       rooftops,
       goals,
       hazards,
@@ -201,8 +203,8 @@ export class GameRenderer {
 
     ctx.save();
 
-    // 1. Vibrant Daytime Sky (shifts into festive rainbow glow during Birthday Blast)
-    this._drawSky(ctx, worldWidth, worldHeight, time, partyActive);
+    // 1. Vibrant Level-Themed Sky (shifts into festive rainbow glow during Birthday Blast)
+    this._drawSky(ctx, worldWidth, worldHeight, time, partyActive, levelTheme);
 
     // 2. Parallax Sun, Clouds, Birthday Blimp & Comic City Skyline
     this._drawSunAndClouds(ctx, worldWidth, time, scrollDistance);
@@ -215,10 +217,13 @@ export class GameRenderer {
       this._drawRooftop(ctx, roof, worldHeight, time);
     }
 
-    // 4. Rooftop Sports Goals (back layer behind player)
+    // 4. Rooftop Sports Goals & Level Finish Gate (back layer behind player)
     for (const goal of goals) {
       if (goal.x < -140 || goal.x > worldWidth + 140) continue;
       this._drawGoalStructure(ctx, goal, time);
+    }
+    if (finishGate && finishGate.x > -220 && finishGate.x < worldWidth + 220) {
+      this._drawFinishGate(ctx, finishGate, time);
     }
 
     // 5. Hazards (friendly cartoon cones, hovering robots, puddles)
@@ -233,7 +238,7 @@ export class GameRenderer {
       this._drawCollectible(ctx, item, time);
     }
 
-    // 7. Hero Power-Ups (Black Symbiote Goo Orb / Red & Blue Spider Emblem)
+    // 7. Hero Power-Ups (Black Symbiote Goo Orb / Red & Blue Spider Emblem / Dog Bone)
     for (const pu of powerUps) {
       if (pu.collected || pu.x < -80 || pu.x > worldWidth + 80) continue;
       this._drawPowerUp(ctx, pu, time);
@@ -281,13 +286,28 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawSky(ctx, w, h, time, partyActive) {
+  _drawSky(ctx, w, h, time, partyActive, levelTheme = 'sunny') {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     if (partyActive) {
       const shift = Math.sin(time * 5) * 14;
       grad.addColorStop(0, `hsl(${200 + shift}, 92%, 56%)`);
       grad.addColorStop(0.55, `hsl(${46 + shift * 0.5}, 96%, 72%)`);
       grad.addColorStop(1, '#fecdd3');
+    } else if (levelTheme === 'sunset') {
+      grad.addColorStop(0, '#0284c7');
+      grad.addColorStop(0.45, '#fb923c');
+      grad.addColorStop(0.82, '#fde047');
+      grad.addColorStop(1, '#fef9c3');
+    } else if (levelTheme === 'twilight') {
+      grad.addColorStop(0, '#1e3a8a');
+      grad.addColorStop(0.5, '#0284c7');
+      grad.addColorStop(0.85, '#f472b6');
+      grad.addColorStop(1, '#fef08a');
+    } else if (levelTheme === 'starlight') {
+      grad.addColorStop(0, '#0f172a');
+      grad.addColorStop(0.52, '#1d4ed8');
+      grad.addColorStop(0.88, '#38bdf8');
+      grad.addColorStop(1, '#bae6fd');
     } else {
       grad.addColorStop(0, '#0284c7');
       grad.addColorStop(0.52, '#38bdf8');
@@ -296,6 +316,21 @@ export class GameRenderer {
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
+
+    // Twinkling comic stars for Twilight & Starlight harder levels!
+    if (!partyActive && (levelTheme === 'twilight' || levelTheme === 'starlight')) {
+      ctx.save();
+      for (let i = 0; i < 24; i++) {
+        const sx = ((i * 137 + 40) % Math.max(600, w));
+        const sy = 28 + ((i * 67) % 210);
+        const tw = 0.45 + 0.55 * Math.abs(Math.sin(time * 2.8 + i * 1.3));
+        ctx.globalAlpha = tw;
+        ctx.fillStyle = i % 3 === 0 ? '#fef08a' : '#ffffff';
+        drawStarShape(ctx, sx, sy, 4, i % 4 === 0 ? 6 : 3.5, 1.5);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
 
     // Subtle celebratory sunburst rays during Birthday Blast!
     if (partyActive) {
@@ -312,6 +347,72 @@ export class GameRenderer {
       }
       ctx.restore();
     }
+  }
+
+  _drawFinishGate(ctx, gate, time) {
+    const x = gate.x;
+    const y = gate.y;
+    const archH = 225;
+    const halfSpan = 56;
+
+    ctx.save();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4;
+
+    // Two tall celebratory gold/red poles
+    for (const side of [-1, 1]) {
+      const px = x + side * halfSpan;
+      ctx.fillStyle = '#facc15';
+      roundRect(ctx, px - 8, y - archH, 16, archH, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Festive waving pennant flag on top of each pole
+      const wave = Math.sin(time * 10 + side) * 6;
+      ctx.fillStyle = side < 0 ? '#ef4444' : '#22c55e';
+      ctx.beginPath();
+      ctx.moveTo(px + side * 6, y - archH + 4);
+      ctx.lineTo(px + side * 44, y - archH + 14 + wave);
+      ctx.lineTo(px + side * 6, y - archH + 28);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Checkered Racing Finish Banner across the top!
+    const bx = x - halfSpan - 12;
+    const by = y - archH + 10;
+    const bw = (halfSpan + 12) * 2;
+    const bh = 46;
+    ctx.fillStyle = '#ffffff';
+    roundRect(ctx, bx, by, bw, bh, 10);
+    ctx.fill();
+
+    // Top & bottom checkered squares
+    ctx.save();
+    ctx.beginPath();
+    roundRect(ctx, bx, by, bw, bh, 10);
+    ctx.clip();
+    const sq = 12;
+    for (let col = 0; col < Math.ceil(bw / sq); col++) {
+      ctx.fillStyle = col % 2 === 0 ? INK : '#ffffff';
+      ctx.fillRect(bx + col * sq, by, sq, 10);
+      ctx.fillStyle = col % 2 === 1 ? INK : '#ffffff';
+      ctx.fillRect(bx + col * sq, by + bh - 10, sq, 10);
+    }
+    ctx.restore();
+
+    roundRect(ctx, bx, by, bw, bh, 10);
+    ctx.stroke();
+
+    // Bold comic "FINISH!" text in the banner
+    ctx.fillStyle = '#dc2626';
+    ctx.font = '700 24px Bangers, Impact, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`LVL ${gate.level} FINISH!`, x, by + bh * 0.52);
+
+    ctx.restore();
   }
 
   _drawSunAndClouds(ctx, w, time, scrollDistance) {

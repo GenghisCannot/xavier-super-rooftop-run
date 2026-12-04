@@ -445,6 +445,19 @@ class SoundEngine {
     this._tone('sine', 523.25, 392.0, 0.25, 0.18, 0.12);
     this.playDaisyBark();
   }
+
+  playLevelComplete() {
+    // Big celebratory victory fanfare + fireworks + happy Daisy bark!
+    const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+    const times = [0.0, 0.1, 0.2, 0.32, 0.48, 0.6];
+    const durs  = [0.12, 0.12, 0.14, 0.18, 0.12, 0.42];
+    notes.forEach((f, idx) => {
+      this._tone('triangle', f, f * 1.01, durs[idx], 0.26, times[idx]);
+      this._tone('sine', f * 0.5, f * 0.5, durs[idx], 0.12, times[idx]);
+    });
+    this._noise('highpass', 1700, 750, 1.4, 0.12, 0.22, 0.34);
+    this._noise('highpass', 2100, 950, 1.4, 0.14, 0.24, 0.62);
+  }
 }
 
 export const soundEngine = new SoundEngine();
