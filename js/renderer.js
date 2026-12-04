@@ -12,19 +12,69 @@ const SPRITE_PATHS = {
   xavier: 'assets/sprites/xavier.png',
   isaac: 'assets/sprites/isaac.png',
   daisy: 'assets/sprites/daisy.png',
+  xavierRig: 'assets/sprites/xavier_rig.png',
+  isaacRig: 'assets/sprites/isaac_rig.png',
+  daisyRig: 'assets/sprites/daisy_rig.png',
 };
 
 export const SPRITES = {
   xavier: { img: null, loaded: false, failed: false },
   isaac: { img: null, loaded: false, failed: false },
   daisy: { img: null, loaded: false, failed: false },
+  xavierRig: { img: null, loaded: false, failed: false },
+  isaacRig: { img: null, loaded: false, failed: false },
+  daisyRig: { img: null, loaded: false, failed: false },
+};
+
+const RIG_META = {
+  xavier: {
+    atlasKey: 'xavierRig',
+    srcW: 372,
+    srcH: 512,
+    order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
+    parts: {
+      backArm:  { sx: 4,   sy: 4, sw: 112, sh: 124, ox: 0,   oy: 225, px: 94,  py: 244 },
+      frontArm: { sx: 120, sy: 4, sw: 147, sh: 111, ox: 225, oy: 148, px: 238, py: 236 },
+      backLeg:  { sx: 271, sy: 4, sw: 131, sh: 126, ox: 16,  oy: 386, px: 124, py: 396 },
+      frontLeg: { sx: 406, sy: 4, sw: 117, sh: 138, ox: 168, oy: 316, px: 182, py: 348 },
+      body:     { sx: 527, sy: 4, sw: 226, sh: 438, ox: 67,  oy: 0,   px: 186, py: 260 },
+    },
+  },
+  isaac: {
+    atlasKey: 'isaacRig',
+    srcW: 410,
+    srcH: 512,
+    order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
+    parts: {
+      backArm:  { sx: 4,   sy: 4, sw: 134, sh: 116, ox: 52,  oy: 173, px: 170, py: 198 },
+      frontArm: { sx: 142, sy: 4, sw: 123, sh: 109, ox: 287, oy: 174, px: 296, py: 240 },
+      backLeg:  { sx: 269, sy: 4, sw: 169, sh: 100, ox: 0,   oy: 362, px: 154, py: 370 },
+      frontLeg: { sx: 442, sy: 4, sw: 109, sh: 184, ox: 229, oy: 328, px: 242, py: 352 },
+      body:     { sx: 555, sy: 4, sw: 255, sh: 417, ox: 114, oy: 0,   px: 215, py: 260 },
+    },
+  },
+  daisy: {
+    atlasKey: 'daisyRig',
+    srcW: 601,
+    srcH: 512,
+    order: ['tail', 'cape', 'backLegFar', 'frontLegFar', 'backLegNear', 'frontLegNear', 'body'],
+    parts: {
+      tail:         { sx: 4,    sy: 4, sw: 163, sh: 167, ox: 6,   oy: 151, px: 138, py: 272 },
+      cape:         { sx: 171,  sy: 4, sw: 273, sh: 114, ox: 92,  oy: 135, px: 336, py: 198 },
+      backLegNear:  { sx: 448,  sy: 4, sw: 127, sh: 160, ox: 0,   oy: 352, px: 92,  py: 386 },
+      backLegFar:   { sx: 579,  sy: 4, sw: 118, sh: 128, ox: 103, oy: 380, px: 170, py: 410 },
+      frontLegFar:  { sx: 701,  sy: 4, sw: 159, sh: 109, ox: 442, oy: 334, px: 474, py: 378 },
+      frontLegNear: { sx: 864,  sy: 4, sw: 148, sh: 142, ox: 370, oy: 370, px: 404, py: 404 },
+      body:         { sx: 1016, sy: 4, sw: 522, sh: 451, ox: 64,  oy: 0,   px: 320, py: 280 },
+    },
+  },
 };
 
 let spritesPreloadStarted = false;
 
 /**
- * Preloads the transparent PNG character sprites once on startup.
- * Any sprite still loading gracefully falls back to the procedural vector art.
+ * Preloads the transparent PNG character sprites & articulated rig atlases once.
+ * Any sprite still loading gracefully falls back without crashing.
  */
 export function preloadSprites() {
   if (spritesPreloadStarted || typeof Image === 'undefined') return;
@@ -52,6 +102,37 @@ function getReadySprite(key) {
     return entry.img;
   }
   return null;
+}
+
+/**
+ * Draws an articulated 2D cutout character rig centered horizontally at x=0
+ * with feet/paws resting on y=0, rotating each limb cleanly around its pivot.
+ */
+function drawArticulatedRig(ctx, characterKey, targetH, anglesRad) {
+  const rig = RIG_META[characterKey];
+  if (!rig) return false;
+  const atlas = getReadySprite(rig.atlasKey);
+  if (!atlas) return false;
+
+  const s = targetH / rig.srcH;
+  const halfW = rig.srcW * 0.5;
+
+  ctx.save();
+  ctx.scale(s, s);
+  ctx.translate(-halfW, -rig.srcH);
+
+  for (const partKey of rig.order) {
+    const p = rig.parts[partKey];
+    const ang = anglesRad[partKey] || 0;
+    ctx.save();
+    ctx.translate(p.px, p.py);
+    if (ang) ctx.rotate(ang);
+    ctx.drawImage(atlas, p.sx, p.sy, p.sw, p.sh, p.ox - p.px, p.oy - p.py, p.sw, p.sh);
+    ctx.restore();
+  }
+
+  ctx.restore();
+  return true;
 }
 
 export class GameRenderer {
@@ -1105,23 +1186,24 @@ export function drawHeroCharacter(ctx, opts) {
   if (hasSuit) {
     // Distinct superhero suit forms (NEVER draw plain boy sprite underneath!)
     ctx.save();
-    ctx.scale(1.16, 1.16);
     if (character === 'xavier') {
+      // Powerful hulking Venom-Xavier frame!
+      ctx.scale(1.16, 1.16);
       drawVenomXavier(ctx, runCycle, inAir, swinging, time);
     } else {
+      ctx.scale(1.16, 1.16);
       drawSpiderIsaac(ctx, runCycle, inAir, swinging);
     }
     ctx.restore();
     return;
   }
 
-  // Normal boy form: use custom transparent cartoon PNG sprite if loaded!
+  // Normal boy form: prefer articulated rig (moving arms & legs!), fallback to full PNG
+  const targetH = character === 'isaac' ? 114 : 96;
+  const hasRig = Boolean(getReadySprite(character === 'isaac' ? 'isaacRig' : 'xavierRig'));
   const spriteImg = getReadySprite(character);
-  if (spriteImg) {
-    // Isaac (7yo) is scaled ~18.75% taller than Xavier (4yo): 114px vs 96px
-    const targetH = character === 'isaac' ? 114 : 96;
-    const targetW = targetH * (spriteImg.naturalWidth / spriteImg.naturalHeight);
-    drawAnimatedBoySprite(ctx, spriteImg, targetW, targetH, runCycle, inAir, vy, stumbling, time);
+  if (hasRig || spriteImg) {
+    drawAnimatedBoySprite(ctx, character, spriteImg, targetH, runCycle, inAir, vy, stumbling, time);
     return;
   }
 
@@ -1134,10 +1216,10 @@ export function drawHeroCharacter(ctx, opts) {
 }
 
 /**
- * Brings the boy PNG sprites to life with rhythmic running bob & squash-stretch,
- * upward jump pitch, and goofy stumble wobble while keeping feet aligned on rooftops.
+ * Brings Xavier and Isaac's PNG sprites to life with real swinging arms & pumping legs
+ * via their articulated cutout rigs, plus running bob, jump pitch, and stumble wobble.
  */
-function drawAnimatedBoySprite(ctx, img, w, h, runCycle, inAir, vy, stumbling, time) {
+function drawAnimatedBoySprite(ctx, character, fallbackImg, targetH, runCycle, inAir, vy, stumbling, time) {
   ctx.save();
 
   let bobY = 0;
@@ -1145,32 +1227,65 @@ function drawAnimatedBoySprite(ctx, img, w, h, runCycle, inAir, vy, stumbling, t
   let sy = 1;
   let tilt = 0;
 
+  const DEG = Math.PI / 180;
+  let angles = { backLeg: 0, frontLeg: 0, backArm: 0, frontArm: 0, body: 0 };
+
   if (stumbling) {
-    // Goofy rubber wobble/tilt on stumble
-    tilt = Math.sin(time * 34) * 0.14;
-    sx = 1 + Math.sin(time * 28) * 0.08;
-    sy = 1 - Math.sin(time * 28) * 0.08;
+    // Goofy rubber wobble/tilt + flailing arms/legs on stumble
+    const w = Math.sin(time * 32);
+    tilt = w * 0.14;
+    sx = 1 + Math.sin(time * 26) * 0.07;
+    sy = 1 - Math.sin(time * 26) * 0.07;
+    angles = {
+      backLeg: (-28 + w * 28) * DEG,
+      frontLeg: (22 - w * 28) * DEG,
+      backArm: (-24 - w * 32) * DEG,
+      frontArm: (18 + w * 30) * DEG,
+      body: w * 4 * DEG,
+    };
   } else if (inAir) {
-    // Upward superhero pitch on jump/double-jump, leveling smoothly as falling
-    tilt = Math.max(-0.2, Math.min(0.14, vy * 0.00024));
+    // Heroic mid-air leap pose: legs stride wide & arms reach up enthusiastically!
+    tilt = Math.max(-0.18, Math.min(0.14, vy * 0.00022));
     const stretch = Math.min(0.08, Math.abs(vy) * 0.00008);
-    sx = 1 - stretch * 0.7;
+    sx = 1 - stretch * 0.65;
     sy = 1 + stretch;
+    const rise = vy < 0 ? 1 : 0.35;
+    angles = {
+      backLeg: (-8 * (1 - rise)) * DEG,
+      frontLeg: (-6 * rise + 14 * (1 - rise)) * DEG,
+      backArm: (-14 * rise) * DEG,
+      frontArm: (-10 * rise + 16 * (1 - rise)) * DEG,
+      body: -3 * rise * DEG,
+    };
   } else {
-    // Energetic rhythmic running bob & subtle squash-and-stretch on rooftops
-    const stride = Math.sin(runCycle * 0.85);
-    bobY = -Math.abs(stride) * 7.5;
-    const bounceWave = Math.cos(runCycle * 1.7);
-    sx = 1 + bounceWave * 0.045;
-    sy = 1 - bounceWave * 0.045;
-    tilt = 0.025 + stride * 0.045;
+    // Full animated running cycle: legs scissor-stride & arms pump in opposite phase!
+    const s = Math.sin(runCycle * 1.15);
+    const t = (1 - s) * 0.5; // 0 at original stride pose, 1 at opposite scissor stride
+    bobY = -Math.abs(Math.cos(runCycle * 1.15)) * 7.5;
+    const bounceWave = Math.cos(runCycle * 2.3);
+    sx = 1 + bounceWave * 0.04;
+    sy = 1 - bounceWave * 0.04;
+    tilt = 0.025 + s * 0.04;
+
+    const isIsaac = character === 'isaac';
+    angles = {
+      backLeg: -t * 54 * DEG,
+      frontLeg: t * (isIsaac ? 50 : 52) * DEG,
+      backArm: -t * (isIsaac ? 48 : 42) * DEG,
+      frontArm: t * (isIsaac ? 42 : 48) * DEG,
+      body: s * 3.0 * DEG,
+    };
   }
 
   // Pivot around feet so shoes kiss the rooftop surface cleanly (+2px cancels 2px PNG margin)
   ctx.translate(0, bobY + 2);
   ctx.rotate(tilt);
   ctx.scale(sx, sy);
-  ctx.drawImage(img, -w * 0.5, -h, w, h);
+
+  if (!drawArticulatedRig(ctx, character, targetH, angles) && fallbackImg) {
+    const targetW = targetH * (fallbackImg.naturalWidth / fallbackImg.naturalHeight);
+    ctx.drawImage(fallbackImg, -targetW * 0.5, -targetH, targetW, targetH);
+  }
 
   ctx.restore();
 }
@@ -1311,121 +1426,334 @@ function drawBoyXavier(ctx, runCycle, inAir, stumbling) {
 }
 
 /**
- * Venom-Xavier: Slightly larger heroic frame, glossy black symbiote suit,
- * expressive white Venom eyes, bold white spider emblem, playful grin & tendrils!
+ * Powerful Venom-Xavier: Hulking muscular 90s comic/arcade Venom inspired by the
+ * user's reference — deep blue-black symbiote with slate-indigo muscle highlights,
+ * broad shoulders, huge wrapping white chest spider, white square hand patches,
+ * sweeping white eyes, red fang-lined mouth, and 2-segment pumping arms & legs!
  */
 function drawVenomXavier(ctx, runCycle, inAir, swinging, time) {
-  const stride = inAir ? 0.9 : Math.sin(runCycle);
-  const armSwing = swinging ? -1.4 : inAir ? -0.9 : Math.sin(runCycle + Math.PI);
-  const bob = inAir ? 0 : Math.abs(Math.cos(runCycle)) * -5;
+  const phase = runCycle * 1.15;
+  const bob = inAir ? -3 : -Math.abs(Math.cos(phase)) * 6.5;
+  const lean = inAir ? -0.08 : 0.1 + Math.sin(phase) * 0.04;
+
+  const V_OUTLINE = '#05060a';
+  const V_BASE = '#0d0f18';
+  const V_MUSCLE = '#252a45';
+  const V_HIGHLIGHT = '#3f4770';
+
+  // Helper for a muscular 2-segment Venom leg (thigh -> knee -> calf -> foot)
+  const drawVenomLeg = (hipX, hipY, stridePhase, isFront) => {
+    let thighAng;
+    let kneeBend;
+    if (inAir) {
+      thighAng = isFront ? -0.78 : 0.55;
+      kneeBend = isFront ? 1.15 : 0.65;
+    } else {
+      const s = Math.sin(stridePhase);
+      const c = Math.cos(stridePhase);
+      thighAng = s * 0.72;
+      // Knee bends naturally during recovery swing and straightens on push-off
+      kneeBend = Math.max(0.16, 0.52 - c * 0.45 + (s < 0 ? 0.3 : 0));
+    }
+
+    const thighLen = 20;
+    const calfLen = 19;
+    const kx = hipX + Math.sin(thighAng) * thighLen;
+    const ky = hipY + Math.cos(thighAng) * thighLen;
+    const calfAng = thighAng - kneeBend;
+    const ax = kx + Math.sin(calfAng) * calfLen;
+    const ay = ky + Math.cos(calfAng) * calfLen;
+
+    const baseFill = isFront ? V_BASE : '#08090f';
+    const muscleFill = isFront ? V_MUSCLE : '#1a1e33';
+
+    // Muscular quad / thigh
+    drawArticulatedMuscleSegment(ctx, hipX, hipY, kx, ky, 13.5, baseFill, muscleFill, V_OUTLINE);
+    // Muscular calf
+    drawArticulatedMuscleSegment(ctx, kx, ky, ax, ay, 10.5, baseFill, muscleFill, V_OUTLINE);
+
+    // Powerful foot
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(-calfAng * 0.35);
+    ctx.fillStyle = baseFill;
+    ctx.strokeStyle = V_OUTLINE;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(5, 2, 10.5, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = muscleFill;
+    ctx.beginPath();
+    ctx.ellipse(3, 0, 5.5, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  // Helper for a bulging 2-segment Venom arm (deltoid/bicep -> elbow -> forearm -> fist w/ white patch!)
+  const drawVenomArm = (shX, shY, armPhase, isFront, reachSwing = false) => {
+    let upperAng;
+    let elbowBend;
+    if (reachSwing) {
+      upperAng = -2.25;
+      elbowBend = 0.28;
+    } else if (inAir) {
+      upperAng = isFront ? -0.95 : 0.72;
+      elbowBend = 0.85;
+    } else {
+      const s = Math.sin(armPhase);
+      upperAng = s * 0.78;
+      elbowBend = 0.72 + Math.max(0, -s) * 0.45;
+    }
+
+    const upperLen = 18;
+    const foreLen = 17;
+    const ex = shX + Math.sin(upperAng) * upperLen;
+    const ey = shY + Math.cos(upperAng) * upperLen;
+    const foreAng = upperAng + elbowBend;
+    const fx = ex + Math.sin(foreAng) * foreLen;
+    const fy = ey + Math.cos(foreAng) * foreLen;
+
+    const baseFill = isFront ? V_BASE : '#08090f';
+    const muscleFill = isFront ? V_MUSCLE : '#1a1e33';
+
+    // Bulging deltoid cap
+    ctx.fillStyle = baseFill;
+    ctx.strokeStyle = V_OUTLINE;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(shX, shY, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = isFront ? V_HIGHLIGHT : muscleFill;
+    ctx.beginPath();
+    ctx.arc(shX - 2.5, shY - 3, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Thick bicep & forearm
+    drawArticulatedMuscleSegment(ctx, shX, shY, ex, ey, 11.5, baseFill, muscleFill, V_OUTLINE);
+    drawArticulatedMuscleSegment(ctx, ex, ey, fx, fy, 10.5, baseFill, muscleFill, V_OUTLINE);
+
+    // Powerful clenched Venom fist + iconic WHITE SQUARE hand patch!
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(-foreAng * 0.4);
+    ctx.fillStyle = baseFill;
+    ctx.strokeStyle = V_OUTLINE;
+    ctx.lineWidth = 2.8;
+    roundRect(ctx, -7.5, -7, 15, 14, 5);
+    ctx.fill();
+    ctx.stroke();
+    // Iconic white web-shooter square on back of hand (as in reference!)
+    ctx.fillStyle = '#ffffff';
+    roundRect(ctx, -3.5, -3.5, 7, 6.2, 1.5);
+    ctx.fill();
+    ctx.restore();
+  };
 
   ctx.save();
   ctx.translate(0, bob);
-  ctx.lineWidth = 3.2;
-  ctx.strokeStyle = '#09090b';
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Wriggling black symbiote tendrils behind back!
+  // Wriggling animated symbiote tendrils streaming behind shoulders
   for (let i = 0; i < 3; i++) {
-    const wave = Math.sin(time * 12 + i * 2.1) * 8;
+    const wave = Math.sin(time * 13 + i * 2.1) * 9;
     ctx.beginPath();
-    ctx.moveTo(-10, -52 + i * 7);
-    ctx.quadraticCurveTo(-28, -62 + i * 8 + wave, -42, -52 + i * 10 - wave * 0.6);
-    ctx.lineWidth = 5 - i * 0.7;
-    ctx.strokeStyle = '#18181b';
+    ctx.moveTo(-14, -64 + i * 8);
+    ctx.quadraticCurveTo(-34, -74 + i * 9 + wave, -50, -62 + i * 11 - wave * 0.6);
+    ctx.lineWidth = 5.5 - i * 0.8;
+    ctx.strokeStyle = V_BASE;
     ctx.stroke();
+    if (i === 0) {
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = V_HIGHLIGHT;
+      ctx.stroke();
+    }
   }
 
-  ctx.lineWidth = 3.2;
-  ctx.strokeStyle = '#09090b';
+  // Far (back) arm & far (back) leg behind torso
+  drawVenomArm(15, -67, phase + Math.PI, false, swinging);
+  drawVenomLeg(-6, -37, phase + Math.PI, false);
 
-  // Back leg
-  drawLimb(ctx, -5, -30, -6 - stride * 16, -6, 12, '#18181b');
-  // Back arm
-  drawLimb(ctx, 5, -56, 8 + armSwing * 17, -38, 10, '#18181b');
+  // Near (front) leg
+  drawVenomLeg(6, -37, phase, true);
 
-  // Front leg
-  drawLimb(ctx, 5, -30, 6 + stride * 16, -6, 12, '#18181b');
+  // Hulking Muscular V-Tapered Venom Torso (slight dynamic running lean)
+  ctx.save();
+  ctx.translate(0, -37);
+  ctx.rotate(lean);
+  ctx.translate(0, 37);
 
-  // Heroic broader Venom torso
-  ctx.fillStyle = '#18181b';
+  ctx.fillStyle = V_BASE;
+  ctx.strokeStyle = V_OUTLINE;
+  ctx.lineWidth = 3.4;
   ctx.beginPath();
-  ctx.moveTo(-19, -62);
-  ctx.quadraticCurveTo(0, -68, 19, -62);
-  ctx.lineTo(15, -28);
-  ctx.lineTo(-15, -28);
+  // Massive broad traps & shoulders tapering to muscular waist
+  ctx.moveTo(-25, -71);
+  ctx.quadraticCurveTo(-14, -82, 0, -82);
+  ctx.quadraticCurveTo(16, -82, 24, -70);
+  ctx.quadraticCurveTo(22, -52, 14, -36);
+  ctx.lineTo(-14, -36);
+  ctx.quadraticCurveTo(-22, -52, -25, -71);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  // Subtle glossy cyan-white rim highlight on suit
-  ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
-  ctx.lineWidth = 2.5;
+  // Slate-indigo muscular chest, traps & ab sculpting (classic 90s arcade shading!)
+  ctx.fillStyle = V_MUSCLE;
   ctx.beginPath();
-  ctx.moveTo(-14, -58);
-  ctx.lineTo(-12, -36);
-  ctx.stroke();
+  ctx.ellipse(-12, -66, 9, 8, -0.2, 0, Math.PI * 2);
+  ctx.ellipse(10, -66, 9, 8, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = V_HIGHLIGHT;
+  ctx.beginPath();
+  ctx.ellipse(-15, -69, 5, 3.5, -0.35, 0, Math.PI * 2);
+  ctx.ellipse(-11, -46, 3.5, 6, -0.1, 0, Math.PI * 2);
+  ctx.fill();
 
-  // Bold WHITE Venom Spider Emblem on chest!
+  // CLASSIC HUGE WHITE VENOM SPIDER EMBLEM wrapping across chest & ribs!
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 3.2;
+  // Spider central head + bold diamond-pointed abdomen
   ctx.beginPath();
-  ctx.ellipse(2, -46, 5.5, 7, 0, 0, Math.PI * 2);
+  ctx.ellipse(2, -61, 6, 5.5, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(2, -59);
+  ctx.lineTo(9, -51);
+  ctx.lineTo(2, -39);
+  ctx.lineTo(-5, -51);
+  ctx.closePath();
+  ctx.fill();
+  // Four sweeping pairs of white spider legs wrapping over pecs & ribs!
   for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(2 + side * 4, -49);
-    ctx.lineTo(2 + side * 12, -55);
-    ctx.moveTo(2 + side * 4, -46);
-    ctx.lineTo(2 + side * 13, -46);
-    ctx.moveTo(2 + side * 4, -43);
-    ctx.lineTo(2 + side * 12, -37);
+    // Top pair up toward shoulders
+    ctx.moveTo(2 + side * 4, -63);
+    ctx.lineTo(2 + side * 12, -70);
+    ctx.lineTo(2 + side * 19, -66);
+    // Upper-mid pair sweeping wide across pecs
+    ctx.moveTo(2 + side * 5, -60);
+    ctx.lineTo(2 + side * 15, -62);
+    ctx.lineTo(2 + side * 21, -55);
+    // Lower-mid pair wrapping around ribs
+    ctx.moveTo(2 + side * 5, -56);
+    ctx.lineTo(2 + side * 14, -55);
+    ctx.lineTo(2 + side * 18, -47);
+    // Bottom pair down along waist
+    ctx.moveTo(2 + side * 4, -52);
+    ctx.lineTo(2 + side * 11, -47);
+    ctx.lineTo(2 + side * 14, -40);
     ctx.stroke();
   }
 
-  // Front arm (reaches up-right if swinging!)
-  ctx.strokeStyle = '#09090b';
-  if (swinging) {
-    drawLimb(ctx, 2, -55, 22, -76, 10, '#18181b');
-  } else {
-    drawLimb(ctx, -4, -55, -4 - armSwing * 17, -37, 10, '#18181b');
-  }
-
-  // Venom head
-  ctx.fillStyle = '#18181b';
+  // Sleek Hulking Venom Head nestled into massive traps!
+  ctx.fillStyle = V_BASE;
+  ctx.strokeStyle = V_OUTLINE;
   ctx.lineWidth = 3.2;
-  ctx.strokeStyle = '#09090b';
   ctx.beginPath();
-  ctx.arc(2, -76, 19, 0, Math.PI * 2);
+  ctx.ellipse(4, -85, 16.5, 17.5, 0.08, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Expressive jagged WHITE Venom eyes!
-  ctx.fillStyle = '#ffffff';
-  // Left/inner eye
+  // Indigo brow & crown highlight
+  ctx.fillStyle = V_HIGHLIGHT;
   ctx.beginPath();
-  ctx.moveTo(-5, -82);
-  ctx.quadraticCurveTo(3, -86, 8, -76);
-  ctx.quadraticCurveTo(0, -73, -5, -82);
-  ctx.fill();
-  // Right/outer eye
-  ctx.beginPath();
-  ctx.moveTo(20, -83);
-  ctx.quadraticCurveTo(14, -85, 11, -76);
-  ctx.quadraticCurveTo(18, -74, 20, -83);
+  ctx.ellipse(-2, -94, 7, 3.8, -0.35, 0, Math.PI * 2);
   ctx.fill();
 
-  // Playful kid-friendly white toothy Venom grin
+  // Iconic Sweeping Jagged WHITE Venom Eyes (matching reference!)
   ctx.fillStyle = '#ffffff';
+  // Left/inner sweeping eye
   ctx.beginPath();
-  ctx.moveTo(-1, -69);
-  ctx.quadraticCurveTo(10, -64, 19, -70);
-  ctx.quadraticCurveTo(10, -61, -1, -69);
+  ctx.moveTo(-4, -93);
+  ctx.quadraticCurveTo(4, -97, 9, -86);
+  ctx.quadraticCurveTo(1, -85, -4, -93);
+  ctx.closePath();
   ctx.fill();
+  // Right/outer sweeping eye
+  ctx.beginPath();
+  ctx.moveTo(20, -93);
+  ctx.quadraticCurveTo(15, -96, 12, -86);
+  ctx.quadraticCurveTo(18, -86, 20, -93);
+  ctx.closePath();
+  ctx.fill();
+
+  // Classic Wide RED Venom Mouth lined with crisp WHITE jagged teeth!
+  ctx.fillStyle = '#dc2626';
+  ctx.strokeStyle = V_OUTLINE;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-2, -80);
+  ctx.quadraticCurveTo(10, -82, 20, -80);
+  ctx.quadraticCurveTo(21, -72, 16, -70);
+  ctx.quadraticCurveTo(8, -69, -1, -72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Upper & lower jagged white Venom teeth!
+  ctx.fillStyle = '#ffffff';
+  // Upper fangs
+  ctx.beginPath();
+  ctx.moveTo(-1, -80);
+  ctx.lineTo(2, -75);
+  ctx.lineTo(5, -80);
+  ctx.lineTo(8.5, -74.5);
+  ctx.lineTo(12, -80);
+  ctx.lineTo(15.5, -75);
+  ctx.lineTo(19, -80);
+  ctx.closePath();
+  ctx.fill();
+  // Lower fangs
+  ctx.beginPath();
+  ctx.moveTo(0, -72);
+  ctx.lineTo(3.5, -76);
+  ctx.lineTo(7, -71);
+  ctx.lineTo(10.5, -75.5);
+  ctx.lineTo(14, -71);
+  ctx.lineTo(17.5, -75.5);
+  ctx.lineTo(19, -71.5);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore(); // end torso lean
+
+  // Near (front) massive muscular arm pumping in front of torso
+  drawVenomArm(-14, -67, phase, true, false);
 
   ctx.restore();
+}
+
+/**
+ * Helper to draw a sculpted, shaded comic-book muscular limb segment.
+ */
+function drawArticulatedMuscleSegment(ctx, x1, y1, x2, y2, thickness, baseColor, muscleColor, outlineColor) {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.lineWidth = thickness + 5.5;
+  ctx.strokeStyle = outlineColor;
+  ctx.stroke();
+
+  ctx.lineWidth = thickness;
+  ctx.strokeStyle = baseColor;
+  ctx.stroke();
+
+  // Offset muscle highlight along the leading edge
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = (-dy / len) * (thickness * 0.22);
+  const ny = (dx / len) * (thickness * 0.22);
+  ctx.beginPath();
+  ctx.moveTo(x1 + nx, y1 + ny);
+  ctx.lineTo(x2 + nx, y2 + ny);
+  ctx.lineWidth = thickness * 0.36;
+  ctx.strokeStyle = muscleColor;
+  ctx.stroke();
 }
 
 /**
@@ -1545,12 +1873,72 @@ function drawBoyIsaac(ctx, runCycle, inAir, stumbling) {
 
 /**
  * Spider-Isaac: Classic Red & Blue Spider-Man suit with crisp web lines,
- * expressive white lenses, and chest spider emblem!
+ * expressive white lenses, chest spider emblem, and 2-segment pumping legs & arms!
  */
 function drawSpiderIsaac(ctx, runCycle, inAir, swinging) {
-  const stride = inAir ? 0.92 : Math.sin(runCycle);
-  const armSwing = swinging ? -1.4 : inAir ? -0.9 : Math.sin(runCycle + Math.PI);
-  const bob = inAir ? 0 : Math.abs(Math.cos(runCycle)) * -5;
+  const phase = runCycle * 1.15;
+  const bob = inAir ? -3 : -Math.abs(Math.cos(phase)) * 6;
+  const lean = inAir ? -0.1 : 0.1 + Math.sin(phase) * 0.04;
+
+  const drawSpideyLeg = (hipX, hipY, stridePhase, isFront) => {
+    let thighAng;
+    let kneeBend;
+    if (inAir) {
+      thighAng = isFront ? -0.88 : 0.62;
+      kneeBend = isFront ? 1.25 : 0.72;
+    } else {
+      const s = Math.sin(stridePhase);
+      const c = Math.cos(stridePhase);
+      thighAng = s * 0.74;
+      kneeBend = Math.max(0.18, 0.56 - c * 0.45 + (s < 0 ? 0.34 : 0));
+    }
+
+    const thighLen = 19;
+    const calfLen = 19;
+    const kx = hipX + Math.sin(thighAng) * thighLen;
+    const ky = hipY + Math.cos(thighAng) * thighLen;
+    const calfAng = thighAng - kneeBend;
+    const ax = kx + Math.sin(calfAng) * calfLen;
+    const ay = ky + Math.cos(calfAng) * calfLen;
+
+    const blueCol = isFront ? '#2563eb' : '#1d4ed8';
+    const redCol = isFront ? '#ef4444' : '#dc2626';
+
+    // Blue thigh -> Red Spider-boot shin!
+    drawLimb(ctx, hipX, hipY, kx, ky, 10, blueCol);
+    drawLimb(ctx, kx, ky, ax, ay, 8.8, redCol);
+    drawSneaker(ctx, ax, ay, redCol, redCol);
+  };
+
+  const drawSpideyArm = (shX, shY, armPhase, isFront, reachSwing = false) => {
+    let upperAng;
+    let elbowBend;
+    if (reachSwing) {
+      upperAng = -2.25;
+      elbowBend = 0.25;
+    } else if (inAir) {
+      upperAng = isFront ? -1.0 : 0.75;
+      elbowBend = 0.88;
+    } else {
+      const s = Math.sin(armPhase);
+      upperAng = s * 0.78;
+      elbowBend = 0.78 + Math.max(0, -s) * 0.45;
+    }
+
+    const upperLen = 15;
+    const foreLen = 14;
+    const ex = shX + Math.sin(upperAng) * upperLen;
+    const ey = shY + Math.cos(upperAng) * upperLen;
+    const foreAng = upperAng + elbowBend;
+    const fx = ex + Math.sin(foreAng) * foreLen;
+    const fy = ey + Math.cos(foreAng) * foreLen;
+
+    const upperCol = isFront ? '#2563eb' : '#1d4ed8';
+    const gloveCol = isFront ? '#ef4444' : '#dc2626';
+
+    drawLimb(ctx, shX, shY, ex, ey, 8, upperCol);
+    drawLimb(ctx, ex, ey, fx, fy, 7.6, gloveCol);
+  };
 
   ctx.save();
   ctx.translate(0, bob);
@@ -1559,16 +1947,18 @@ function drawSpiderIsaac(ctx, runCycle, inAir, swinging) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  // Back leg (blue upper, red Spider-boot)
-  drawLimb(ctx, -4, -36, -5 - stride * 17, -6, 10, '#2563eb');
-  drawSneaker(ctx, -5 - stride * 17, -5, '#ef4444', '#ef4444');
+  // Far (back) arm & leg
+  drawSpideyArm(10, -64, phase + Math.PI, false, swinging);
+  drawSpideyLeg(-5, -37, phase + Math.PI, false);
 
-  // Back arm
-  drawLimb(ctx, 3, -64, 6 + armSwing * 17, -44, 8.5, '#ef4444');
+  // Near (front) leg
+  drawSpideyLeg(5, -37, phase, true);
 
-  // Front leg
-  drawLimb(ctx, 4, -36, 5 + stride * 17, -6, 10, '#2563eb');
-  drawSneaker(ctx, 5 + stride * 17, -5, '#ef4444', '#ef4444');
+  // Athletic leaning Spider-Man torso + mask
+  ctx.save();
+  ctx.translate(0, -37);
+  ctx.rotate(lean);
+  ctx.translate(0, 37);
 
   // Classic Red & Blue Spider-Man torso
   ctx.fillStyle = '#2563eb';
@@ -1601,13 +1991,6 @@ function drawSpiderIsaac(ctx, runCycle, inAir, swinging) {
 
   roundRect(ctx, -16, -70, 32, 36, 9);
   ctx.stroke();
-
-  // Front arm (reaches up-right if web-slinging!)
-  if (swinging) {
-    drawLimb(ctx, 2, -64, 21, -84, 8.5, '#ef4444');
-  } else {
-    drawLimb(ctx, -3, -64, -5 - armSwing * 17, -44, 8.5, '#ef4444');
-  }
 
   // Red Spider-Man Mask!
   ctx.fillStyle = '#ef4444';
@@ -1656,19 +2039,28 @@ function drawSpiderIsaac(ctx, runCycle, inAir, swinging) {
   ctx.fill();
   ctx.stroke();
 
+  ctx.restore(); // end torso lean
+
+  // Near (front) arm pumping dynamically in front of torso
+  drawSpideyArm(-9, -63, phase, true, false);
+
   ctx.restore();
 }
 
 /**
  * Daisy the Dog: Black Labrador sidekick wearing a superhero cape!
- * Renders custom `assets/sprites/daisy.png` with bounding animation, leap pitch,
- * and rooftop contact shadow (falling back to procedural vector art while loading).
+ * Animates all four galloping paws, wagging tail, and fluttering red cape
+ * via `assets/sprites/daisy_rig.png` (falling back to `daisy.png` / vector art).
  */
 export function drawDaisySprite(ctx, x, y, runCycle, tailPhase, barking, inAir, vy = 0) {
+  const hasRig = Boolean(getReadySprite('daisyRig'));
   const spriteImg = getReadySprite('daisy');
-  if (spriteImg) {
+  if (hasRig || spriteImg) {
     const targetH = 68;
-    const targetW = targetH * (spriteImg.naturalWidth / spriteImg.naturalHeight);
+    const aspect = spriteImg
+      ? spriteImg.naturalWidth / spriteImg.naturalHeight
+      : RIG_META.daisy.srcW / RIG_META.daisy.srcH;
+    const targetW = targetH * aspect;
 
     ctx.save();
     ctx.translate(x, y);
@@ -1681,26 +2073,50 @@ export function drawDaisySprite(ctx, x, y, runCycle, tailPhase, barking, inAir, 
       ctx.fill();
     }
 
+    const DEG = Math.PI / 180;
+    const phase = runCycle * 1.1;
+    const s = Math.sin(phase);
+    const c = Math.cos(phase);
+    const tailWag = Math.sin(tailPhase * 1.1);
+    const capeFlutter = Math.cos(tailPhase * 0.85);
+
     let bobY = 0;
     let sx = 1;
     let sy = 1;
     let tilt = 0;
+    let angles;
 
     if (inAir) {
-      tilt = Math.max(-0.24, Math.min(0.18, vy * 0.00028));
+      tilt = Math.max(-0.22, Math.min(0.18, vy * 0.00026));
       sx = 1.05;
       sy = 0.96;
+      angles = {
+        backLegNear: 16 * DEG,
+        backLegFar: 12 * DEG,
+        frontLegNear: -16 * DEG,
+        frontLegFar: -12 * DEG,
+        tail: tailWag * 14 * DEG,
+        cape: (-8 + capeFlutter * 10) * DEG,
+        body: 0,
+      };
     } else {
-      const gallop = Math.sin(runCycle * 0.9);
-      bobY = -Math.abs(gallop) * 7.5;
-      const bounceWave = Math.cos(runCycle * 1.8);
-      sx = 1 + bounceWave * 0.05;
-      sy = 1 - bounceWave * 0.05;
-      tilt = gallop * 0.085;
+      bobY = -Math.abs(c) * 7;
+      const bounceWave = Math.cos(phase * 2);
+      sx = 1 + bounceWave * 0.045;
+      sy = 1 - bounceWave * 0.045;
+      tilt = s * 0.065;
+      angles = {
+        backLegNear: s * 17 * DEG,
+        backLegFar: (-s * 16 + 4) * DEG,
+        frontLegNear: -s * 17 * DEG,
+        frontLegFar: (s * 16 - 4) * DEG,
+        tail: tailWag * 18 * DEG,
+        cape: capeFlutter * 10 * DEG,
+        body: s * 3 * DEG,
+      };
     }
 
     if (barking) {
-      // Excited joyful hop-pop when barking!
       const barkPulse = Math.abs(Math.sin(tailPhase * 1.1));
       bobY -= barkPulse * 5;
       sx *= 1 + barkPulse * 0.05;
@@ -1711,7 +2127,10 @@ export function drawDaisySprite(ctx, x, y, runCycle, tailPhase, barking, inAir, 
     ctx.translate(0, bobY + 2);
     ctx.rotate(tilt);
     ctx.scale(sx, sy);
-    ctx.drawImage(spriteImg, -targetW * 0.5, -targetH, targetW, targetH);
+
+    if (!drawArticulatedRig(ctx, 'daisy', targetH, angles) && spriteImg) {
+      ctx.drawImage(spriteImg, -targetW * 0.5, -targetH, targetW, targetH);
+    }
 
     ctx.restore();
     return;
@@ -1965,14 +2384,26 @@ export function drawCharacterCardPreview(canvas, character, time) {
   ctx.ellipse(w * 0.5, h - 18, 62 * shadowScale, 12 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  const hasRig = Boolean(getReadySprite(character === 'isaac' ? 'isaacRig' : 'xavierRig'));
   const spriteImg = getReadySprite(character);
-  if (spriteImg) {
+  if (hasRig || spriteImg) {
     // Keep Isaac noticeably (~18%) taller than Xavier right on the cards too!
-    const targetH = character === 'isaac' ? 228 : 194;
-    const targetW = targetH * (spriteImg.naturalWidth / spriteImg.naturalHeight);
+    const targetH = character === 'isaac' ? 226 : 192;
     const sx = 1 + Math.cos((time * 3.4 + phaseOffset) * 2) * 0.03;
     const sy = 1 - Math.cos((time * 3.4 + phaseOffset) * 2) * 0.03;
     const tilt = wave * 0.035;
+
+    const DEG = Math.PI / 180;
+    const s = Math.sin(time * 6.5 + phaseOffset);
+    const t = (1 - s) * 0.5;
+    const isIsaac = character === 'isaac';
+    const angles = {
+      backLeg: -t * 42 * DEG,
+      frontLeg: t * 38 * DEG,
+      backArm: -t * (isIsaac ? 38 : 34) * DEG,
+      frontArm: t * (isIsaac ? 34 : 38) * DEG,
+      body: s * 2.5 * DEG,
+    };
 
     ctx.save();
     ctx.translate(w * 0.5, h - 18 - bounce);
@@ -1985,7 +2416,10 @@ export function drawCharacterCardPreview(canvas, character, time) {
     ctx.shadowOffsetX = 6;
     ctx.shadowOffsetY = 7;
 
-    ctx.drawImage(spriteImg, -targetW * 0.5, -targetH, targetW, targetH);
+    if (!drawArticulatedRig(ctx, character, targetH, angles) && spriteImg) {
+      const targetW = targetH * (spriteImg.naturalWidth / spriteImg.naturalHeight);
+      ctx.drawImage(spriteImg, -targetW * 0.5, -targetH, targetW, targetH);
+    }
     ctx.restore();
     return;
   }

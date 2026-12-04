@@ -57,15 +57,15 @@ export class Player {
 
   get width() {
     if (this.character === 'xavier') {
-      return this.hasSuit ? 64 : 58;
+      return this.hasSuit ? 72 : 58;
     }
     return this.hasSuit ? 64 : 66;
   }
 
   get height() {
     if (this.character === 'xavier') {
-      // Venom-Xavier is heroically larger than 4yo Xavier (96px sprite)
-      return this.hasSuit ? 108 : 96;
+      // Powerful hulking Venom-Xavier is significantly larger than 4yo Xavier (96px sprite)
+      return this.hasSuit ? 116 : 96;
     }
     // 7yo Isaac is ~18.75% taller than Xavier (114px sprite)
     return this.hasSuit ? 118 : 114;
