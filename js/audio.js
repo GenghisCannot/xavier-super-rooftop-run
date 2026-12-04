@@ -276,12 +276,15 @@ class SoundEngine {
   playSelect(character) {
     this.unlock();
     const eventKey = character === 'xavier' ? 'selectXavier' : 'selectIsaac';
-    this.playVoiceEvent(eventKey);
+    if (character !== 'kaia') {
+      this.playVoiceEvent(eventKey);
+    }
 
-    // Cheerful hero pop chord
-    this._tone('triangle', 330, 520, 0.12, 0.26, 0);
-    this._tone('sine', 523.25, 659.25, 0.16, 0.22, 0.07);
-    this._tone('triangle', 783.99, 1046.5, 0.22, 0.24, 0.13);
+    // Cheerful hero pop chord (extra bright sparkle pitch for Kaia!)
+    const mul = character === 'kaia' ? 1.18 : 1;
+    this._tone('triangle', 330 * mul, 520 * mul, 0.12, 0.26, 0);
+    this._tone('sine', 523.25 * mul, 659.25 * mul, 0.16, 0.22, 0.07);
+    this._tone('triangle', 783.99 * mul, 1046.5 * mul, 0.22, 0.24, 0.13);
   }
 
   playJump() {
@@ -291,10 +294,11 @@ class SoundEngine {
   }
 
   playDoubleJump(character, hasSuit) {
-    if (hasSuit && character === 'isaac') {
-      // Iconic Spider-Man web "THWIP!"
-      this._noise('bandpass', 2600, 950, 5.5, 0.13, 0.36, 0);
-      this._tone('triangle', 620, 1480, 0.1, 0.18, 0.01);
+    if (hasSuit && (character === 'isaac' || character === 'kaia')) {
+      // Iconic web-sling "THWIP!" (brighter sparkle pitch for Super Kaia!)
+      const pitch = character === 'kaia' ? 1.15 : 1;
+      this._noise('bandpass', 2600 * pitch, 950 * pitch, 5.5, 0.13, 0.36, 0);
+      this._tone('triangle', 620 * pitch, 1480 * pitch, 0.1, 0.18, 0.01);
       return;
     }
 
@@ -306,7 +310,7 @@ class SoundEngine {
       return;
     }
 
-    // Boy form playful mid-air flip pop
+    // Playful mid-air flip pop
     this._tone('sine', 380, 820, 0.15, 0.24, 0);
     this._tone('triangle', 520, 960, 0.11, 0.16, 0.03);
   }
@@ -324,11 +328,12 @@ class SoundEngine {
       this._tone('triangle', 261.6, 523.2, 0.22, 0.22, 0.14);
       this._tone('triangle', 392.0, 784.0, 0.28, 0.22, 0.24);
     } else {
-      // Spider-Isaac energetic web zing + bright hero fanfare
-      this._noise('bandpass', 2400, 1100, 5.0, 0.14, 0.26, 0);
+      // Spider-Issac / Super-Kaia energetic web zing + bright hero fanfare
+      const mul = character === 'kaia' ? 1.12 : 1;
+      this._noise('bandpass', 2400 * mul, 1100 * mul, 5.0, 0.14, 0.26, 0);
       const notes = [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((n, idx) => {
-        this._tone('triangle', n, n * 1.03, 0.16, 0.22, idx * 0.065);
+        this._tone('triangle', n * mul, n * mul * 1.03, 0.16, 0.22, idx * 0.065);
       });
     }
   }

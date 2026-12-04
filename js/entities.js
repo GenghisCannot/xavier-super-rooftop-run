@@ -149,12 +149,14 @@ export class Player {
 
   get width() {
     if (this.ridingDaisy) return 96;
+    if (this.character === 'kaia') return 52;
     return this.character === 'xavier' ? 58 : 66;
   }
 
   get height() {
     if (this.ridingDaisy) return 124;
-    // Exact child sprite height with no scale change when wearing Venom/Spider-Man suit
+    // Exact child sprite height with no scale change: Kaia (1.5yo) < Xavier (4yo) < Issac (7yo)
+    if (this.character === 'kaia') return 82;
     return this.character === 'xavier' ? 96 : 114;
   }
 
@@ -283,6 +285,9 @@ export class Player {
         if (this.character === 'xavier') {
           spawnSymbioteBurst(particles, this.x, this.y - this.height * 0.5, 14);
           popups.push(new ComicPopup(this.x + 42, this.y - this.height - 54, 'SWING!', '#18181b', '#ffffff'));
+        } else if (this.character === 'kaia') {
+          spawnWebBurst(particles, this.x, this.y - this.height * 0.5, 14);
+          popups.push(new ComicPopup(this.x + 42, this.y - this.height - 54, 'THWIP!', '#ec4899', '#ffffff'));
         } else {
           spawnWebBurst(particles, this.x, this.y - this.height * 0.5, 14);
           popups.push(new ComicPopup(this.x + 42, this.y - this.height - 54, 'THWIP!', '#ef4444', '#ffffff'));
@@ -423,8 +428,23 @@ export class Player {
             'goo'
           )
         );
+      } else if (this.character === 'kaia') {
+        // Super-Kaia pink/teal/white Ghost-Spider web sparkles!
+        const r = Math.random();
+        particles.push(
+          new Particle(
+            this.x - 16,
+            this.y - this.height * 0.5 + (Math.random() - 0.5) * 30,
+            -110 - Math.random() * 55,
+            (Math.random() - 0.5) * 50,
+            r < 0.35 ? '#ec4899' : r < 0.65 ? '#22d3ee' : '#ffffff',
+            4 + Math.random() * 4,
+            0.42,
+            'web'
+          )
+        );
       } else {
-        // Spider-Isaac crisp white web sparkles
+        // Spider-Issac crisp white web sparkles
         particles.push(
           new Particle(
             this.x - 16,
@@ -443,7 +463,8 @@ export class Player {
 }
 
 export class Daisy {
-  constructor(playerX, groundY) {
+  constructor(playerX, groundY, dogType = 'daisy') {
+    this.dogType = dogType === 'winston' ? 'winston' : 'daisy';
     this.x = playerX - 98;
     this.targetOffsetX = -96;
     this.y = groundY;

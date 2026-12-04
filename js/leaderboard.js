@@ -53,17 +53,19 @@ export function recordHighScore(score) {
 }
 
 export function saveLeaderboardEntry({ name, score, level, character }) {
+  const defaultName =
+    character === 'isaac' ? 'Issac' : character === 'kaia' ? 'Kaia' : 'Xavier';
   const cleanName = String(name || '')
     .trim()
     .replace(/\s+/g, ' ')
-    .slice(0, 16) || (character === 'isaac' ? 'Issac' : 'Xavier');
+    .slice(0, 16) || defaultName;
 
   const entry = {
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     name: cleanName,
     score: Math.max(0, Math.round(Number(score) || 0)),
     level: Math.max(1, Math.round(Number(level) || 1)),
-    character: character === 'isaac' ? 'isaac' : 'xavier',
+    character: character === 'isaac' ? 'isaac' : character === 'kaia' ? 'kaia' : 'xavier',
     timestamp: Date.now(),
   };
 

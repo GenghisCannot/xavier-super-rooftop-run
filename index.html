@@ -32,7 +32,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/style.css?v=9" />
+  <link rel="stylesheet" href="css/style.css?v=10" />
 </head>
 <body>
   <main id="gameRoot" class="game-root">
@@ -132,12 +132,12 @@
           <div class="party-bar-shine"></div>
         </div>
         <div id="partyBlastPill" class="party-blast-pill hidden">BIRTHDAY BLAST!</div>
-        <!-- Super Daisy 30-Second Flight Countdown Pill -->
-        <div id="daisyRidePill" class="daisy-ride-pill hidden" aria-label="Super Daisy Flight Timer">
+        <!-- Super Daisy / Super Winston 30-Second Flight Countdown Pill -->
+        <div id="daisyRidePill" class="daisy-ride-pill hidden" aria-label="Super Dog Flight Timer">
           <svg viewBox="0 0 44 24" width="28" height="16" aria-hidden="true">
             <path d="M9 8a5 5 0 1 1 2 8h22a5 5 0 1 1 2-8 5 5 0 1 1-2-4H11a5 5 0 1 1-2 4z" fill="#fef9c3" stroke="#1a1a2e" stroke-width="2.6" stroke-linejoin="round"/>
           </svg>
-          <span>SUPER DAISY</span>
+          <span id="daisyRideLabel">SUPER DAISY</span>
           <strong id="daisyRideTime">30s</strong>
         </div>
       </div>
@@ -204,7 +204,7 @@
         <h1 class="game-title">XAVIER'S SUPER ROOFTOP RUN</h1>
       </header>
 
-      <!-- Two Giant Tappable Character Cards -->
+      <!-- Three Giant Tappable Character Cards -->
       <div class="character-cards" role="group" aria-label="Character Selection">
         <!-- Xavier Card -->
         <button
@@ -231,7 +231,7 @@
           </div>
         </button>
 
-        <!-- Isaac Card -->
+        <!-- Issac Card -->
         <button
           id="cardIsaac"
           class="char-card char-card-isaac"
@@ -248,6 +248,31 @@
           </div>
           <div class="char-card-footer">
             <span class="char-name">ISSAC</span>
+            <span class="play-pill" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22">
+                <path d="M6 4l14 8-14 8z" fill="#ffffff" stroke="#1a1a2e" stroke-width="2" stroke-linejoin="round"/>
+              </svg>
+            </span>
+          </div>
+        </button>
+
+        <!-- Kaia Card (with Winston the French Bulldog!) -->
+        <button
+          id="cardKaia"
+          class="char-card char-card-kaia"
+          type="button"
+          data-character="kaia"
+          aria-label="Play as Kaia with Winston the French Bulldog"
+        >
+          <div class="card-burst-bg"></div>
+          <div class="hero-emblem-badge badge-kaia" title="Super Kaia Power-Up">
+            <canvas id="badgeKaiaCanvas" width="76" height="76"></canvas>
+          </div>
+          <div class="char-stage">
+            <canvas id="previewKaiaCanvas" width="320" height="280"></canvas>
+          </div>
+          <div class="char-card-footer">
+            <span class="char-name">KAIA</span>
             <span class="play-pill" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="22" height="22">
                 <path d="M6 4l14 8-14 8z" fill="#ffffff" stroke="#1a1a2e" stroke-width="2" stroke-linejoin="round"/>
@@ -297,7 +322,9 @@
           <div class="quick-name-chips" aria-label="Quick name buttons">
             <button type="button" class="name-chip" data-name="Xavier">XAVIER</button>
             <button type="button" class="name-chip" data-name="Issac">ISSAC</button>
+            <button type="button" class="name-chip" data-name="Kaia">KAIA</button>
             <button type="button" class="name-chip" data-name="Daisy">DAISY</button>
+            <button type="button" class="name-chip" data-name="Winston">WINSTON</button>
           </div>
           <div class="name-input-row">
             <input
@@ -346,6 +373,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/main.js?v=9"></script>
+  <script type="module" src="js/main.js?v=10"></script>
 </body>
 </html>

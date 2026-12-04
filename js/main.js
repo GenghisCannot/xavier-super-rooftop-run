@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=9';
+import { soundEngine } from './audio.js?v=10';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,18 +22,18 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=9';
+} from './entities.js?v=10';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=9';
+} from './renderer.js?v=10';
 import {
   loadLeaderboard,
   recordHighScore,
   saveLeaderboardEntry,
-} from './leaderboard.js?v=9';
+} from './leaderboard.js?v=10';
 
 const BASE_SPEED = 335;
 const PARTY_DURATION = 6.0;
@@ -50,10 +50,13 @@ class SuperRooftopGame {
     this.hudOverlay = document.getElementById('hudOverlay');
     this.cardXavier = document.getElementById('cardXavier');
     this.cardIsaac = document.getElementById('cardIsaac');
+    this.cardKaia = document.getElementById('cardKaia');
     this.previewXavierCanvas = document.getElementById('previewXavierCanvas');
     this.previewIsaacCanvas = document.getElementById('previewIsaacCanvas');
+    this.previewKaiaCanvas = document.getElementById('previewKaiaCanvas');
     this.badgeVenomCanvas = document.getElementById('badgeVenomCanvas');
     this.badgeSpiderCanvas = document.getElementById('badgeSpiderCanvas');
+    this.badgeKaiaCanvas = document.getElementById('badgeKaiaCanvas');
     this.heartsPill = document.getElementById('heartsPill');
     this.heartIcons = this.heartsPill
       ? Array.from(this.heartsPill.querySelectorAll('.heart-icon'))
@@ -74,6 +77,7 @@ class SuperRooftopGame {
     this.partyBarFill = document.getElementById('partyBarFill');
     this.partyBlastPill = document.getElementById('partyBlastPill');
     this.daisyRidePill = document.getElementById('daisyRidePill');
+    this.daisyRideLabel = document.getElementById('daisyRideLabel');
     this.daisyRideTimeEl = document.getElementById('daisyRideTime');
 
     // Level Complete, Game Over & Family Leaderboard UI
@@ -254,6 +258,9 @@ class SuperRooftopGame {
 
     this.cardXavier.addEventListener('click', () => pickCharacter('xavier'));
     this.cardIsaac.addEventListener('click', () => pickCharacter('isaac'));
+    if (this.cardKaia) {
+      this.cardKaia.addEventListener('click', () => pickCharacter('kaia'));
+    }
 
     // Top-corner HUD buttons (stop propagation so tapping them never triggers a jump)
     this.btnHome.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -432,7 +439,9 @@ class SuperRooftopGame {
       : this.player.hasSuit
         ? this.player.character === 'xavier'
           ? '#38bdf8'
-          : '#ef4444'
+          : this.player.character === 'kaia'
+            ? '#ec4899'
+            : '#ef4444'
         : '#facc15';
     this.tapRipples.push(new TapRipple(rippleX, rippleY, rippleColor));
 
@@ -480,8 +489,24 @@ class SuperRooftopGame {
     this.daisy = null;
   }
 
+  _getHeroDisplayName(upper = false) {
+    const name =
+      this.selectedCharacter === 'isaac'
+        ? 'Issac'
+        : this.selectedCharacter === 'kaia'
+          ? 'Kaia'
+          : 'Xavier';
+    return upper ? name.toUpperCase() : name;
+  }
+
+  _getDogName(upper = false) {
+    const name = this.selectedCharacter === 'kaia' ? 'Winston' : 'Daisy';
+    return upper ? name.toUpperCase() : name;
+  }
+
   startGame(character) {
-    this.selectedCharacter = character === 'isaac' ? 'isaac' : 'xavier';
+    this.selectedCharacter =
+      character === 'isaac' ? 'isaac' : character === 'kaia' ? 'kaia' : 'xavier';
     this.startLevel(1, { keepScore: false, keepSuit: false });
   }
 
@@ -510,7 +535,7 @@ class SuperRooftopGame {
     this.isFlyUpKeyHeld = false;
     this.isFlyDownKeyHeld = false;
 
-    // Build welcoming starter world tuned to the current level's difficulty!
+    // Build starter world tuned to the current level's difficulty!
     const { rooftops, collectibles, powerUps, hazards, goals } = this.spawner.createInitialWorld(
       this.worldWidth,
       this.groundBaseY,
@@ -527,22 +552,21 @@ class SuperRooftopGame {
     this.tapRipples = [];
     this.popups = [];
 
-    // Spawn hero + Daisy the Dog!
+    // Spawn hero + dog sidekick (Winston the French Bulldog for Kaia; Daisy for Xavier & Issac!)
     this.player = new Player(this.selectedCharacter, this.groundBaseY);
     this.player.x = Math.min(265, Math.max(155, this.worldWidth * 0.24));
     this.player.hasSuit = Boolean(keepSuit);
     if (prevHearts !== null) {
       this.player.hearts = Math.max(1, Math.min(this.player.maxHearts, prevHearts));
     }
-    this.daisy = new Daisy(this.player.x, this.groundBaseY);
+    const dogType = this.selectedCharacter === 'kaia' ? 'winston' : 'daisy';
+    this.daisy = new Daisy(this.player.x, this.groundBaseY, dogType);
 
     // Friendly celebration burst announcing the level!
     spawnStarBurst(this.particles, this.player.x, this.player.y - 50, 14, '#facc15');
     const banner =
       this.level === 1
-        ? this.selectedCharacter === 'xavier'
-          ? 'GO XAVIER!'
-          : 'GO ISSAC!'
+        ? `GO ${this._getHeroDisplayName(true)}!`
         : `LEVEL ${this.level}: ${this.levelConfig.name}!`;
     this.popups.push(
       new ComicPopup(this.player.x + 80, this.player.y - 120, banner, '#facc15', '#1a1a2e')
@@ -586,7 +610,7 @@ class SuperRooftopGame {
     this.completeBonusValue.textContent = `+${bonus}`;
 
     this.nameEntryForm.classList.remove('hidden');
-    this.playerNameInput.value = this.selectedCharacter === 'isaac' ? 'Issac' : 'Xavier';
+    this.playerNameInput.value = this._getHeroDisplayName(false);
     this.btnSaveScore.disabled = false;
     this.btnSaveScore.textContent = 'SAVE SCORE';
     this.saveFeedback.classList.add('hidden');
@@ -617,7 +641,7 @@ class SuperRooftopGame {
     soundEngine.playRunOver();
     spawnStarBurst(this.particles, this.player.x, Math.min(this.player.y - 50, this.worldHeight - 80), 18, '#facc15');
 
-    const heroName = this.selectedCharacter === 'isaac' ? 'ISSAC' : 'XAVIER';
+    const heroName = this._getHeroDisplayName(true);
     this.completeTitle.textContent = 'GAME OVER!';
     this.completeSubtitle.textContent =
       reason === 'fall'
@@ -631,7 +655,7 @@ class SuperRooftopGame {
     this.completeBonusValue.textContent = String(highScore);
 
     this.nameEntryForm.classList.remove('hidden');
-    this.playerNameInput.value = this.selectedCharacter === 'isaac' ? 'Issac' : 'Xavier';
+    this.playerNameInput.value = this._getHeroDisplayName(false);
     this.btnSaveScore.disabled = false;
     this.btnSaveScore.textContent = 'SAVE SCORE';
     this.saveFeedback.classList.add('hidden');
@@ -682,7 +706,9 @@ class SuperRooftopGame {
 
       const metaEl = document.createElement('span');
       metaEl.className = 'lb-meta';
-      metaEl.textContent = `${entry.character === 'isaac' ? 'Spider' : 'Venom'} · LVL ${entry.level}`;
+      const suitTag =
+        entry.character === 'isaac' ? 'Spider' : entry.character === 'kaia' ? 'Super' : 'Venom';
+      metaEl.textContent = `${suitTag} · LVL ${entry.level}`;
 
       const scoreEl = document.createElement('span');
       scoreEl.className = 'lb-score';
@@ -756,11 +782,12 @@ class SuperRooftopGame {
       this.score += alreadyRiding ? 10 : 8;
       soundEngine.playDaisyFlightStart();
       spawnStarBurst(this.particles, this.player.x, this.player.y - 55, 24, '#facc15');
+      const dogUpper = this._getDogName(true);
       this.popups.push(
         new ComicPopup(
           this.player.x + 36,
           this.player.y - 125,
-          alreadyRiding ? 'SUPER DAISY +30s!' : 'FLY DAISY! 30s',
+          alreadyRiding ? `SUPER ${dogUpper} +30s!` : `FLY ${dogUpper}! 30s`,
           '#facc15',
           '#1a1a2e'
         )
@@ -787,6 +814,11 @@ class SuperRooftopGame {
       this.popups.push(
         new ComicPopup(this.player.x + 30, this.player.y - 120, 'VENOM XAVIER!', '#18181b', '#ffffff')
       );
+    } else if (this.player.character === 'kaia') {
+      spawnWebBurst(this.particles, this.player.x, this.player.y - 45, 28);
+      this.popups.push(
+        new ComicPopup(this.player.x + 30, this.player.y - 115, 'SUPER KAIA!', '#ec4899', '#ffffff')
+      );
     } else {
       spawnWebBurst(this.particles, this.player.x, this.player.y - 55, 28);
       this.popups.push(
@@ -794,7 +826,7 @@ class SuperRooftopGame {
       );
     }
 
-    // Daisy barks happily during transformations!
+    // Dog sidekick (Daisy or Winston) barks happily during transformations!
     if (this.daisy && !this.player.ridingDaisy) {
       this.daisy.bark(soundEngine, this.popups, 'WOOF!');
     }
@@ -807,7 +839,7 @@ class SuperRooftopGame {
   }
 
   _handleHazardHit(hazard) {
-    // During Birthday Blast or Super Daisy Flight, playfully bonk hazards away into stars!
+    // During Birthday Blast or Super Dog Flight, playfully bonk hazards away into stars!
     if (this.partyActive || this.player.ridingDaisy) {
       hazard.knockAway();
       this.score += 2;
@@ -831,7 +863,7 @@ class SuperRooftopGame {
     hazard.knockAway();
 
     if (this.player.hasSuit) {
-      // Super Mario-style suit loss: knocks suit off back to regular boy + 2.5s flashing invuln!
+      // Super Mario-style suit loss: knocks suit off back to regular kid + 2.5s flashing invuln!
       this.player.hasSuit = false;
       this.player.invulnTimer = 2.5;
       this.player.vy = -420;
@@ -844,6 +876,9 @@ class SuperRooftopGame {
       if (this.player.character === 'xavier') {
         spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 45, 30);
         this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 100, 'SPLAT!', '#18181b', '#ffffff'));
+      } else if (this.player.character === 'kaia') {
+        spawnWebBurst(this.particles, this.player.x, this.player.y - 45, 30);
+        this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 95, 'POOF!', '#ec4899', '#ffffff'));
       } else {
         spawnWebBurst(this.particles, this.player.x, this.player.y - 50, 30);
         this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 100, 'POOF!', '#ef4444', '#ffffff'));
@@ -991,8 +1026,10 @@ class SuperRooftopGame {
     // Animate the live character cards & superhero emblem badges!
     drawCharacterCardPreview(this.previewXavierCanvas, 'xavier', this.time);
     drawCharacterCardPreview(this.previewIsaacCanvas, 'isaac', this.time);
+    drawCharacterCardPreview(this.previewKaiaCanvas, 'kaia', this.time);
     drawBadgeCanvas(this.badgeVenomCanvas, 'venom', this.time);
     drawBadgeCanvas(this.badgeSpiderCanvas, 'spider', this.time);
+    drawBadgeCanvas(this.badgeKaiaCanvas, 'ghost', this.time);
   }
 
   _updateGameplay(dt) {
@@ -1016,7 +1053,7 @@ class SuperRooftopGame {
       this.spawner.boneCooldown = Math.max(0, this.spawner.boneCooldown - dt);
     }
 
-    // Update 30-second Super Daisy flight timer!
+    // Update 30-second Super Daisy / Super Winston flight timer!
     if (this.player.ridingDaisy) {
       this.player.daisyRideTimer -= dt;
       if (this.player.daisyRideTimer <= 0) {
@@ -1031,7 +1068,8 @@ class SuperRooftopGame {
         }
         soundEngine.playDaisyFlightEnd();
         spawnStarBurst(this.particles, this.player.x, this.player.y - 45, 16, '#facc15');
-        this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 105, 'GOOD GIRL DAISY!', '#facc15', '#1a1a2e'));
+        const endMsg = this.selectedCharacter === 'kaia' ? 'GOOD BOY WINSTON!' : 'GOOD GIRL DAISY!';
+        this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 105, endMsg, '#facc15', '#1a1a2e'));
         this._updateHUD(true);
       }
     }
@@ -1245,6 +1283,9 @@ class SuperRooftopGame {
       const riding = this.player.ridingDaisy && this.player.daisyRideTimer > 0;
       this.daisyRidePill.classList.toggle('hidden', !riding);
       if (riding) {
+        if (this.daisyRideLabel) {
+          this.daisyRideLabel.textContent = `SUPER ${this._getDogName(true)}`;
+        }
         const secs = Math.max(1, Math.ceil(this.player.daisyRideTimer));
         this.daisyRideTimeEl.textContent = `${secs}s`;
         this.daisyRidePill.classList.toggle('ending', this.player.daisyRideTimer <= 4.0);
@@ -1255,7 +1296,9 @@ class SuperRooftopGame {
         const badgeType = this.player.hasSuit
           ? this.player.character === 'xavier'
             ? 'venom'
-            : 'spider'
+            : this.player.character === 'kaia'
+              ? 'ghost'
+              : 'spider'
           : this.player.character;
         drawBadgeCanvas(this.heroStatusCanvas, badgeType, this.time);
       }

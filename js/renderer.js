@@ -9,25 +9,35 @@
 const INK = '#1a1a2e';
 
 const SPRITE_PATHS = {
-  xavier: 'assets/sprites/xavier.png?v=7',
-  isaac: 'assets/sprites/isaac.png?v=7',
-  daisy: 'assets/sprites/daisy.png?v=7',
-  xavierRig: 'assets/sprites/xavier_rig.png?v=7',
-  isaacRig: 'assets/sprites/isaac_rig.png?v=7',
-  daisyRig: 'assets/sprites/daisy_rig.png?v=7',
-  xavierVenomRig: 'assets/sprites/xavier_venom_rig.png?v=7',
-  isaacSpiderRig: 'assets/sprites/isaac_spider_rig.png?v=7',
+  xavier: 'assets/sprites/xavier.png?v=10',
+  isaac: 'assets/sprites/isaac.png?v=10',
+  kaia: 'assets/sprites/kaia.png?v=10',
+  daisy: 'assets/sprites/daisy.png?v=10',
+  winston: 'assets/sprites/winston.png?v=10',
+  xavierRig: 'assets/sprites/xavier_rig.png?v=10',
+  isaacRig: 'assets/sprites/isaac_rig.png?v=10',
+  kaiaRig: 'assets/sprites/kaia_rig.png?v=10',
+  daisyRig: 'assets/sprites/daisy_rig.png?v=10',
+  winstonRig: 'assets/sprites/winston_rig.png?v=10',
+  xavierVenomRig: 'assets/sprites/xavier_venom_rig.png?v=10',
+  isaacSpiderRig: 'assets/sprites/isaac_spider_rig.png?v=10',
+  kaiaHeroRig: 'assets/sprites/kaia_hero_rig.png?v=10',
 };
 
 export const SPRITES = {
   xavier: { img: null, loaded: false, failed: false },
   isaac: { img: null, loaded: false, failed: false },
+  kaia: { img: null, loaded: false, failed: false },
   daisy: { img: null, loaded: false, failed: false },
+  winston: { img: null, loaded: false, failed: false },
   xavierRig: { img: null, loaded: false, failed: false },
   isaacRig: { img: null, loaded: false, failed: false },
+  kaiaRig: { img: null, loaded: false, failed: false },
   daisyRig: { img: null, loaded: false, failed: false },
+  winstonRig: { img: null, loaded: false, failed: false },
   xavierVenomRig: { img: null, loaded: false, failed: false },
   isaacSpiderRig: { img: null, loaded: false, failed: false },
+  kaiaHeroRig: { img: null, loaded: false, failed: false },
 };
 
 const XAVIER_RIG_PARTS = {
@@ -44,6 +54,14 @@ const ISAAC_RIG_PARTS = {
   backLeg:  { sx: 269, sy: 4, sw: 169, sh: 100, ox: 0,   oy: 362, px: 154, py: 370 },
   frontLeg: { sx: 442, sy: 4, sw: 109, sh: 184, ox: 229, oy: 328, px: 242, py: 352 },
   body:     { sx: 555, sy: 4, sw: 255, sh: 417, ox: 114, oy: 0,   px: 215, py: 260 },
+};
+
+const KAIA_RIG_PARTS = {
+  backArm:  { sx: 4,   sy: 4, sw: 147, sh: 144, ox: 0,   oy: 199, px: 124, py: 232 },
+  frontArm: { sx: 155, sy: 4, sw: 155, sh: 129, ox: 232, oy: 137, px: 254, py: 228 },
+  backLeg:  { sx: 314, sy: 4, sw: 139, sh: 124, ox: 20,  oy: 388, px: 128, py: 408 },
+  frontLeg: { sx: 457, sy: 4, sw: 116, sh: 142, ox: 178, oy: 309, px: 200, py: 346 },
+  body:     { sx: 577, sy: 4, sw: 201, sh: 421, ox: 85,  oy: 0,   px: 194, py: 260 },
 };
 
 const RIG_META = {
@@ -75,6 +93,20 @@ const RIG_META = {
     order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
     parts: ISAAC_RIG_PARTS,
   },
+  kaia: {
+    atlasKey: 'kaiaRig',
+    srcW: 387,
+    srcH: 512,
+    order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
+    parts: KAIA_RIG_PARTS,
+  },
+  kaiaHero: {
+    atlasKey: 'kaiaHeroRig',
+    srcW: 387,
+    srcH: 512,
+    order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
+    parts: KAIA_RIG_PARTS,
+  },
   daisy: {
     atlasKey: 'daisyRig',
     srcW: 601,
@@ -88,6 +120,20 @@ const RIG_META = {
       frontLegFar:  { sx: 701,  sy: 4, sw: 159, sh: 109, ox: 442, oy: 334, px: 474, py: 378 },
       frontLegNear: { sx: 864,  sy: 4, sw: 148, sh: 142, ox: 370, oy: 370, px: 404, py: 404 },
       body:         { sx: 1016, sy: 4, sw: 522, sh: 451, ox: 64,  oy: 0,   px: 320, py: 280 },
+    },
+  },
+  winston: {
+    atlasKey: 'winstonRig',
+    srcW: 625,
+    srcH: 512,
+    order: ['cape', 'backLegFar', 'frontLegFar', 'backLegNear', 'frontLegNear', 'body'],
+    parts: {
+      cape:         { sx: 4,   sy: 4, sw: 272, sh: 114, ox: 94,  oy: 114, px: 356, py: 192 },
+      backLegNear:  { sx: 280, sy: 4, sw: 133, sh: 152, ox: 0,   oy: 360, px: 108, py: 384 },
+      backLegFar:   { sx: 417, sy: 4, sw: 169, sh: 121, ox: 118, oy: 386, px: 198, py: 408 },
+      frontLegFar:  { sx: 590, sy: 4, sw: 168, sh: 96,  ox: 457, oy: 343, px: 482, py: 378 },
+      frontLegNear: { sx: 762, sy: 4, sw: 189, sh: 146, ox: 346, oy: 366, px: 406, py: 390 },
+      body:         { sx: 955, sy: 4, sw: 520, sh: 427, ox: 88,  oy: 0,   px: 320, py: 280 },
     },
   },
 };
@@ -254,7 +300,7 @@ export class GameRenderer {
       this._drawSwingLine(ctx, player, time);
     }
 
-    // 9. Daisy the Dog Sidekick (drawn separately unless player is riding Super Daisy!)
+    // 9. Daisy / Winston the Dog Sidekick (drawn separately unless player is riding them!)
     if (daisy && !(player && player.ridingDaisy)) {
       drawDaisySprite(
         ctx,
@@ -264,7 +310,8 @@ export class GameRenderer {
         daisy.tailPhase,
         daisy.barkTimer > 0,
         !daisy.grounded,
-        daisy.vy
+        daisy.vy,
+        daisy.dogType
       );
     }
 
@@ -1228,9 +1275,12 @@ export class GameRenderer {
     // Radiant superhero aura ring
     ctx.save();
     ctx.rotate(time * 2.2);
-    ctx.fillStyle = pu.character === 'xavier'
-      ? 'rgba(56, 189, 248, 0.35)'
-      : 'rgba(250, 204, 21, 0.42)';
+    ctx.fillStyle =
+      pu.character === 'xavier'
+        ? 'rgba(56, 189, 248, 0.35)'
+        : pu.character === 'kaia'
+          ? 'rgba(244, 114, 182, 0.44)'
+          : 'rgba(250, 204, 21, 0.42)';
     drawStarShape(ctx, 0, 0, 8, 42 * pulse, 28 * pulse);
     ctx.fill();
     ctx.restore();
@@ -1238,6 +1288,8 @@ export class GameRenderer {
     ctx.scale(pulse, pulse);
     if (pu.character === 'xavier') {
       drawVenomIcon(ctx, 0, 0, 26, time);
+    } else if (pu.character === 'kaia') {
+      drawGhostSpiderIcon(ctx, 0, 0, 26);
     } else {
       drawSpiderIcon(ctx, 0, 0, 26);
     }
@@ -1272,12 +1324,12 @@ export class GameRenderer {
         }
       }
     } else {
-      // Iconic crisp white Spider-Man web-sling line!
+      // Crisp white (Spider-Issac) or pink-shimmer (Super-Kaia) web-sling line!
       ctx.beginPath();
       ctx.moveTo(handX, handY);
       ctx.lineTo(ax, ay);
       ctx.lineWidth = 7;
-      ctx.strokeStyle = INK;
+      ctx.strokeStyle = player.character === 'kaia' ? '#ec4899' : INK;
       ctx.lineCap = 'round';
       ctx.stroke();
 
@@ -1446,11 +1498,12 @@ export class GameRenderer {
     });
     ctx.restore();
 
-    // 2. Draw SUPER FLYING DAISY in heroic stretched Superman flight pose!
+    // 2. Draw SUPER FLYING DAISY (or SUPER FLYING WINSTON for Kaia!) in heroic flight pose!
+    const dogKey = player.character === 'kaia' ? 'winston' : 'daisy';
     const DEG = Math.PI / 180;
     const capeWave = Math.sin(time * 18);
     const tailWag = Math.sin(time * 20);
-    const daisyH = 86;
+    const dogH = dogKey === 'winston' ? 80 : 86;
     const flightAngles = {
       backLegNear: 20 * DEG,
       backLegFar: 16 * DEG,
@@ -1463,13 +1516,13 @@ export class GameRenderer {
 
     ctx.save();
     ctx.scale(player.squashX, player.squashY);
-    if (!drawArticulatedRig(ctx, 'daisy', daisyH, flightAngles)) {
-      const daisyImg = getReadySprite('daisy');
-      if (daisyImg) {
-        const dw = daisyH * (daisyImg.naturalWidth / daisyImg.naturalHeight);
-        ctx.drawImage(daisyImg, -dw * 0.5, -daisyH, dw, daisyH);
+    if (!drawArticulatedRig(ctx, dogKey, dogH, flightAngles)) {
+      const dogImg = getReadySprite(dogKey);
+      if (dogImg) {
+        const dw = dogH * (dogImg.naturalWidth / dogImg.naturalHeight);
+        ctx.drawImage(dogImg, -dw * 0.5, -dogH, dw, dogH);
       } else {
-        drawDaisySprite(ctx, 0, 0, time * 8, time * 18, true, true, player.vy);
+        drawDaisySprite(ctx, 0, 0, time * 8, time * 18, true, true, player.vy, dogKey);
       }
     }
     ctx.restore();
@@ -1580,12 +1633,15 @@ export class GameRenderer {
 export function drawHeroCharacter(ctx, opts) {
   const { character, hasSuit, runCycle, inAir, swinging, time = 0, stumbling = false, vy = 0, riding = false } = opts;
 
-  // Exact child sprite heights — zero scale change when putting on Venom / Spider-Man suits!
-  const targetH = character === 'isaac' ? 114 : 96;
+  // Exact child sprite heights — zero scale change when putting on superhero suits!
+  // Kaia (1.5yo) = 82px < Xavier (4yo) = 96px < Issac (7yo) = 114px
+  const targetH = character === 'isaac' ? 114 : character === 'kaia' ? 82 : 96;
 
   if (hasSuit) {
-    const rigKey = character === 'isaac' ? 'isaacSpider' : 'xavierVenom';
-    const atlasKey = character === 'isaac' ? 'isaacSpiderRig' : 'xavierVenomRig';
+    const rigKey =
+      character === 'isaac' ? 'isaacSpider' : character === 'kaia' ? 'kaiaHero' : 'xavierVenom';
+    const atlasKey =
+      character === 'isaac' ? 'isaacSpiderRig' : character === 'kaia' ? 'kaiaHeroRig' : 'xavierVenomRig';
     if (getReadySprite(atlasKey)) {
       drawAnimatedBoySprite(
         ctx,
@@ -1615,8 +1671,10 @@ export function drawHeroCharacter(ctx, opts) {
     return;
   }
 
-  // Normal boy form: prefer articulated rig (moving arms & legs!), fallback to full PNG
-  const hasRig = Boolean(getReadySprite(character === 'isaac' ? 'isaacRig' : 'xavierRig'));
+  // Normal child form: prefer articulated rig (moving arms & legs!), fallback to full PNG
+  const rigAtlasKey =
+    character === 'isaac' ? 'isaacRig' : character === 'kaia' ? 'kaiaRig' : 'xavierRig';
+  const hasRig = Boolean(getReadySprite(rigAtlasKey));
   const spriteImg = getReadySprite(character);
   if (hasRig || spriteImg) {
     drawAnimatedBoySprite(ctx, character, spriteImg, targetH, runCycle, inAir, vy, stumbling, time, {
@@ -1628,10 +1686,10 @@ export function drawHeroCharacter(ctx, opts) {
   }
 
   // Safe fallback while PNG sprites finish loading
-  if (character === 'xavier') {
-    drawBoyXavier(ctx, runCycle, inAir, stumbling);
-  } else {
+  if (character === 'isaac') {
     drawBoyIsaac(ctx, runCycle, inAir, stumbling);
+  } else {
+    drawBoyXavier(ctx, runCycle, inAir, stumbling);
   }
 }
 
@@ -2498,14 +2556,17 @@ function drawSpiderIsaac(ctx, runCycle, inAir, swinging) {
  * Animates all four galloping paws, wagging tail, and fluttering red cape
  * via `assets/sprites/daisy_rig.png` (falling back to `daisy.png` / vector art).
  */
-export function drawDaisySprite(ctx, x, y, runCycle, tailPhase, barking, inAir, vy = 0) {
-  const hasRig = Boolean(getReadySprite('daisyRig'));
-  const spriteImg = getReadySprite('daisy');
+export function drawDaisySprite(ctx, x, y, runCycle, tailPhase, barking, inAir, vy = 0, dogType = 'daisy') {
+  const isWinston = dogType === 'winston';
+  const rigKey = isWinston ? 'winston' : 'daisy';
+  const rigAtlasKey = isWinston ? 'winstonRig' : 'daisyRig';
+  const hasRig = Boolean(getReadySprite(rigAtlasKey));
+  const spriteImg = getReadySprite(rigKey);
   if (hasRig || spriteImg) {
-    const targetH = 68;
+    const targetH = isWinston ? 64 : 68;
     const aspect = spriteImg
       ? spriteImg.naturalWidth / spriteImg.naturalHeight
-      : RIG_META.daisy.srcW / RIG_META.daisy.srcH;
+      : RIG_META[rigKey].srcW / RIG_META[rigKey].srcH;
     const targetW = targetH * aspect;
 
     ctx.save();
@@ -2574,7 +2635,7 @@ export function drawDaisySprite(ctx, x, y, runCycle, tailPhase, barking, inAir, 
     ctx.rotate(tilt);
     ctx.scale(sx, sy);
 
-    if (!drawArticulatedRig(ctx, 'daisy', targetH, angles) && spriteImg) {
+    if (!drawArticulatedRig(ctx, rigKey, targetH, angles) && spriteImg) {
       ctx.drawImage(spriteImg, -targetW * 0.5, -targetH, targetW, targetH);
     }
 
@@ -2878,10 +2939,71 @@ export function drawSpiderIcon(ctx, cx, cy, r) {
   ctx.restore();
 }
 
+/** Draws Kaia's White, Pink & Teal Ghost-Spider emblem icon (Power-Ups, Start Card badge & HUD) */
+export function drawGhostSpiderIcon(ctx, cx, cy, r) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // White & hot-pink medallion circle
+  const grad = ctx.createLinearGradient(-r, -r, r, r);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.65, '#fdf2f8');
+  grad.addColorStop(1, '#f472b6');
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = r * 0.12;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Delicate pink web lines
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(236, 72, 153, 0.52)';
+  ctx.lineWidth = Math.max(1.2, r * 0.055);
+  for (let i = 0; i < 8; i++) {
+    const a = (Math.PI * i) / 4;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Cute cyan-white lenses framed in bright hot-pink!
+  ctx.fillStyle = '#ecfeff';
+  ctx.strokeStyle = '#ec4899';
+  ctx.lineWidth = r * 0.14;
+
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.62, -r * 0.14);
+  ctx.quadraticCurveTo(-r * 0.2, -r * 0.34, -r * 0.1, r * 0.12);
+  ctx.quadraticCurveTo(-r * 0.42, r * 0.28, -r * 0.62, -r * 0.14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(r * 0.62, -r * 0.14);
+  ctx.quadraticCurveTo(r * 0.2, -r * 0.34, r * 0.1, r * 0.12);
+  ctx.quadraticCurveTo(r * 0.42, r * 0.28, r * 0.62, -r * 0.14);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 /**
  * Draws the live animated character portrait inside the Start Screen cards!
- * Uses xavier.png & isaac.png so the start screen matches the in-game look,
- * with Isaac ~18% taller than Xavier and bold comic-book energy.
+ * Uses xavier.png, isaac.png & kaia.png so the start screen matches the in-game look:
+ * Kaia (1.5yo, 164px) < Xavier (4yo, 192px) < Issac (7yo, 226px).
  */
 export function drawCharacterCardPreview(canvas, character, time) {
   if (!canvas) return;
@@ -2890,7 +3012,7 @@ export function drawCharacterCardPreview(canvas, character, time) {
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
-  const phaseOffset = character === 'isaac' ? 1.15 : 0;
+  const phaseOffset = character === 'isaac' ? 1.15 : character === 'kaia' ? 2.2 : 0;
   const wave = Math.sin(time * 3.4 + phaseOffset);
   const bounce = Math.abs(wave) * 11;
   const shadowScale = 1 - bounce * 0.015;
@@ -2901,11 +3023,13 @@ export function drawCharacterCardPreview(canvas, character, time) {
   ctx.ellipse(w * 0.5, h - 18, 62 * shadowScale, 12 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const hasRig = Boolean(getReadySprite(character === 'isaac' ? 'isaacRig' : 'xavierRig'));
+  const rigAtlasKey =
+    character === 'isaac' ? 'isaacRig' : character === 'kaia' ? 'kaiaRig' : 'xavierRig';
+  const hasRig = Boolean(getReadySprite(rigAtlasKey));
   const spriteImg = getReadySprite(character);
   if (hasRig || spriteImg) {
-    // Keep Isaac noticeably (~18%) taller than Xavier right on the cards too!
-    const targetH = character === 'isaac' ? 226 : 192;
+    // True relative kid heights right on the Start Cards: Kaia < Xavier < Issac!
+    const targetH = character === 'isaac' ? 226 : character === 'kaia' ? 164 : 192;
     const sx = 1 + Math.cos((time * 3.4 + phaseOffset) * 2) * 0.03;
     const sy = 1 - Math.cos((time * 3.4 + phaseOffset) * 2) * 0.03;
     const tilt = wave * 0.035;
@@ -2969,9 +3093,11 @@ export function drawBadgeCanvas(canvas, type, time = 0) {
     drawVenomIcon(ctx, w * 0.5, h * 0.5, r, time);
   } else if (type === 'spider') {
     drawSpiderIcon(ctx, w * 0.5, h * 0.5, r);
+  } else if (type === 'ghost') {
+    drawGhostSpiderIcon(ctx, w * 0.5, h * 0.5, r);
   } else {
-    // Boy badge (cheerful star face color)
-    ctx.fillStyle = type === 'xavier' ? '#22c55e' : '#3b82f6';
+    // Child badge (cheerful color + initial)
+    ctx.fillStyle = type === 'xavier' ? '#22c55e' : type === 'kaia' ? '#ec4899' : '#3b82f6';
     ctx.beginPath();
     ctx.arc(w * 0.5, h * 0.5, r * 1.15, 0, Math.PI * 2);
     ctx.fill();
@@ -2979,7 +3105,8 @@ export function drawBadgeCanvas(canvas, type, time = 0) {
     ctx.font = '700 22px Bangers, Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(type === 'xavier' ? 'X' : 'I', w * 0.5, h * 0.53);
+    const initial = type === 'xavier' ? 'X' : type === 'kaia' ? 'K' : 'I';
+    ctx.fillText(initial, w * 0.5, h * 0.53);
   }
 }
 
