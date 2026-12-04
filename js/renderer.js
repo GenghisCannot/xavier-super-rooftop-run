@@ -23,6 +23,8 @@ const SPRITE_PATHS = {
   isaacSpiderRig: 'assets/sprites/isaac_spider_rig.png?v=11',
   kaiaHeroRig: 'assets/sprites/kaia_hero_rig.png?v=11',
   grandma: 'assets/sprites/grandma.png?v=15',
+  grandpa: 'assets/sprites/grandpa.png?v=16',
+  grandpaHulk: 'assets/sprites/grandpa_hulk.png?v=16',
 };
 
 export const SPRITES = {
@@ -40,6 +42,8 @@ export const SPRITES = {
   isaacSpiderRig: { img: null, loaded: false, failed: false },
   kaiaHeroRig: { img: null, loaded: false, failed: false },
   grandma: { img: null, loaded: false, failed: false },
+  grandpa: { img: null, loaded: false, failed: false },
+  grandpaHulk: { img: null, loaded: false, failed: false },
 };
 
 const XAVIER_RIG_PARTS = {
@@ -981,6 +985,126 @@ export class GameRenderer {
     ctx.translate(hz.x, hz.y);
     if (hz.knockedAway) {
       ctx.rotate(hz.rot);
+    }
+
+    if (hz.type === 'grandpa') {
+      // Grandpa starts as Human Grandpa, then transforms into Green Hulk Grandpa yelling "GEMINI!"
+      const isHulk = hz.isHulk;
+      const stride = Math.sin(hz.phase * (isHulk ? 1.85 : 1.4));
+      const bobY = hz.knockedAway ? 0 : -Math.abs(stride) * (isHulk ? 8.5 : 6);
+      const tilt = hz.knockedAway ? 0 : stride * (isHulk ? 0.075 : 0.05);
+
+      // Elastic transformation swell + emerald gamma shockwave burst!
+      const tPop = hz.transformTimer > 0 ? Math.sin((hz.transformTimer / 0.6) * Math.PI) : 0;
+      const baseH = isHulk ? 148 : 122;
+      const targetH = baseH + tPop * 22;
+      const sx = hz.knockedAway ? 1 : 1 + Math.cos(hz.phase * 2.8) * 0.035 + tPop * 0.14;
+      const sy = hz.knockedAway ? 1 : 1 - Math.cos(hz.phase * 2.8) * 0.035 + tPop * 0.08;
+
+      // Rooftop contact shadow
+      if (!hz.knockedAway) {
+        ctx.save();
+        ctx.fillStyle = isHulk ? 'rgba(16, 185, 129, 0.34)' : 'rgba(6, 9, 18, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(0, 1, isHulk ? 38 : 30, 7.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Pulsing emerald gamma aura behind Hulk Grandpa + bright shockwave starburst during transform
+      if (isHulk && !hz.knockedAway) {
+        ctx.save();
+        const aura = ctx.createRadialGradient(0, -targetH * 0.5, 12, 0, -targetH * 0.5, 84);
+        aura.addColorStop(0, 'rgba(34, 197, 94, 0.38)');
+        aura.addColorStop(1, 'rgba(34, 197, 94, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, -targetH * 0.5, 84, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (hz.transformTimer > 0) {
+          ctx.globalAlpha = Math.min(1, hz.transformTimer * 1.8);
+          ctx.fillStyle = '#4ade80';
+          drawStarShape(ctx, 0, -targetH * 0.52, 10, 96 * (1 - hz.transformTimer * 0.45), 52);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Draw Human Grandpa or Green Hulk Grandpa sprite!
+      const spriteKey = isHulk ? 'grandpaHulk' : 'grandpa';
+      const grandpaImg = getReadySprite(spriteKey) || getReadySprite('grandpa');
+      ctx.save();
+      ctx.translate(0, bobY + 2);
+      ctx.rotate(tilt);
+      ctx.scale(sx, sy);
+      if (grandpaImg) {
+        const targetW = targetH * (grandpaImg.naturalWidth / grandpaImg.naturalHeight);
+        ctx.drawImage(grandpaImg, -targetW * 0.5, -targetH, targetW, targetH);
+      } else {
+        ctx.fillStyle = isHulk ? '#22c55e' : '#0d9488';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3;
+        roundRect(ctx, -22, -112, 44, 112, 14);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Comic Shout Bubble above Grandpa's head: "GEMINI!!" once Hulked out (or "WAIT FOR IT..." before!)
+      const bubbleY = -targetH - 26 + bobY * 0.45 + Math.sin(time * 6 + hz.phase) * 2.5;
+      const bubbleText = hz.knockedAway ? 'WHOA GEMINI!' : isHulk ? 'GEMINI!!' : 'HEY KIDS...';
+      ctx.save();
+      ctx.translate(0, bubbleY);
+
+      ctx.font = isHulk
+        ? 'italic 900 22px "Barlow Condensed", Impact, sans-serif'
+        : 'italic 800 17px "Barlow Condensed", Impact, sans-serif';
+      const labelW = ctx.measureText(bubbleText).width;
+      const bw = Math.max(isHulk ? 112 : 96, labelW + 34);
+      const bh = isHulk ? 33 : 27;
+
+      // Drop shadow
+      ctx.fillStyle = 'rgba(4, 7, 14, 0.6)';
+      roundRect(ctx, -bw * 0.5 + 3, -bh * 0.5 + 3, bw, bh, 9);
+      ctx.fill();
+
+      // Bubble fill (bright gamma green when Hulk Grandpa roars "GEMINI!!", crisp cream when human)
+      ctx.fillStyle = isHulk ? '#22c55e' : '#ecfeff';
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 2.8;
+      roundRect(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pointer tail aimed down at Grandpa
+      ctx.fillStyle = isHulk ? '#22c55e' : '#ecfeff';
+      ctx.beginPath();
+      ctx.moveTo(-7, bh * 0.5 - 2);
+      ctx.lineTo(-14, bh * 0.5 + 10);
+      ctx.lineTo(5, bh * 0.5 - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-7, bh * 0.5 - 1);
+      ctx.lineTo(-14, bh * 0.5 + 10);
+      ctx.lineTo(5, bh * 0.5 - 1);
+      ctx.stroke();
+
+      // Sparkle star icon inside bubble
+      const sxIcon = -bw * 0.5 + 14;
+      ctx.fillStyle = isHulk ? '#fef08a' : '#0ea5e9';
+      drawStarShape(ctx, sxIcon, 0, 4, 7, 3);
+      ctx.fill();
+
+      ctx.fillStyle = isHulk ? '#052e16' : '#0f172a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bubbleText, 8, 1);
+      ctx.restore();
+
+      ctx.restore();
+      return;
     }
 
     if (hz.type === 'grandma') {

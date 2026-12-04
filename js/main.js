@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=15';
+import { soundEngine } from './audio.js?v=16';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,18 +22,18 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=15';
+} from './entities.js?v=16';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=15';
+} from './renderer.js?v=16';
 import {
   loadLeaderboard,
   recordHighScore,
   saveLeaderboardEntry,
-} from './leaderboard.js?v=15';
+} from './leaderboard.js?v=16';
 
 const BASE_SPEED = 335;
 const PARTY_DURATION = 6.0;
@@ -218,7 +218,11 @@ class SuperRooftopGame {
       if (Math.abs(dy) > 2) {
         this.player.y += dy;
         if (this.daisy) this.daisy.y += dy;
-        for (const r of this.rooftops) r.y += dy;
+        for (const r of this.rooftops) {
+          r.baseY += dy;
+          r.prevY += dy;
+          r.y += dy;
+        }
         for (const c of this.collectibles) {
           c.baseY += dy;
           c.y += dy;
@@ -652,6 +656,8 @@ class SuperRooftopGame {
         ? `${heroName} FELL BETWEEN BUILDINGS — LVL ${this.level}`
         : reason === 'grandma'
         ? `GRANDMA SENT ${heroName} TO BED! — LVL ${this.level}`
+        : reason === 'grandpa'
+        ? `HULK GRANDPA SMASHED ${heroName}! — LVL ${this.level}`
         : `${heroName} RAN OUT OF HEARTS — LVL ${this.level}`;
     this.completeScoreRow.classList.remove('hidden', 'single-stat');
     this.completeBonusBox.classList.remove('hidden', 'stat-bonus');
@@ -868,18 +874,25 @@ class SuperRooftopGame {
 
   _handleHazardHit(hazard) {
     const isGrandma = hazard.type === 'grandma';
+    const isGrandpa = hazard.type === 'grandpa';
 
     // During Birthday Blast or Super Dog Flight, playfully bonk hazards away into stars!
     if (this.partyActive || this.player.ridingDaisy) {
       hazard.knockAway();
-      this.score += isGrandma ? 5 : 2;
+      this.score += isGrandma || isGrandpa ? 5 : 2;
       soundEngine.playCollect('basketball', this.combo + 2);
-      spawnStarBurst(this.particles, hazard.x, hazard.y - 20, 12, '#facc15');
+      spawnStarBurst(this.particles, hazard.x, hazard.y - 20, 12, isGrandpa ? '#4ade80' : '#facc15');
       this._spawnPopup(
         hazard.x + 56,
         hazard.y - 112,
-        isGrandma ? '5 MORE MINS! +5' : this.player.ridingDaisy ? 'WOOF! BONK!' : 'BAM!',
-        '#facc15',
+        isGrandpa
+          ? 'GEMINI BONK! +5'
+          : isGrandma
+          ? '5 MORE MINS! +5'
+          : this.player.ridingDaisy
+          ? 'WOOF! BONK!'
+          : 'BAM!',
+        isGrandpa ? '#22c55e' : '#facc15',
         '#1a1a2e',
         26,
         -88
@@ -907,15 +920,16 @@ class SuperRooftopGame {
 
       soundEngine.playSuitLost(this.player.character);
 
+      const suitText = isGrandpa ? 'GEMINI SMASH!' : isGrandma ? 'NO BEDTIME!' : null;
       if (this.player.character === 'xavier') {
         spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 45, 30);
-        this._spawnPopup(hitPopupX, hitPopupY, isGrandma ? 'NO BEDTIME!' : 'SPLAT!', '#18181b', '#ffffff', 32, -98);
+        this._spawnPopup(hitPopupX, hitPopupY, suitText || 'SPLAT!', '#18181b', '#ffffff', 32, -98);
       } else if (this.player.character === 'kaia') {
         spawnStarBurst(this.particles, this.player.x, this.player.y - 45, 24, '#c084fc');
-        this._spawnPopup(hitPopupX, hitPopupY, isGrandma ? 'NO BEDTIME!' : 'POOF!', '#7e22ce', '#fef08a', 32, -98);
+        this._spawnPopup(hitPopupX, hitPopupY, suitText || 'POOF!', '#7e22ce', '#fef08a', 32, -98);
       } else {
         spawnWebBurst(this.particles, this.player.x, this.player.y - 50, 30);
-        this._spawnPopup(hitPopupX, hitPopupY, isGrandma ? 'NO BEDTIME!' : 'POOF!', '#ef4444', '#ffffff', 32, -98);
+        this._spawnPopup(hitPopupX, hitPopupY, suitText || 'POOF!', '#ef4444', '#ffffff', 32, -98);
       }
       this._updateHUD(true);
     } else {
@@ -930,16 +944,32 @@ class SuperRooftopGame {
       this.player.squashX = 1.3;
       this.player.squashY = 0.74;
 
-      spawnStarBurst(this.particles, this.player.x, this.player.y - 36, 12, '#ef4444');
+      spawnStarBurst(this.particles, this.player.x, this.player.y - 36, 12, isGrandpa ? '#22c55e' : '#ef4444');
 
       if (this.player.hearts <= 0) {
-        this._spawnPopup(hitPopupX, hitPopupY, isGrandma ? 'BEDTIME!!' : 'OOPS!', '#ef4444', '#ffffff', 32, -98);
-        this._triggerRunOver(isGrandma ? 'grandma' : 'hearts');
+        this._spawnPopup(
+          hitPopupX,
+          hitPopupY,
+          isGrandpa ? 'GEMINI!!' : isGrandma ? 'BEDTIME!!' : 'OOPS!',
+          isGrandpa ? '#22c55e' : '#ef4444',
+          isGrandpa ? '#052e16' : '#ffffff',
+          32,
+          -98
+        );
+        this._triggerRunOver(isGrandpa ? 'grandpa' : isGrandma ? 'grandma' : 'hearts');
         return;
       }
 
       soundEngine.playStumble();
-      this._spawnPopup(hitPopupX, hitPopupY, isGrandma ? 'BEDTIME! -1 ❤️' : 'OUCH! -1 ❤️', '#ef4444', '#ffffff', 32, -98);
+      this._spawnPopup(
+        hitPopupX,
+        hitPopupY,
+        isGrandpa ? 'GEMINI! -1 ❤️' : isGrandma ? 'BEDTIME! -1 ❤️' : 'OUCH! -1 ❤️',
+        isGrandpa ? '#22c55e' : '#ef4444',
+        isGrandpa ? '#052e16' : '#ffffff',
+        32,
+        -98
+      );
 
       if (this.daisy) {
         this.daisy.bark(soundEngine, this.popups, 'GO! WOOF!');
@@ -1032,6 +1062,7 @@ class SuperRooftopGame {
 
     for (const roof of this.rooftops) {
       roof.x -= idleSpeed * dt;
+      roof.update(dt);
     }
     for (const item of this.collectibles) {
       item.update(dt, idleSpeed);
@@ -1125,9 +1156,10 @@ class SuperRooftopGame {
       }
     }
 
-    // Scroll rooftops
+    // Scroll & gently bob rooftops up and down!
     for (const roof of this.rooftops) {
       roof.x -= stepDist;
+      roof.update(dt);
     }
 
     // Spawn new rooftops (or the Level Finish Gate rooftop once target distance is reached!)
@@ -1169,6 +1201,18 @@ class SuperRooftopGame {
       if (hz.type === 'grandma' && !hz.announced && !hz.knockedAway && hz.x < this.worldWidth - 20) {
         hz.announced = true;
         soundEngine.playGrandmaBedtime();
+      } else if (
+        hz.type === 'grandpa' &&
+        !hz.isHulk &&
+        !hz.knockedAway &&
+        (hz.x - this.player.x < 470 || hz.x < this.worldWidth * 0.78)
+      ) {
+        // BOOM! Grandpa transforms live into Green Hulk Grandpa yelling "GEMINI!"
+        hz.isHulk = true;
+        hz.announced = true;
+        hz.transformTimer = 0.6;
+        soundEngine.playGrandpaGemini();
+        spawnStarBurst(this.particles, hz.x, hz.y - 74, 24, '#22c55e');
       }
     }
     for (const g of this.goals) g.update(dt, this.speed);

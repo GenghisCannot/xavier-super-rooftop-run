@@ -497,6 +497,32 @@ class SoundEngine {
       // Ignore if speech synthesis is blocked or unsupported
     }
   }
+
+  playGrandpaGemini() {
+    if (this.muted) return;
+    // Playful cartoon green-giant gamma surge rumble + dramatic chord!
+    this._tone('sawtooth', 95, 190, 0.24, 0.2, 0);
+    this._tone('triangle', 140, 280, 0.22, 0.22, 0.08);
+    this._noise('lowpass', 720, 220, 2.2, 0.28, 0.22, 0.04);
+    this._tone('triangle', 392.0, 523.25, 0.2, 0.18, 0.2);
+
+    // Booming playful "GEMINI!" voice shout (non-blocking, safe fallback)
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        const synth = window.speechSynthesis;
+        if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
+          synth.cancel();
+          const utter = new SpeechSynthesisUtterance('Gemini!');
+          utter.pitch = 0.72;
+          utter.rate = 0.98;
+          utter.volume = 0.92;
+          synth.speak(utter);
+        }
+      }
+    } catch (_) {
+      // Ignore if speech synthesis is blocked or unsupported
+    }
+  }
 }
 
 export const soundEngine = new SoundEngine();
