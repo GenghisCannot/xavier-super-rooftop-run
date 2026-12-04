@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js';
+import { soundEngine } from './audio.js?v=4';
 import {
   WORLD_HEIGHT,
   Player,
@@ -21,17 +21,18 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js';
+} from './entities.js?v=4';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js';
+} from './renderer.js?v=4';
 
 const BASE_SPEED = 295;
 const MAX_SPEED = 435;
 const PARTY_DURATION = 6.0;
+const DAISY_RIDE_DURATION = 30.0;
 
 class SuperRooftopGame {
   constructor() {
@@ -60,10 +61,21 @@ class SuperRooftopGame {
     this.partyMeterWrap = document.getElementById('partyMeterWrap');
     this.partyBarFill = document.getElementById('partyBarFill');
     this.partyBlastPill = document.getElementById('partyBlastPill');
+    this.daisyRidePill = document.getElementById('daisyRidePill');
+    this.daisyRideTimeEl = document.getElementById('daisyRideTime');
 
     this.rotateHint = document.getElementById('rotateHint');
     this.btnDismissRotate = document.getElementById('btnDismissRotate');
     this.rotateHintDismissed = false;
+
+    // Flight controls state (used during 30s Super Daisy flight!)
+    this.isPointerHeld = false;
+    this.pointerMovedWhileHeld = false;
+    this.pointerStartY = null;
+    this.pointerDragY = null;
+    this.isFlyUpKeyHeld = false;
+    this.isFlyDownKeyHeld = false;
+    this._lastFlightBoostSfx = 0;
 
     // Viewport & Logical World Metrics
     this.cssWidth = window.innerWidth;
@@ -245,10 +257,41 @@ class SuperRooftopGame {
       const rect = this.canvas.getBoundingClientRect();
       const worldX = (e.clientX - rect.left) / this.scale;
       const worldY = (e.clientY - rect.top) / this.scale;
+      this.isPointerHeld = true;
+      this.pointerStartY = worldY;
+      this.pointerMovedWhileHeld = false;
+      this.pointerDragY = null;
       this._triggerJumpInput(worldX, worldY);
     });
 
-    // Desktop keyboard support (Space / Up Arrow / W)
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (!this.isPointerHeld || this.mode !== 'PLAYING') return;
+      if (!this.player || !this.player.ridingDaisy) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const worldY = (e.clientY - rect.top) / this.scale;
+      if (this.pointerStartY !== null && Math.abs(worldY - this.pointerStartY) > 18) {
+        this.pointerMovedWhileHeld = true;
+      }
+      if (this.pointerMovedWhileHeld) {
+        this.pointerDragY = worldY;
+      }
+    });
+
+    const releasePointer = () => {
+      this.isPointerHeld = false;
+      this.pointerMovedWhileHeld = false;
+      this.pointerStartY = null;
+      this.pointerDragY = null;
+    };
+    window.addEventListener('pointerup', releasePointer);
+    window.addEventListener('pointercancel', releasePointer);
+    window.addEventListener('blur', () => {
+      releasePointer();
+      this.isFlyUpKeyHeld = false;
+      this.isFlyDownKeyHeld = false;
+    });
+
+    // Desktop keyboard support (Space / Up Arrow / W to jump or fly UP; Down / S to fly DOWN)
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyM') {
         soundEngine.toggleMute();
@@ -260,14 +303,26 @@ class SuperRooftopGame {
 
       if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
         e.preventDefault();
+        this.isFlyUpKeyHeld = true;
         if (e.repeat) return;
         soundEngine.unlock();
         this._triggerJumpInput(
           this.player ? this.player.x + 12 : this.worldWidth * 0.25,
           this.player ? this.player.y - 45 : this.groundBaseY - 45
         );
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        e.preventDefault();
+        this.isFlyDownKeyHeld = true;
       } else if (e.code === 'Escape') {
         this.returnToStart();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+        this.isFlyUpKeyHeld = false;
+      } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+        this.isFlyDownKeyHeld = false;
       }
     });
   }
@@ -276,12 +331,24 @@ class SuperRooftopGame {
     if (!this.player) return;
 
     // Always show joyful tap ripple right where the screen was touched
-    const rippleColor = this.player.hasSuit
-      ? this.player.character === 'xavier'
-        ? '#38bdf8'
-        : '#ef4444'
-      : '#facc15';
+    const rippleColor = this.player.ridingDaisy
+      ? '#facc15'
+      : this.player.hasSuit
+        ? this.player.character === 'xavier'
+          ? '#38bdf8'
+          : '#ef4444'
+        : '#facc15';
     this.tapRipples.push(new TapRipple(rippleX, rippleY, rippleColor));
+
+    if (this.player.ridingDaisy) {
+      // Responsive upward lift impulse so rapid tapping AND holding both fly smoothly!
+      this.player.vy = Math.min(this.player.vy - 180, -250);
+      if (this.time - this._lastFlightBoostSfx > 0.25) {
+        this._lastFlightBoostSfx = this.time;
+        soundEngine.playDaisyFlyBoost();
+      }
+      return;
+    }
 
     this.player.requestJump(soundEngine, this.particles, this.popups);
   }
@@ -372,6 +439,12 @@ class SuperRooftopGame {
     this.mode = 'START';
     this.partyActive = false;
     this.partyTimer = 0;
+    this.isPointerHeld = false;
+    this.pointerMovedWhileHeld = false;
+    this.pointerDragY = null;
+    this.isFlyUpKeyHeld = false;
+    this.isFlyDownKeyHeld = false;
+    this.daisyRidePill.classList.add('hidden');
     this.hudOverlay.classList.add('hidden');
     this.startOverlay.classList.remove('hidden');
     this._initStartBackgroundWorld();
@@ -406,6 +479,38 @@ class SuperRooftopGame {
   }
 
   _handlePowerUpCollect(pu) {
+    if (pu.kind === 'bone') {
+      // Glowing Dog Bone activates 30 seconds of Flying Super Daisy!
+      // Works in ALL forms: Xavier, Venom-Xavier, Isaac, and Spider-Isaac!
+      const alreadyRiding = this.player.ridingDaisy;
+      this.player.ridingDaisy = true;
+      this.player.daisyRideTimer = DAISY_RIDE_DURATION;
+      this.player.grounded = false;
+      this.player.vy = -300;
+      this.player.transformTimer = 0.7;
+      this.player.squashX = 1.2;
+      this.player.squashY = 1.2;
+
+      this.score += alreadyRiding ? 10 : 8;
+      soundEngine.playDaisyFlightStart();
+      spawnStarBurst(this.particles, this.player.x, this.player.y - 55, 24, '#facc15');
+      this.popups.push(
+        new ComicPopup(
+          this.player.x + 36,
+          this.player.y - 125,
+          alreadyRiding ? 'SUPER DAISY +30s!' : 'FLY DAISY! 30s',
+          '#facc15',
+          '#1a1a2e'
+        )
+      );
+
+      if (!this.partyActive) {
+        this._addPartyCharge(14);
+      }
+      this._updateHUD(true);
+      return;
+    }
+
     const alreadyHadSuit = this.player.hasSuit;
     this.player.hasSuit = true;
     this.player.transformTimer = 0.7;
@@ -428,7 +533,7 @@ class SuperRooftopGame {
     }
 
     // Daisy barks happily during transformations!
-    if (this.daisy) {
+    if (this.daisy && !this.player.ridingDaisy) {
       this.daisy.bark(soundEngine, this.popups, 'WOOF!');
     }
 
@@ -440,13 +545,21 @@ class SuperRooftopGame {
   }
 
   _handleHazardHit(hazard) {
-    // During Birthday Blast, player is invincible and launches hazards into confetti!
-    if (this.partyActive) {
+    // During Birthday Blast or Super Daisy Flight, playfully bonk hazards away into stars!
+    if (this.partyActive || this.player.ridingDaisy) {
       hazard.knockAway();
       this.score += 2;
       soundEngine.playCollect('basketball', this.combo + 2);
       spawnStarBurst(this.particles, hazard.x, hazard.y - 20, 12, '#facc15');
-      this.popups.push(new ComicPopup(hazard.x, hazard.y - 45, 'BAM!', '#facc15', '#1a1a2e'));
+      this.popups.push(
+        new ComicPopup(
+          hazard.x,
+          hazard.y - 45,
+          this.player.ridingDaisy ? 'WOOF! BONK!' : 'BAM!',
+          '#facc15',
+          '#1a1a2e'
+        )
+      );
       return;
     }
 
@@ -506,7 +619,7 @@ class SuperRooftopGame {
     const label = goal.type === 'hoop' ? 'SWISH! +10' : 'GOAL!! +10';
     this.popups.push(new ComicPopup(goal.x, goal.y - 170, label, '#22c55e', '#ffffff'));
 
-    if (this.daisy) {
+    if (this.daisy && !this.player.ridingDaisy) {
       this.daisy.bark(soundEngine, this.popups, 'WOOF!');
     }
 
@@ -540,7 +653,7 @@ class SuperRooftopGame {
       )
     );
 
-    if (this.daisy) {
+    if (this.daisy && !this.player.ridingDaisy) {
       this.daisy.bark(soundEngine, this.popups, 'PARTY WOOF!');
     }
 
@@ -593,6 +706,7 @@ class SuperRooftopGame {
         this.groundBaseY,
         'xavier',
         false,
+        false,
         false
       );
     }
@@ -607,11 +721,38 @@ class SuperRooftopGame {
   _updateGameplay(dt) {
     // Gentle kid-friendly speed progression based on score
     const targetSpeed = Math.min(MAX_SPEED, BASE_SPEED + this.score * 0.95);
-    const activeTarget = this.partyActive ? targetSpeed + 45 : targetSpeed;
+    const activeTarget = this.partyActive
+      ? targetSpeed + 45
+      : this.player.ridingDaisy
+        ? targetSpeed + 35
+        : targetSpeed;
     this.speed += (activeTarget - this.speed) * Math.min(1, dt * 1.4);
 
     this.scrollDistance += this.speed * dt;
     this.spawner.powerUpCooldown = Math.max(0, this.spawner.powerUpCooldown - dt);
+    if (!this.player.ridingDaisy) {
+      this.spawner.boneCooldown = Math.max(0, this.spawner.boneCooldown - dt);
+    }
+
+    // Update 30-second Super Daisy flight timer!
+    if (this.player.ridingDaisy) {
+      this.player.daisyRideTimer -= dt;
+      if (this.player.daisyRideTimer <= 0) {
+        this.player.ridingDaisy = false;
+        this.player.daisyRideTimer = 0;
+        this.player.invulnTimer = Math.max(this.player.invulnTimer, 2.0);
+        this.player.vy = -260;
+        if (this.daisy) {
+          this.daisy.x = Math.max(54, this.player.x - 96);
+          this.daisy.y = this.player.y;
+          this.daisy.vy = -220;
+        }
+        soundEngine.playDaisyFlightEnd();
+        spawnStarBurst(this.particles, this.player.x, this.player.y - 45, 16, '#facc15');
+        this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 105, 'GOOD GIRL DAISY!', '#facc15', '#1a1a2e'));
+        this._updateHUD(true);
+      }
+    }
 
     // Update Birthday Blast timer & periodic confetti cannons
     if (this.partyActive) {
@@ -649,7 +790,8 @@ class SuperRooftopGame {
         this.groundBaseY,
         this.player.character,
         this.player.hasSuit,
-        this.partyActive
+        this.partyActive,
+        this.player.ridingDaisy
       );
     }
 
@@ -659,51 +801,74 @@ class SuperRooftopGame {
     for (const hz of this.hazards) hz.update(dt, this.speed);
     for (const g of this.goals) g.update(dt, this.speed);
 
-    // Update Player
-    this.player.update(
-      dt,
-      this.rooftops,
-      this.speed,
-      soundEngine,
-      this.particles,
-      this.popups,
-      this.partyActive,
-      this.worldHeight
-    );
+    // Update Player (either flying on Super Daisy OR running/jumping on rooftops!)
+    if (this.player.ridingDaisy) {
+      const flyUpHeld = this.isFlyUpKeyHeld || (this.isPointerHeld && !this.pointerMovedWhileHeld);
+      const dragY = this.isPointerHeld && this.pointerMovedWhileHeld ? this.pointerDragY : null;
+      this.player.updateDaisyFlight(
+        dt,
+        flyUpHeld,
+        this.isFlyDownKeyHeld,
+        dragY,
+        this.rooftops,
+        this.speed,
+        this.particles,
+        this.partyActive,
+        this.worldHeight
+      );
+      if (this.daisy) {
+        this.daisy.x = this.player.x;
+        this.daisy.y = this.player.y;
+        this.daisy.vy = this.player.vy;
+        this.daisy.tailPhase += dt * 22;
+      }
+    } else {
+      this.player.update(
+        dt,
+        this.rooftops,
+        this.speed,
+        soundEngine,
+        this.particles,
+        this.popups,
+        this.partyActive,
+        this.worldHeight
+      );
 
-    // Update Daisy the Dog (with collectible magnet!)
-    this.daisy.update(
-      dt,
-      this.player,
-      this.rooftops,
-      this.hazards,
-      this.collectibles,
-      this.speed,
-      this.worldHeight,
-      this.particles,
-      this.partyActive,
-      (item, byDaisy) => this._handleCollectItem(item, byDaisy)
-    );
+      // Update Daisy the Dog sidekick (with collectible magnet!)
+      this.daisy.update(
+        dt,
+        this.player,
+        this.rooftops,
+        this.hazards,
+        this.collectibles,
+        this.speed,
+        this.worldHeight,
+        this.particles,
+        this.partyActive,
+        (item, byDaisy) => this._handleCollectItem(item, byDaisy)
+      );
+    }
 
-    // Collisions: Player <-> Collectibles (generous joyful magnet radius)
+    // Collisions: Player <-> Collectibles (generous joyful magnet radius, extra big on Super Daisy!)
     const pBox = this.player.getHitbox();
     const pCenterX = pBox.x + pBox.w * 0.5;
     const pCenterY = pBox.y + pBox.h * 0.5;
+    const collectPad = this.player.ridingDaisy ? 56 : 36;
 
     for (const item of this.collectibles) {
       if (item.collected) continue;
       const dist = Math.hypot(pCenterX - item.x, pCenterY - item.y);
-      if (dist < item.radius + 36) {
+      if (dist < item.radius + collectPad) {
         item.collected = true;
         this._handleCollectItem(item, false);
       }
     }
 
-    // Collisions: Player <-> Hero Power-Ups
+    // Collisions: Player <-> Hero & Dog Bone Power-Ups
     for (const pu of this.powerUps) {
       if (pu.collected) continue;
       const dist = Math.hypot(pCenterX - pu.x, pCenterY - pu.y);
-      if (dist < pu.radius + 40) {
+      if (dist < pu.radius + (this.player.ridingDaisy ? 52 : 42)) {
         pu.collected = true;
         this._handlePowerUpCollect(pu);
       }
@@ -752,6 +917,14 @@ class SuperRooftopGame {
     this.partyBlastPill.classList.toggle('hidden', !this.partyActive);
 
     if (this.player) {
+      const riding = this.player.ridingDaisy && this.player.daisyRideTimer > 0;
+      this.daisyRidePill.classList.toggle('hidden', !riding);
+      if (riding) {
+        const secs = Math.max(1, Math.ceil(this.player.daisyRideTimer));
+        this.daisyRideTimeEl.textContent = `${secs}s`;
+        this.daisyRidePill.classList.toggle('ending', this.player.daisyRideTimer <= 4.0);
+      }
+
       this.heroStatusBadge.classList.toggle('powered', this.player.hasSuit);
       if (forceBadgeRedraw || this.player.hasSuit) {
         const badgeType = this.player.hasSuit

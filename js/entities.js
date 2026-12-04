@@ -53,9 +53,14 @@ export class Player {
     this.invulnTimer = 0;
     this.stumbleTimer = 0;
     this.transformTimer = 0;
+
+    // Super Daisy 30-second flying ride mode!
+    this.ridingDaisy = false;
+    this.daisyRideTimer = 0;
   }
 
   get width() {
+    if (this.ridingDaisy) return 96;
     if (this.character === 'xavier') {
       return this.hasSuit ? 72 : 58;
     }
@@ -63,6 +68,7 @@ export class Player {
   }
 
   get height() {
+    if (this.ridingDaisy) return 118;
     if (this.character === 'xavier') {
       // Powerful hulking Venom-Xavier is significantly larger than 4yo Xavier (96px sprite)
       return this.hasSuit ? 116 : 96;
@@ -81,6 +87,79 @@ export class Player {
       w,
       h,
     };
+  }
+
+  /**
+   * Smooth kid-friendly flying physics when riding Super Daisy (30s):
+   * - Hold touch/mouse/Space/Up (or tap repeatedly) to fly UP smoothly.
+   * - Release to glide gently DOWN (or hold Down/S to swoop down faster).
+   * - Skims cleanly above rooftops & never drops into rooftop gaps!
+   */
+  updateDaisyFlight(dt, flyUpHeld, flyDownHeld, targetTouchY, rooftops, speed, particles, partyActive, worldHeight) {
+    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    if (this.transformTimer > 0) this.transformTimer = Math.max(0, this.transformTimer - dt);
+    this.stumbleTimer = 0;
+    this.spinAngle = 0;
+    this.swingTimer = 0;
+    this.grounded = false;
+    this.jumpsUsed = 0;
+
+    this.squashX += (1 - this.squashX) * Math.min(1, dt * 12);
+    this.squashY += (1 - this.squashY) * Math.min(1, dt * 12);
+
+    const minY = 124;
+    const underRoof = rooftops.find((r) => this.x + 28 >= r.x && this.x - 28 <= r.x + r.w);
+    const maxY = underRoof ? underRoof.y - 10 : worldHeight - 115;
+
+    if (typeof targetTouchY === 'number') {
+      // Direct responsive touch-drag steering while holding finger on tablet!
+      const desiredY = Math.max(minY, Math.min(maxY, targetTouchY + 34));
+      const diff = desiredY - this.y;
+      this.vy = Math.max(-460, Math.min(460, diff * 7.5));
+    } else if (flyUpHeld) {
+      // Smooth upward flight lift!
+      this.vy -= 1420 * dt;
+      this.vy = Math.max(-430, this.vy);
+    } else if (flyDownHeld) {
+      // Optional faster downward swoop (Down Arrow / S)
+      this.vy += 1500 * dt;
+      this.vy = Math.min(440, this.vy);
+    } else {
+      // Gentle, floaty glide downward when released
+      this.vy += 760 * dt;
+      this.vy = Math.min(290, this.vy);
+    }
+
+    this.y += this.vy * dt;
+
+    if (this.y < minY) {
+      this.y = minY;
+      this.vy = Math.max(0, this.vy * 0.2);
+    } else if (this.y > maxY) {
+      this.y = maxY;
+      this.vy = Math.min(0, this.vy * 0.2);
+    }
+
+    this.runCycle += dt * (speed / 24);
+
+    // Sparkling golden & red superhero cape flight trail behind Super Daisy!
+    if (Math.random() < 0.78) {
+      const flightColors = partyActive
+        ? ['#ef4444', '#facc15', '#22c55e', '#38bdf8', '#ec4899']
+        : ['#facc15', '#fef08a', '#ef4444', '#ffffff'];
+      particles.push(
+        new Particle(
+          this.x - 42,
+          this.y - 44 + (Math.random() - 0.5) * 28,
+          -170 - Math.random() * 90,
+          (Math.random() - 0.5) * 45,
+          flightColors[Math.floor(Math.random() * flightColors.length)],
+          5 + Math.random() * 6,
+          0.48,
+          'star'
+        )
+      );
+    }
   }
 
   requestJump(audio, particles, popups) {
@@ -440,14 +519,15 @@ export class Collectible {
 }
 
 export class PowerUp {
-  constructor(x, y, character) {
+  constructor(x, y, character, kind = 'suit') {
     this.x = x;
     this.y = y;
     this.baseY = y;
-    this.character = character; // 'xavier' (Venom goo orb) | 'isaac' (Spider emblem)
+    this.character = character; // 'xavier' (Venom) | 'isaac' (Spider-Man)
+    this.kind = kind; // 'suit' | 'bone' (30s Super Daisy flight!)
     this.collected = false;
     this.phase = Math.random() * Math.PI * 2;
-    this.radius = 29;
+    this.radius = kind === 'bone' ? 32 : 29;
   }
 
   update(dt, speed) {
@@ -729,6 +809,7 @@ export class WorldSpawner {
     this.decorCounter = 1;
     this.rooftopCount = 0;
     this.powerUpCooldown = 3.2; // Spawn first Hero Power-Up quickly so kids get to transform!
+    this.boneCooldown = 8.0; // Spawn first Glowing Dog Bone shortly after!
     this.goalCooldown = 2; // Spawn a fun sports goal every few rooftops
   }
 
@@ -752,6 +833,8 @@ export class WorldSpawner {
     if (includeGameplayObjects) {
       // Spawn the first Hero Power-Up right on rooftop #2 so Xavier/Isaac transform fast!
       this.powerUpCooldown = 0;
+      // Spawn a Glowing Dog Bone on rooftop #3 so kids can try riding Flying Super Daisy soon!
+      this.boneCooldown = 0.5;
     }
 
     // Pre-fill ahead
@@ -765,6 +848,7 @@ export class WorldSpawner {
         includeGameplayObjects ? goals : [],
         groundBaseY,
         character,
+        false,
         false,
         false
       );
@@ -781,7 +865,8 @@ export class WorldSpawner {
     groundBaseY,
     character,
     playerHasSuit,
-    partyActive
+    partyActive,
+    ridingDaisy = false
   ) {
     const prev = rooftops[rooftops.length - 1];
     const prevRight = prev ? prev.x + prev.w : 0;
@@ -808,14 +893,20 @@ export class WorldSpawner {
     collectibles.push(new Collectible(gapCenterX, gapPeakY, partyActive ? 'pizza' : this._randomCollectible(partyActive)));
     collectibles.push(new Collectible(gapCenterX + 38, gapPeakY + 26, this._randomCollectible(partyActive)));
 
-    // Spawn Hero Power-Up regularly (quickly when player doesn't have suit yet!)
+    // Spawn Hero Power-Up OR Glowing Dog Bone Power-Up (Ride Super Daisy for 30s!)
     let spawnedPowerUp = false;
     if (this.powerUpCooldown <= 0) {
       const px = roof.x + Math.min(180, roof.w * 0.28);
-      const py = roof.y - 78;
-      powerUps.push(new PowerUp(px, py, character));
+      const py = ridingDaisy ? Math.max(175, roof.y - 195) : roof.y - 78;
+      powerUps.push(new PowerUp(px, py, character, 'suit'));
       spawnedPowerUp = true;
       this.powerUpCooldown = playerHasSuit ? 14.0 : 5.5;
+    } else if (!ridingDaisy && (this.boneCooldown <= 0 || this.rooftopCount === 3)) {
+      const px = roof.x + Math.min(200, roof.w * 0.34);
+      const py = roof.y - 88;
+      powerUps.push(new PowerUp(px, py, character, 'bone'));
+      spawnedPowerUp = true;
+      this.boneCooldown = 22.0;
     }
 
     // Spawn occasional Rooftop Basketball Hoop or AFL Goalposts
@@ -856,6 +947,12 @@ export class WorldSpawner {
         55,
         partyActive
       );
+    }
+
+    // High-altitude sky collectibles while soaring on Super Daisy!
+    if (ridingDaisy) {
+      const skyY = Math.max(165, groundBaseY - 220 - Math.random() * 110);
+      this._spawnCollectibleArc(collectibles, roof.x + 70, skyY, 5, 74, 52, true);
     }
 
     // Bonus rapid items during BIRTHDAY BLAST!

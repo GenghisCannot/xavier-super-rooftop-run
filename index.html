@@ -32,7 +32,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=4" />
 </head>
 <body>
   <main id="gameRoot" class="game-root">
@@ -123,6 +123,14 @@
           <div class="party-bar-shine"></div>
         </div>
         <div id="partyBlastPill" class="party-blast-pill hidden">BIRTHDAY BLAST!</div>
+        <!-- Super Daisy 30-Second Flight Countdown Pill -->
+        <div id="daisyRidePill" class="daisy-ride-pill hidden" aria-label="Super Daisy Flight Timer">
+          <svg viewBox="0 0 44 24" width="28" height="16" aria-hidden="true">
+            <path d="M9 8a5 5 0 1 1 2 8h22a5 5 0 1 1 2-8 5 5 0 1 1-2-4H11a5 5 0 1 1-2 4z" fill="#fef9c3" stroke="#1a1a2e" stroke-width="2.6" stroke-linejoin="round"/>
+          </svg>
+          <span>SUPER DAISY</span>
+          <strong id="daisyRideTime">30s</strong>
+        </div>
       </div>
 
       <!-- Score & Hero Status Badge -->
@@ -248,6 +256,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

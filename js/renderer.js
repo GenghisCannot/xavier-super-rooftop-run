@@ -9,21 +9,25 @@
 const INK = '#1a1a2e';
 
 const SPRITE_PATHS = {
-  xavier: 'assets/sprites/xavier.png',
-  isaac: 'assets/sprites/isaac.png',
-  daisy: 'assets/sprites/daisy.png',
-  xavierRig: 'assets/sprites/xavier_rig.png',
-  isaacRig: 'assets/sprites/isaac_rig.png',
-  daisyRig: 'assets/sprites/daisy_rig.png',
+  xavier: 'assets/sprites/xavier.png?v=4',
+  isaac: 'assets/sprites/isaac.png?v=4',
+  daisy: 'assets/sprites/daisy.png?v=4',
+  venom: 'assets/sprites/venom.png?v=4',
+  xavierRig: 'assets/sprites/xavier_rig.png?v=4',
+  isaacRig: 'assets/sprites/isaac_rig.png?v=4',
+  daisyRig: 'assets/sprites/daisy_rig.png?v=4',
+  venomRig: 'assets/sprites/venom_rig.png?v=4',
 };
 
 export const SPRITES = {
   xavier: { img: null, loaded: false, failed: false },
   isaac: { img: null, loaded: false, failed: false },
   daisy: { img: null, loaded: false, failed: false },
+  venom: { img: null, loaded: false, failed: false },
   xavierRig: { img: null, loaded: false, failed: false },
   isaacRig: { img: null, loaded: false, failed: false },
   daisyRig: { img: null, loaded: false, failed: false },
+  venomRig: { img: null, loaded: false, failed: false },
 };
 
 const RIG_META = {
@@ -66,6 +70,19 @@ const RIG_META = {
       frontLegFar:  { sx: 701,  sy: 4, sw: 159, sh: 109, ox: 442, oy: 334, px: 474, py: 378 },
       frontLegNear: { sx: 864,  sy: 4, sw: 148, sh: 142, ox: 370, oy: 370, px: 404, py: 404 },
       body:         { sx: 1016, sy: 4, sw: 522, sh: 451, ox: 64,  oy: 0,   px: 320, py: 280 },
+    },
+  },
+  venom: {
+    atlasKey: 'venomRig',
+    srcW: 356,
+    srcH: 512,
+    order: ['frontArm', 'frontLeg', 'backLeg', 'body', 'backArm'],
+    parts: {
+      backArm:  { sx: 4,   sy: 4, sw: 119, sh: 218, ox: 0,   oy: 80,  px: 86,  py: 140 },
+      frontArm: { sx: 127, sy: 4, sw: 140, sh: 144, ox: 216, oy: 103, px: 238, py: 154 },
+      backLeg:  { sx: 271, sy: 4, sw: 148, sh: 268, ox: 21,  oy: 244, px: 132, py: 280 },
+      frontLeg: { sx: 423, sy: 4, sw: 102, sh: 262, ox: 152, oy: 244, px: 196, py: 280 },
+      body:     { sx: 529, sy: 4, sw: 199, sh: 319, ox: 66,  oy: 0,   px: 178, py: 200 },
     },
   },
 };
@@ -227,8 +244,8 @@ export class GameRenderer {
       this._drawSwingLine(ctx, player, time);
     }
 
-    // 9. Daisy the Dog Sidekick (with tiny superhero cape!)
-    if (daisy) {
+    // 9. Daisy the Dog Sidekick (drawn separately unless player is riding Super Daisy!)
+    if (daisy && !(player && player.ridingDaisy)) {
       drawDaisySprite(
         ctx,
         daisy.x,
@@ -932,6 +949,28 @@ export class GameRenderer {
 
     const pulse = 1 + Math.sin(time * 8 + pu.phase) * 0.1;
 
+    if (pu.kind === 'bone') {
+      // Glowing Golden Dog Bone Power-Up (Activates 30s Super Daisy Flight!)
+      ctx.save();
+      ctx.rotate(time * 2.6);
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.48)';
+      drawStarShape(ctx, 0, 0, 10, 48 * pulse, 30 * pulse);
+      ctx.fill();
+      ctx.restore();
+
+      // Soft warm glow ring
+      ctx.fillStyle = 'rgba(254, 249, 195, 0.45)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 32 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.scale(pulse, pulse);
+      ctx.rotate(-0.2 + Math.sin(time * 5 + pu.phase) * 0.12);
+      drawDogBoneIcon(ctx, 0, 0, 24);
+      ctx.restore();
+      return;
+    }
+
     // Radiant superhero aura ring
     ctx.save();
     ctx.rotate(time * 2.2);
@@ -1019,6 +1058,11 @@ export class GameRenderer {
   }
 
   _renderHeroInner(ctx, player, time, partyActive) {
+    if (player.ridingDaisy) {
+      this._renderSuperDaisyRider(ctx, player, time, partyActive);
+      return;
+    }
+
     ctx.save();
     ctx.translate(player.x, player.y);
 
@@ -1076,6 +1120,105 @@ export class GameRenderer {
       stumbling: player.stumbleTimer > 0,
       vy: player.vy,
     });
+
+    ctx.restore();
+  }
+
+  /**
+   * Renders the hero (Xavier, Venom-Xavier, Isaac, or Spider-Isaac) riding
+   * astride Flying Super Daisy during the 30-second Dog Bone power-up!
+   */
+  _renderSuperDaisyRider(ctx, player, time, partyActive) {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // Smooth superhero flight pitch based on vertical climb / glide velocity!
+    const pitch = Math.max(-0.3, Math.min(0.24, player.vy * 0.00065));
+    const hoverBob = Math.sin(time * 8) * 4;
+    ctx.translate(0, hoverBob);
+    ctx.rotate(pitch);
+
+    // Radiant golden flight aura & wind speed streaks behind Super Daisy
+    ctx.save();
+    const auraColor = partyActive
+      ? `hsla(${(time * 320) % 360}, 95%, 65%, 0.42)`
+      : 'rgba(250, 204, 21, 0.34)';
+    ctx.fillStyle = auraColor;
+    ctx.beginPath();
+    ctx.ellipse(0, -48, 66, 46, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp cartoon air-stream wind lines
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      const ly = -22 - i * 24;
+      const lx = -58 - ((time * 180 + i * 26) % 32);
+      ctx.beginPath();
+      ctx.moveTo(lx, ly);
+      ctx.lineTo(lx - 26, ly);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Transform pop starburst when activating or grabbing a suit mid-flight
+    if (player.transformTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, player.transformTimer * 1.4);
+      ctx.fillStyle = '#facc15';
+      drawStarShape(ctx, 0, -56, 10, 82, 50);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 1. Draw the Hero Rider seated on Super Daisy's back (drawn slightly behind Daisy's neck/head overlap)
+    // Works for ALL FOUR forms: Xavier, Venom-Xavier, Isaac, and Spider-Isaac!
+    ctx.save();
+    ctx.translate(-4, -38);
+    ctx.rotate(0.14); // Leaning joyfully forward into the wind!
+    const riderScale = player.hasSuit ? 0.78 : 0.82;
+    ctx.scale(riderScale, riderScale);
+    drawHeroCharacter(ctx, {
+      character: player.character,
+      hasSuit: player.hasSuit,
+      runCycle: time * 4,
+      inAir: true,
+      swinging: false,
+      time,
+      stumbling: false,
+      vy: -220,
+      riding: true,
+    });
+    ctx.restore();
+
+    // 2. Draw SUPER FLYING DAISY in heroic stretched Superman flight pose!
+    const DEG = Math.PI / 180;
+    const capeWave = Math.sin(time * 18);
+    const tailWag = Math.sin(time * 20);
+    const daisyH = 86;
+    const flightAngles = {
+      backLegNear: 20 * DEG,
+      backLegFar: 16 * DEG,
+      frontLegNear: -24 * DEG,
+      frontLegFar: -18 * DEG,
+      tail: tailWag * 16 * DEG,
+      cape: (-10 + capeWave * 14) * DEG,
+      body: 0,
+    };
+
+    ctx.save();
+    ctx.scale(player.squashX, player.squashY);
+    if (!drawArticulatedRig(ctx, 'daisy', daisyH, flightAngles)) {
+      const daisyImg = getReadySprite('daisy');
+      if (daisyImg) {
+        const dw = daisyH * (daisyImg.naturalWidth / daisyImg.naturalHeight);
+        ctx.drawImage(daisyImg, -dw * 0.5, -daisyH, dw, daisyH);
+      } else {
+        drawDaisySprite(ctx, 0, 0, time * 8, time * 18, true, true, player.vy);
+      }
+    }
+    ctx.restore();
 
     ctx.restore();
   }
@@ -1181,19 +1324,26 @@ export class GameRenderer {
    ========================================================================== */
 
 export function drawHeroCharacter(ctx, opts) {
-  const { character, hasSuit, runCycle, inAir, swinging, time = 0, stumbling = false, vy = 0 } = opts;
+  const { character, hasSuit, runCycle, inAir, swinging, time = 0, stumbling = false, vy = 0, riding = false } = opts;
 
   if (hasSuit) {
     // Distinct superhero suit forms (NEVER draw plain boy sprite underneath!)
-    ctx.save();
     if (character === 'xavier') {
-      // Powerful hulking Venom-Xavier frame!
+      const hasVenomRig = Boolean(getReadySprite('venomRig'));
+      const venomImg = getReadySprite('venom');
+      if (hasVenomRig || venomImg) {
+        drawAnimatedVenomSprite(ctx, venomImg, 122, runCycle, inAir, swinging, vy, time, riding);
+        return;
+      }
+      ctx.save();
       ctx.scale(1.16, 1.16);
       drawVenomXavier(ctx, runCycle, inAir, swinging, time);
-    } else {
-      ctx.scale(1.16, 1.16);
-      drawSpiderIsaac(ctx, runCycle, inAir, swinging);
+      ctx.restore();
+      return;
     }
+    ctx.save();
+    ctx.scale(1.16, 1.16);
+    drawSpiderIsaac(ctx, runCycle, inAir, swinging);
     ctx.restore();
     return;
   }
@@ -1213,6 +1363,80 @@ export function drawHeroCharacter(ctx, opts) {
   } else {
     drawBoyIsaac(ctx, runCycle, inAir, stumbling);
   }
+}
+
+/**
+ * Animates the exact extracted Venom sprite (`venom_rig.png`) with pumping muscular
+ * legs & arms, swinging symbiote tendrils, and heroic flying/riding posture!
+ */
+function drawAnimatedVenomSprite(ctx, fallbackImg, targetH, runCycle, inAir, swinging, vy, time, riding = false) {
+  ctx.save();
+
+  const DEG = Math.PI / 180;
+  let bobY = 0;
+  let sx = 1;
+  let sy = 1;
+  let tilt = 0;
+  let angles;
+
+  // Wriggling black symbiote tendrils streaming behind Venom's broad shoulders
+  if (!riding) {
+    for (let i = 0; i < 3; i++) {
+      const wave = Math.sin(time * 13 + i * 2.1) * 9;
+      ctx.beginPath();
+      ctx.moveTo(-16, -78 + i * 9);
+      ctx.quadraticCurveTo(-36, -88 + i * 10 + wave, -54, -74 + i * 12 - wave * 0.6);
+      ctx.lineWidth = 5.5 - i * 0.8;
+      ctx.strokeStyle = '#0d0f18';
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+  }
+
+  if (riding) {
+    // Heroic seated flight pose on Super Daisy's back!
+    angles = {
+      backLeg: 18 * DEG,
+      frontLeg: -22 * DEG,
+      backArm: -18 * DEG,
+      frontArm: -28 * DEG,
+      body: 8 * DEG,
+    };
+  } else if (inAir) {
+    tilt = Math.max(-0.18, Math.min(0.14, vy * 0.00022));
+    angles = {
+      backLeg: 28 * DEG,
+      frontLeg: -34 * DEG,
+      backArm: -28 * DEG,
+      frontArm: (swinging ? -62 : -22) * DEG,
+      body: 5 * DEG,
+    };
+  } else {
+    const s = Math.sin(runCycle * 1.15);
+    bobY = -Math.abs(Math.cos(runCycle * 1.15)) * 7.5;
+    const bounceWave = Math.cos(runCycle * 2.3);
+    sx = 1 + bounceWave * 0.04;
+    sy = 1 - bounceWave * 0.04;
+    tilt = 0.05 + s * 0.04;
+    angles = {
+      backLeg: (-s * 34 - 6) * DEG,
+      frontLeg: (s * 34 - 8) * DEG,
+      backArm: -s * 36 * DEG,
+      frontArm: s * 34 * DEG,
+      body: (6 + s * 3) * DEG,
+    };
+  }
+
+  ctx.translate(0, bobY + 2);
+  ctx.rotate(tilt);
+  ctx.scale(sx, sy);
+
+  if (!drawArticulatedRig(ctx, 'venom', targetH, angles) && fallbackImg) {
+    const targetW = targetH * (fallbackImg.naturalWidth / fallbackImg.naturalHeight);
+    ctx.drawImage(fallbackImg, -targetW * 0.5, -targetH, targetW, targetH);
+  }
+
+  ctx.restore();
 }
 
 /**
@@ -2245,13 +2469,54 @@ export function drawDaisySprite(ctx, x, y, runCycle, tailPhase, barking, inAir, 
   ctx.restore();
 }
 
-/** Draws the Venom symbiote orb icon (used on Power-Ups, Start Card badge & HUD) */
+/** Draws the Glowing Golden Cartoon Dog Bone icon (activates 30s Super Daisy Flight!) */
+export function drawDogBoneIcon(ctx, cx, cy, r) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  const halfLen = r * 0.78;
+  const knobR = r * 0.38;
+  const shaftH = r * 0.36;
+
+  // Thick comic ink outline silhouette first
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(-halfLen, -knobR * 0.65, knobR + 3, 0, Math.PI * 2);
+  ctx.arc(-halfLen, knobR * 0.65, knobR + 3, 0, Math.PI * 2);
+  ctx.arc(halfLen, -knobR * 0.65, knobR + 3, 0, Math.PI * 2);
+  ctx.arc(halfLen, knobR * 0.65, knobR + 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(-halfLen, -shaftH - 3, halfLen * 2, (shaftH + 3) * 2);
+
+  // Creamy golden-white bone fill
+  const grad = ctx.createLinearGradient(0, -r, 0, r);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(0.55, '#fef9c3');
+  grad.addColorStop(1, '#facc15');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(-halfLen, -knobR * 0.65, knobR, 0, Math.PI * 2);
+  ctx.arc(-halfLen, knobR * 0.65, knobR, 0, Math.PI * 2);
+  ctx.arc(halfLen, -knobR * 0.65, knobR, 0, Math.PI * 2);
+  ctx.arc(halfLen, knobR * 0.65, knobR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(-halfLen, -shaftH, halfLen * 2, shaftH * 2);
+
+  // Bright comic shine highlight along top shaft
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+  roundRect(ctx, -halfLen * 0.72, -shaftH * 0.62, halfLen * 1.44, shaftH * 0.45, 3);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/** Draws the Venom symbiote orb icon matching the classic red-fanged Venom sprite */
 export function drawVenomIcon(ctx, cx, cy, r, time = 0) {
   ctx.save();
   ctx.translate(cx, cy);
 
   // Swirling mini symbiote tendrils around orb
-  ctx.strokeStyle = '#18181b';
+  ctx.strokeStyle = '#0d0f18';
   ctx.lineWidth = r * 0.16;
   ctx.lineCap = 'round';
   for (let i = 0; i < 5; i++) {
@@ -2267,8 +2532,12 @@ export function drawVenomIcon(ctx, cx, cy, r, time = 0) {
     ctx.stroke();
   }
 
-  // Glossy black orb
-  ctx.fillStyle = '#18181b';
+  // Deep blue-black symbiote orb matching Venom sprite
+  const grad = ctx.createRadialGradient(-r * 0.28, -r * 0.35, r * 0.1, 0, 0, r);
+  grad.addColorStop(0, '#3b4368');
+  grad.addColorStop(0.55, '#131624');
+  grad.addColorStop(1, '#090a10');
+  ctx.fillStyle = grad;
   ctx.strokeStyle = '#38bdf8';
   ctx.lineWidth = r * 0.11;
   ctx.beginPath();
@@ -2276,25 +2545,51 @@ export function drawVenomIcon(ctx, cx, cy, r, time = 0) {
   ctx.fill();
   ctx.stroke();
 
-  // Expressive jagged white Venom eyes
+  // Expressive sweeping jagged white Venom eyes
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.moveTo(-r * 0.65, -r * 0.25);
-  ctx.quadraticCurveTo(-r * 0.15, -r * 0.45, -r * 0.08, r * 0.14);
-  ctx.quadraticCurveTo(-r * 0.45, r * 0.22, -r * 0.65, -r * 0.25);
+  ctx.moveTo(-r * 0.68, -r * 0.36);
+  ctx.quadraticCurveTo(-r * 0.16, -r * 0.56, -r * 0.08, r * 0.04);
+  ctx.quadraticCurveTo(-r * 0.48, r * 0.1, -r * 0.68, -r * 0.36);
   ctx.fill();
 
   ctx.beginPath();
-  ctx.moveTo(r * 0.65, -r * 0.25);
-  ctx.quadraticCurveTo(r * 0.15, -r * 0.45, r * 0.08, r * 0.14);
-  ctx.quadraticCurveTo(r * 0.45, r * 0.22, r * 0.65, -r * 0.25);
+  ctx.moveTo(r * 0.68, -r * 0.36);
+  ctx.quadraticCurveTo(r * 0.16, -r * 0.56, r * 0.08, r * 0.04);
+  ctx.quadraticCurveTo(r * 0.48, r * 0.1, r * 0.68, -r * 0.36);
   ctx.fill();
 
-  // Playful white grin curve
+  // Classic red Venom mouth lined with white fangs!
+  ctx.fillStyle = '#dc2626';
   ctx.beginPath();
-  ctx.moveTo(-r * 0.45, r * 0.34);
-  ctx.quadraticCurveTo(0, r * 0.62, r * 0.45, r * 0.34);
-  ctx.quadraticCurveTo(0, r * 0.46, -r * 0.45, r * 0.34);
+  ctx.moveTo(-r * 0.54, r * 0.22);
+  ctx.quadraticCurveTo(0, r * 0.12, r * 0.54, r * 0.22);
+  ctx.quadraticCurveTo(r * 0.44, r * 0.66, 0, r * 0.68);
+  ctx.quadraticCurveTo(-r * 0.44, r * 0.66, -r * 0.54, r * 0.22);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crisp white jagged fangs
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.48, r * 0.22);
+  ctx.lineTo(-r * 0.32, r * 0.46);
+  ctx.lineTo(-r * 0.16, r * 0.2);
+  ctx.lineTo(0, r * 0.48);
+  ctx.lineTo(r * 0.16, r * 0.2);
+  ctx.lineTo(r * 0.32, r * 0.46);
+  ctx.lineTo(r * 0.48, r * 0.22);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.4, r * 0.56);
+  ctx.lineTo(-r * 0.24, r * 0.38);
+  ctx.lineTo(-r * 0.08, r * 0.62);
+  ctx.lineTo(r * 0.08, r * 0.4);
+  ctx.lineTo(r * 0.24, r * 0.62);
+  ctx.lineTo(r * 0.4, r * 0.42);
+  ctx.closePath();
   ctx.fill();
 
   ctx.restore();

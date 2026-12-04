@@ -218,6 +218,46 @@ body {
   to { transform: translateX(-50%) scale(1.08) rotate(1.5deg); }
 }
 
+.daisy-ride-pill {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(180deg, #fef08a 0%, #f59e0b 100%);
+  color: var(--ink);
+  font-family: var(--font-comic);
+  font-size: 1.25rem;
+  letter-spacing: 0.07em;
+  padding: 4px 16px;
+  border-radius: 999px;
+  border: 3.5px solid var(--ink);
+  box-shadow: 0 4px 0 var(--ink);
+  white-space: nowrap;
+  z-index: 5;
+}
+
+.daisy-ride-pill strong {
+  color: #dc2626;
+  font-size: 1.35rem;
+}
+
+.daisy-ride-pill.ending {
+  background: linear-gradient(180deg, #fecaca 0%, #ef4444 100%);
+  color: #ffffff;
+  animation: blastPop 0.3s ease-in-out infinite alternate;
+}
+
+.daisy-ride-pill.ending strong {
+  color: #fef08a;
+}
+
+.party-meter-wrap.party-active .daisy-ride-pill {
+  top: calc(100% + 36px);
+}
+
 /* Hero Status & Score */
 .hero-status-badge {
   width: 54px;

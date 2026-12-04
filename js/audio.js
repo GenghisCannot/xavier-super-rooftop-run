@@ -422,6 +422,29 @@ class SoundEngine {
       this._tone('sine', n.f * 2, n.f * 2, n.d * 0.7, 0.1, n.t);
     }
   }
+
+  playDaisyFlightStart() {
+    // Super heroic ascending flight fanfare + excited Daisy double-bark!
+    this.playDaisyBark();
+    const notes = [440, 554.37, 659.25, 880, 1108.73];
+    notes.forEach((f, idx) => {
+      this._tone('triangle', f, f * 1.03, 0.18, 0.22, 0.05 + idx * 0.065);
+    });
+    this._noise('bandpass', 700, 2200, 2.0, 0.32, 0.18, 0.05);
+  }
+
+  playDaisyFlyBoost() {
+    // Gentle airy cape whoosh when lifting up on Super Daisy
+    this._noise('bandpass', 650, 1550, 2.4, 0.12, 0.12, 0);
+    this._tone('sine', 420, 660, 0.1, 0.1, 0);
+  }
+
+  playDaisyFlightEnd() {
+    // Soft landing chime + encouraging Daisy bark
+    this._tone('triangle', 783.99, 523.25, 0.22, 0.2, 0);
+    this._tone('sine', 523.25, 392.0, 0.25, 0.18, 0.12);
+    this.playDaisyBark();
+  }
 }
 
 export const soundEngine = new SoundEngine();
