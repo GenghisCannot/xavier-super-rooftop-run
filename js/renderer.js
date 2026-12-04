@@ -22,6 +22,7 @@ const SPRITE_PATHS = {
   xavierVenomRig: 'assets/sprites/xavier_venom_rig.png?v=11',
   isaacSpiderRig: 'assets/sprites/isaac_spider_rig.png?v=11',
   kaiaHeroRig: 'assets/sprites/kaia_hero_rig.png?v=11',
+  grandma: 'assets/sprites/grandma.png?v=15',
 };
 
 export const SPRITES = {
@@ -38,6 +39,7 @@ export const SPRITES = {
   xavierVenomRig: { img: null, loaded: false, failed: false },
   isaacSpiderRig: { img: null, loaded: false, failed: false },
   kaiaHeroRig: { img: null, loaded: false, failed: false },
+  grandma: { img: null, loaded: false, failed: false },
 };
 
 const XAVIER_RIG_PARTS = {
@@ -979,6 +981,103 @@ export class GameRenderer {
     ctx.translate(hz.x, hz.y);
     if (hz.knockedAway) {
       ctx.rotate(hz.rot);
+    }
+
+    if (hz.type === 'grandma') {
+      // Playful Grandma enemy marching across the rooftop telling the heroes "TIME FOR BED!"
+      const stride = Math.sin(hz.phase * 1.45);
+      const bobY = hz.knockedAway ? 0 : -Math.abs(stride) * 6.5;
+      const tilt = hz.knockedAway ? 0 : stride * 0.055;
+      const sx = hz.knockedAway ? 1 : 1 + Math.cos(hz.phase * 2.9) * 0.03;
+      const sy = hz.knockedAway ? 1 : 1 - Math.cos(hz.phase * 2.9) * 0.03;
+
+      // Rooftop contact shadow
+      if (!hz.knockedAway) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(6, 9, 18, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 30, 6.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Draw Grandma sprite
+      const grandmaImg = getReadySprite('grandma');
+      const targetH = 122;
+      ctx.save();
+      ctx.translate(0, bobY + 2);
+      ctx.rotate(tilt);
+      ctx.scale(sx, sy);
+      if (grandmaImg) {
+        const targetW = targetH * (grandmaImg.naturalWidth / grandmaImg.naturalHeight);
+        ctx.drawImage(grandmaImg, -targetW * 0.5, -targetH, targetW, targetH);
+      } else {
+        // Fallback silhouette while PNG finishes loading
+        ctx.fillStyle = '#f9a8d4';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3;
+        roundRect(ctx, -20, -104, 40, 104, 14);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Comic Speech Bubble above Grandma's head: "TIME FOR BED!"
+      const bubbleY = -targetH - 26 + bobY * 0.5 + Math.sin(time * 5 + hz.phase) * 2.5;
+      const bubbleText = hz.knockedAway ? '5 MORE MINS!' : 'TIME FOR BED!';
+      ctx.save();
+      ctx.translate(0, bubbleY);
+
+      ctx.font = 'italic 900 18px "Barlow Condensed", Impact, sans-serif';
+      const labelW = ctx.measureText(bubbleText).width;
+      const bw = Math.max(106, labelW + 34);
+      const bh = 29;
+
+      // Crisp drop shadow
+      ctx.fillStyle = 'rgba(4, 7, 14, 0.55)';
+      roundRect(ctx, -bw * 0.5 + 3, -bh * 0.5 + 3, bw, bh, 9);
+      ctx.fill();
+
+      // Speech bubble body
+      ctx.fillStyle = '#fffbeb';
+      ctx.strokeStyle = '#090d16';
+      ctx.lineWidth = 2.6;
+      roundRect(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 9);
+      ctx.fill();
+      ctx.stroke();
+
+      // Speech bubble pointer tail aimed down at Grandma
+      ctx.fillStyle = '#fffbeb';
+      ctx.beginPath();
+      ctx.moveTo(-7, bh * 0.5 - 2);
+      ctx.lineTo(-14, bh * 0.5 + 10);
+      ctx.lineTo(5, bh * 0.5 - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-7, bh * 0.5 - 1);
+      ctx.lineTo(-14, bh * 0.5 + 10);
+      ctx.lineTo(5, bh * 0.5 - 1);
+      ctx.stroke();
+
+      // Cute crescent moon icon on left of bubble
+      const mx = -bw * 0.5 + 14;
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(mx, 0, 6.2, 0.35, Math.PI * 1.65);
+      ctx.arc(mx + 2.6, -1, 5.0, Math.PI * 1.55, 0.45, true);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp dark uppercase callout text
+      ctx.fillStyle = '#be123c';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bubbleText, 8, 1);
+      ctx.restore();
+
+      ctx.restore();
+      return;
     }
 
     if (hz.type === 'cone') {

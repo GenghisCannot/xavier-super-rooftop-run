@@ -645,11 +645,14 @@ export class PowerUp {
 }
 
 export class Hazard {
-  constructor(x, y, type) {
+  constructor(x, y, type, roof = null) {
     this.x = x;
     this.y = y;
     this.baseY = y;
-    this.type = type; // 'cone' | 'robot' | 'puddle' | 'barrel' | 'drone' | 'barrier'
+    this.type = type; // 'cone' | 'robot' | 'puddle' | 'barrel' | 'drone' | 'barrier' | 'grandma'
+    this.roof = roof;
+    this.localOffset = roof ? x - roof.x : 0;
+    this.announced = false;
     this.phase = Math.random() * Math.PI * 2;
     this.hit = false;
     this.knockedAway = false;
@@ -659,6 +662,10 @@ export class Hazard {
   }
 
   getHitbox() {
+    if (this.type === 'grandma') {
+      // Generous, fair hitbox slightly narrower than Grandma's pointing finger so jumping over feels crisp!
+      return { x: this.x - 22, y: this.y - 96, w: 44, h: 96 };
+    }
     if (this.type === 'cone') {
       return { x: this.x - 16, y: this.y - 40, w: 32, h: 40 };
     }
@@ -691,6 +698,18 @@ export class Hazard {
       this.y += this.vy * dt;
       this.vy += 1400 * dt;
       this.rot += dt * 11;
+      return;
+    }
+
+    if (this.type === 'grandma') {
+      // Marches briskly left across her rooftop toward the heroes, staying safely on the roof!
+      if (this.roof) {
+        this.localOffset = Math.max(66, this.localOffset - 38 * dt);
+        this.x = this.roof.x + this.localOffset;
+        this.y = this.roof.y;
+      } else {
+        this.x -= (speed + 32) * dt;
+      }
       return;
     }
 
@@ -950,6 +969,7 @@ export class WorldSpawner {
     this.bonePowerUpsSpawned = 0;
     this.maxBonePowerUps = 1;
     this.goalCooldown = 3;
+    this.grandmaCooldown = 3;
   }
 
   createInitialWorld(
@@ -1105,7 +1125,7 @@ export class WorldSpawner {
       collectibles.push(new Collectible(gx, roof.y - 148, gType === 'afl' ? 'footy' : 'basketball'));
     }
 
-    // Spawn lively varied cartoon obstacles (cones, robots, puddles, rolling barrels, barricades, pumpkin drones!)
+    // Spawn lively varied cartoon obstacles — plus occasional Grandma ("TIME FOR BED!") enemy!
     const hazardSafeStart = spawnedPowerUp ? roof.x + 215 : roof.x + 110;
     const hazardSafeEnd = spawnedGoal ? roof.x + roof.w - 205 : roof.x + roof.w - 85;
     const hazardSpan = hazardSafeEnd - hazardSafeStart;
@@ -1114,7 +1134,17 @@ export class WorldSpawner {
     const allTypes = ['cone', 'robot', 'puddle', 'barrel', 'barrier', 'drone'];
     const pickHazard = (pool) => pool[Math.floor(Math.random() * pool.length)];
 
-    if (hazardSpan >= 50) {
+    this.grandmaCooldown--;
+    if (this.grandmaCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
+      // Grandma marches out on her rooftop telling the kids "TIME FOR BED!"
+      const gx = hazardSafeStart + hazardSpan * 0.68;
+      hazards.push(new Hazard(gx, roof.y, 'grandma', roof));
+      this.grandmaCooldown = 4 + Math.floor(Math.random() * 2);
+
+      // High reward collectibles arching cleanly above Grandma to encourage jumping over her!
+      collectibles.push(new Collectible(gx - 28, roof.y - 188, this._randomCollectible(partyActive)));
+      collectibles.push(new Collectible(gx + 26, roof.y - 204, 'pizza'));
+    } else if (hazardSpan >= 50) {
       const multiChance = Math.min(0.92, 0.45 + levelConfig.doubleHazardChance);
       if (hazardSpan >= 370 && levelConfig.level >= 2 && Math.random() < 0.5) {
         // 3 spaced obstacles on long higher-level rooftops!

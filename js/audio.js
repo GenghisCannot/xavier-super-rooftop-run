@@ -471,6 +471,32 @@ class SoundEngine {
     this._tone('triangle', 392, 329.63, 0.28, 0.22, 0.32);
     this._tone('sine', 261.63, 261.63, 0.35, 0.16, 0.52);
   }
+
+  playGrandmaBedtime() {
+    if (this.muted) return;
+    // Playful twinkling bedtime lullaby chime (G5 -> E5 -> C5 -> D5)
+    this._tone('sine', 783.99, 783.99, 0.14, 0.18, 0);
+    this._tone('sine', 659.25, 659.25, 0.14, 0.18, 0.11);
+    this._tone('triangle', 523.25, 523.25, 0.18, 0.18, 0.22);
+    this._tone('sine', 587.33, 587.33, 0.22, 0.15, 0.34);
+
+    // Optional playful Web Speech API "Time for bed!" callout (non-blocking, safe fallback)
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        const synth = window.speechSynthesis;
+        if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
+          synth.cancel();
+          const utter = new SpeechSynthesisUtterance('Time for bed!');
+          utter.pitch = 1.22;
+          utter.rate = 1.08;
+          utter.volume = 0.85;
+          synth.speak(utter);
+        }
+      }
+    } catch (_) {
+      // Ignore if speech synthesis is blocked or unsupported
+    }
+  }
 }
 
 export const soundEngine = new SoundEngine();

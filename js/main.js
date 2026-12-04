@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=14';
+import { soundEngine } from './audio.js?v=15';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,18 +22,18 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=14';
+} from './entities.js?v=15';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=14';
+} from './renderer.js?v=15';
 import {
   loadLeaderboard,
   recordHighScore,
   saveLeaderboardEntry,
-} from './leaderboard.js?v=14';
+} from './leaderboard.js?v=15';
 
 const BASE_SPEED = 335;
 const PARTY_DURATION = 6.0;
@@ -650,6 +650,8 @@ class SuperRooftopGame {
     this.completeSubtitle.textContent =
       reason === 'fall'
         ? `${heroName} FELL BETWEEN BUILDINGS — LVL ${this.level}`
+        : reason === 'grandma'
+        ? `GRANDMA SENT ${heroName} TO BED! — LVL ${this.level}`
         : `${heroName} RAN OUT OF HEARTS — LVL ${this.level}`;
     this.completeScoreRow.classList.remove('hidden', 'single-stat');
     this.completeBonusBox.classList.remove('hidden', 'stat-bonus');
@@ -865,16 +867,18 @@ class SuperRooftopGame {
   }
 
   _handleHazardHit(hazard) {
+    const isGrandma = hazard.type === 'grandma';
+
     // During Birthday Blast or Super Dog Flight, playfully bonk hazards away into stars!
     if (this.partyActive || this.player.ridingDaisy) {
       hazard.knockAway();
-      this.score += 2;
+      this.score += isGrandma ? 5 : 2;
       soundEngine.playCollect('basketball', this.combo + 2);
       spawnStarBurst(this.particles, hazard.x, hazard.y - 20, 12, '#facc15');
       this._spawnPopup(
         hazard.x + 56,
         hazard.y - 112,
-        this.player.ridingDaisy ? 'WOOF! BONK!' : 'BAM!',
+        isGrandma ? '5 MORE MINS! +5' : this.player.ridingDaisy ? 'WOOF! BONK!' : 'BAM!',
         '#facc15',
         '#1a1a2e',
         26,
@@ -905,13 +909,13 @@ class SuperRooftopGame {
 
       if (this.player.character === 'xavier') {
         spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 45, 30);
-        this._spawnPopup(hitPopupX, hitPopupY, 'SPLAT!', '#18181b', '#ffffff', 32, -98);
+        this._spawnPopup(hitPopupX, hitPopupY, isGrandma ? 'NO BEDTIME!' : 'SPLAT!', '#18181b', '#ffffff', 32, -98);
       } else if (this.player.character === 'kaia') {
         spawnStarBurst(this.particles, this.player.x, this.player.y - 45, 24, '#c084fc');
-        this._spawnPopup(hitPopupX, hitPopupY, 'POOF!', '#7e22ce', '#fef08a', 32, -98);
+        this._spawnPopup(hitPopupX, hitPopupY, isGrandma ? 'NO BEDTIME!' : 'POOF!', '#7e22ce', '#fef08a', 32, -98);
       } else {
         spawnWebBurst(this.particles, this.player.x, this.player.y - 50, 30);
-        this._spawnPopup(hitPopupX, hitPopupY, 'POOF!', '#ef4444', '#ffffff', 32, -98);
+        this._spawnPopup(hitPopupX, hitPopupY, isGrandma ? 'NO BEDTIME!' : 'POOF!', '#ef4444', '#ffffff', 32, -98);
       }
       this._updateHUD(true);
     } else {
@@ -929,13 +933,13 @@ class SuperRooftopGame {
       spawnStarBurst(this.particles, this.player.x, this.player.y - 36, 12, '#ef4444');
 
       if (this.player.hearts <= 0) {
-        this._spawnPopup(hitPopupX, hitPopupY, 'OOPS!', '#ef4444', '#ffffff', 32, -98);
-        this._triggerRunOver();
+        this._spawnPopup(hitPopupX, hitPopupY, isGrandma ? 'BEDTIME!!' : 'OOPS!', '#ef4444', '#ffffff', 32, -98);
+        this._triggerRunOver(isGrandma ? 'grandma' : 'hearts');
         return;
       }
 
       soundEngine.playStumble();
-      this._spawnPopup(hitPopupX, hitPopupY, 'OUCH! -1 ❤️', '#ef4444', '#ffffff', 32, -98);
+      this._spawnPopup(hitPopupX, hitPopupY, isGrandma ? 'BEDTIME! -1 ❤️' : 'OUCH! -1 ❤️', '#ef4444', '#ffffff', 32, -98);
 
       if (this.daisy) {
         this.daisy.bark(soundEngine, this.popups, 'GO! WOOF!');
@@ -1160,7 +1164,13 @@ class SuperRooftopGame {
     // Update entities
     for (const item of this.collectibles) item.update(dt, this.speed);
     for (const pu of this.powerUps) pu.update(dt, this.speed);
-    for (const hz of this.hazards) hz.update(dt, this.speed);
+    for (const hz of this.hazards) {
+      hz.update(dt, this.speed);
+      if (hz.type === 'grandma' && !hz.announced && !hz.knockedAway && hz.x < this.worldWidth - 20) {
+        hz.announced = true;
+        soundEngine.playGrandmaBedtime();
+      }
+    }
     for (const g of this.goals) g.update(dt, this.speed);
     if (this.finishGate) this.finishGate.update(dt, this.speed);
 
