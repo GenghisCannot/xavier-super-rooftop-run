@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=10';
+import { soundEngine } from './audio.js?v=11';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,18 +22,18 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=10';
+} from './entities.js?v=11';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=10';
+} from './renderer.js?v=11';
 import {
   loadLeaderboard,
   recordHighScore,
   saveLeaderboardEntry,
-} from './leaderboard.js?v=10';
+} from './leaderboard.js?v=11';
 
 const BASE_SPEED = 335;
 const PARTY_DURATION = 6.0;
@@ -440,7 +440,7 @@ class SuperRooftopGame {
         ? this.player.character === 'xavier'
           ? '#38bdf8'
           : this.player.character === 'kaia'
-            ? '#ec4899'
+            ? '#a855f7'
             : '#ef4444'
         : '#facc15';
     this.tapRipples.push(new TapRipple(rippleX, rippleY, rippleColor));
@@ -707,7 +707,7 @@ class SuperRooftopGame {
       const metaEl = document.createElement('span');
       metaEl.className = 'lb-meta';
       const suitTag =
-        entry.character === 'isaac' ? 'Spider' : entry.character === 'kaia' ? 'Super' : 'Venom';
+        entry.character === 'isaac' ? 'Spider' : entry.character === 'kaia' ? 'Hunter' : 'Venom';
       metaEl.textContent = `${suitTag} · LVL ${entry.level}`;
 
       const scoreEl = document.createElement('span');
@@ -815,9 +815,9 @@ class SuperRooftopGame {
         new ComicPopup(this.player.x + 30, this.player.y - 120, 'VENOM XAVIER!', '#18181b', '#ffffff')
       );
     } else if (this.player.character === 'kaia') {
-      spawnWebBurst(this.particles, this.player.x, this.player.y - 45, 28);
+      spawnStarBurst(this.particles, this.player.x, this.player.y - 45, 28, '#c084fc');
       this.popups.push(
-        new ComicPopup(this.player.x + 30, this.player.y - 115, 'SUPER KAIA!', '#ec4899', '#ffffff')
+        new ComicPopup(this.player.x + 30, this.player.y - 115, 'HUNTER KAIA!', '#7e22ce', '#fef08a')
       );
     } else {
       spawnWebBurst(this.particles, this.player.x, this.player.y - 55, 28);
@@ -877,8 +877,8 @@ class SuperRooftopGame {
         spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 45, 30);
         this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 100, 'SPLAT!', '#18181b', '#ffffff'));
       } else if (this.player.character === 'kaia') {
-        spawnWebBurst(this.particles, this.player.x, this.player.y - 45, 30);
-        this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 95, 'POOF!', '#ec4899', '#ffffff'));
+        spawnStarBurst(this.particles, this.player.x, this.player.y - 45, 24, '#c084fc');
+        this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 95, 'POOF!', '#7e22ce', '#fef08a'));
       } else {
         spawnWebBurst(this.particles, this.player.x, this.player.y - 50, 30);
         this.popups.push(new ComicPopup(this.player.x + 20, this.player.y - 100, 'POOF!', '#ef4444', '#ffffff'));

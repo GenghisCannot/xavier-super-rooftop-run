@@ -286,8 +286,8 @@ export class Player {
           spawnSymbioteBurst(particles, this.x, this.y - this.height * 0.5, 14);
           popups.push(new ComicPopup(this.x + 42, this.y - this.height - 54, 'SWING!', '#18181b', '#ffffff'));
         } else if (this.character === 'kaia') {
-          spawnWebBurst(particles, this.x, this.y - this.height * 0.5, 14);
-          popups.push(new ComicPopup(this.x + 42, this.y - this.height - 54, 'THWIP!', '#ec4899', '#ffffff'));
+          spawnStarBurst(particles, this.x + 18, this.y - this.height * 0.55, 16, '#c084fc');
+          popups.push(new ComicPopup(this.x + 42, this.y - this.height - 54, 'SLASH!', '#7e22ce', '#fef08a'));
         } else {
           spawnWebBurst(particles, this.x, this.y - this.height * 0.5, 14);
           popups.push(new ComicPopup(this.x + 42, this.y - this.height - 54, 'THWIP!', '#ef4444', '#ffffff'));
@@ -429,18 +429,18 @@ export class Player {
           )
         );
       } else if (this.character === 'kaia') {
-        // Super-Kaia pink/teal/white Ghost-Spider web sparkles!
+        // K-Pop Demon Hunter Kaia neon purple, cyan & gold energy stars!
         const r = Math.random();
         particles.push(
           new Particle(
-            this.x - 16,
-            this.y - this.height * 0.5 + (Math.random() - 0.5) * 30,
-            -110 - Math.random() * 55,
+            this.x - 14,
+            this.y - this.height * 0.52 + (Math.random() - 0.5) * 30,
+            -115 - Math.random() * 55,
             (Math.random() - 0.5) * 50,
-            r < 0.35 ? '#ec4899' : r < 0.65 ? '#22d3ee' : '#ffffff',
-            4 + Math.random() * 4,
-            0.42,
-            'web'
+            r < 0.45 ? '#c084fc' : r < 0.78 ? '#22d3ee' : '#facc15',
+            5 + Math.random() * 4.5,
+            0.44,
+            'star'
           )
         );
       } else {
@@ -937,8 +937,12 @@ export class WorldSpawner {
     this.decorCounter = 1;
     this.rooftopCount = 0;
     this.heightDir = -1; // Alternates up/down so players bounce vertically across rooftops!
-    this.powerUpCooldown = 3.5;
-    this.boneCooldown = 16.0;
+    this.powerUpCooldown = 6.0;
+    this.suitPowerUpsSpawned = 0;
+    this.maxSuitPowerUps = 2; // Strictly 1-2 Hero Transform Power-Ups per level!
+    this.boneCooldown = 14.0;
+    this.bonePowerUpsSpawned = 0;
+    this.maxBonePowerUps = 1;
     this.goalCooldown = 3;
   }
 
@@ -968,10 +972,11 @@ export class WorldSpawner {
     if (includeGameplayObjects) {
       // Starter cone near the right end of rooftop #1
       hazards.push(new Hazard(firstRoof.x + firstRoof.w - 185, groundBaseY, 'cone'));
-      // First Hero Power-Up appears on rooftop #2 at jump height
+      // 1st Hero Transform Power-Up spawns on rooftop #2-#3; at most 1-2 per entire level!
       this.powerUpCooldown = 0;
-      // Dog Bone earned later in the run rather than handed out immediately
-      this.boneCooldown = 16.0;
+      this.suitPowerUpsSpawned = 0;
+      this.boneCooldown = 14.0;
+      this.bonePowerUpsSpawned = 0;
     }
 
     // Pre-fill ahead
@@ -1056,20 +1061,28 @@ export class WorldSpawner {
       collectibles.push(new Collectible(gapCenterX + 28, gapPeakY, partyActive ? 'pizza' : this._randomCollectible(partyActive)));
     }
 
-    // Spawn Hero Power-Up OR Glowing Dog Bone Power-Up (placed at jump height so you leap for it!)
+    // Spawn Hero Transform Power-Up (strictly 1-2 per level!) OR Glowing Dog Bone (1 per level)
     let spawnedPowerUp = false;
-    if (this.powerUpCooldown <= 0) {
+    const canSpawnSuit =
+      this.suitPowerUpsSpawned < this.maxSuitPowerUps &&
+      this.powerUpCooldown <= 0 &&
+      (this.suitPowerUpsSpawned === 0 ? this.rooftopCount >= 2 : !playerHasSuit && this.rooftopCount >= 10);
+
+    if (canSpawnSuit) {
       const px = roof.x + Math.min(155, roof.w * 0.28);
       const py = ridingDaisy ? Math.max(165, roof.y - 210) : roof.y - 122;
       powerUps.push(new PowerUp(px, py, character, 'suit'));
       spawnedPowerUp = true;
-      this.powerUpCooldown = playerHasSuit ? 17.0 : 8.0;
-    } else if (!ridingDaisy && this.boneCooldown <= 0) {
+      this.suitPowerUpsSpawned++;
+      // Long cooldown so a 2nd transform orb only appears late in the level (1-2 total per level)
+      this.powerUpCooldown = 19.0;
+    } else if (!ridingDaisy && this.bonePowerUpsSpawned < this.maxBonePowerUps && this.boneCooldown <= 0) {
       const px = roof.x + Math.min(170, roof.w * 0.3);
       const py = roof.y - 135;
       powerUps.push(new PowerUp(px, py, character, 'bone'));
       spawnedPowerUp = true;
-      this.boneCooldown = 32.0;
+      this.bonePowerUpsSpawned++;
+      this.boneCooldown = 36.0;
     }
 
     // Spawn occasional Rooftop Basketball Hoop or AFL Goalposts (high jump reward!)

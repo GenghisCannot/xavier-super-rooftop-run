@@ -9,19 +9,19 @@
 const INK = '#1a1a2e';
 
 const SPRITE_PATHS = {
-  xavier: 'assets/sprites/xavier.png?v=10',
-  isaac: 'assets/sprites/isaac.png?v=10',
-  kaia: 'assets/sprites/kaia.png?v=10',
-  daisy: 'assets/sprites/daisy.png?v=10',
-  winston: 'assets/sprites/winston.png?v=10',
-  xavierRig: 'assets/sprites/xavier_rig.png?v=10',
-  isaacRig: 'assets/sprites/isaac_rig.png?v=10',
-  kaiaRig: 'assets/sprites/kaia_rig.png?v=10',
-  daisyRig: 'assets/sprites/daisy_rig.png?v=10',
-  winstonRig: 'assets/sprites/winston_rig.png?v=10',
-  xavierVenomRig: 'assets/sprites/xavier_venom_rig.png?v=10',
-  isaacSpiderRig: 'assets/sprites/isaac_spider_rig.png?v=10',
-  kaiaHeroRig: 'assets/sprites/kaia_hero_rig.png?v=10',
+  xavier: 'assets/sprites/xavier.png?v=11',
+  isaac: 'assets/sprites/isaac.png?v=11',
+  kaia: 'assets/sprites/kaia.png?v=11',
+  daisy: 'assets/sprites/daisy.png?v=11',
+  winston: 'assets/sprites/winston.png?v=11',
+  xavierRig: 'assets/sprites/xavier_rig.png?v=11',
+  isaacRig: 'assets/sprites/isaac_rig.png?v=11',
+  kaiaRig: 'assets/sprites/kaia_rig.png?v=11',
+  daisyRig: 'assets/sprites/daisy_rig.png?v=11',
+  winstonRig: 'assets/sprites/winston_rig.png?v=11',
+  xavierVenomRig: 'assets/sprites/xavier_venom_rig.png?v=11',
+  isaacSpiderRig: 'assets/sprites/isaac_spider_rig.png?v=11',
+  kaiaHeroRig: 'assets/sprites/kaia_hero_rig.png?v=11',
 };
 
 export const SPRITES = {
@@ -62,6 +62,14 @@ const KAIA_RIG_PARTS = {
   backLeg:  { sx: 314, sy: 4, sw: 139, sh: 124, ox: 20,  oy: 388, px: 128, py: 408 },
   frontLeg: { sx: 457, sy: 4, sw: 116, sh: 142, ox: 178, oy: 309, px: 200, py: 346 },
   body:     { sx: 577, sy: 4, sw: 201, sh: 421, ox: 85,  oy: 0,   px: 194, py: 260 },
+};
+
+const KAIA_HERO_RIG_PARTS = {
+  backArm:  { sx: 4,   sy: 4, sw: 127, sh: 129, ox: 0,   oy: 214, px: 108, py: 246 },
+  frontArm: { sx: 135, sy: 4, sw: 145, sh: 261, ox: 242, oy: 4,   px: 260, py: 224 },
+  backLeg:  { sx: 284, sy: 4, sw: 139, sh: 120, ox: 20,  oy: 392, px: 130, py: 412 },
+  frontLeg: { sx: 427, sy: 4, sw: 149, sh: 138, ox: 180, oy: 313, px: 202, py: 348 },
+  body:     { sx: 580, sy: 4, sw: 331, sh: 420, ox: 2,   oy: 0,   px: 194, py: 260 },
 };
 
 const RIG_META = {
@@ -105,7 +113,7 @@ const RIG_META = {
     srcW: 387,
     srcH: 512,
     order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
-    parts: KAIA_RIG_PARTS,
+    parts: KAIA_HERO_RIG_PARTS,
   },
   daisy: {
     atlasKey: 'daisyRig',
@@ -176,7 +184,7 @@ function getReadySprite(key) {
  * Draws an articulated 2D cutout character rig centered horizontally at x=0
  * with feet/paws resting on y=0, rotating each limb cleanly around its pivot.
  */
-function drawArticulatedRig(ctx, characterKey, targetH, anglesRad) {
+function drawArticulatedRig(ctx, characterKey, targetH, anglesRad, partFilter = null) {
   const rig = RIG_META[characterKey];
   if (!rig) return false;
   const atlas = getReadySprite(rig.atlasKey);
@@ -184,13 +192,15 @@ function drawArticulatedRig(ctx, characterKey, targetH, anglesRad) {
 
   const s = targetH / rig.srcH;
   const halfW = rig.srcW * 0.5;
+  const partsToDraw = partFilter || rig.order;
 
   ctx.save();
   ctx.scale(s, s);
   ctx.translate(-halfW, -rig.srcH);
 
-  for (const partKey of rig.order) {
+  for (const partKey of partsToDraw) {
     const p = rig.parts[partKey];
+    if (!p) continue;
     const ang = anglesRad[partKey] || 0;
     ctx.save();
     ctx.translate(p.px, p.py);
@@ -1279,7 +1289,7 @@ export class GameRenderer {
       pu.character === 'xavier'
         ? 'rgba(56, 189, 248, 0.35)'
         : pu.character === 'kaia'
-          ? 'rgba(244, 114, 182, 0.44)'
+          ? 'rgba(192, 132, 252, 0.52)'
           : 'rgba(250, 204, 21, 0.42)';
     drawStarShape(ctx, 0, 0, 8, 42 * pulse, 28 * pulse);
     ctx.fill();
@@ -1323,13 +1333,39 @@ export class GameRenderer {
           ctx.stroke();
         }
       }
+    } else if (player.character === 'kaia') {
+      // K-Pop Demon Hunter neon purple & cyan crystal sword crescent energy slash!
+      const alpha = Math.min(1, player.swingTimer / 0.32);
+      ctx.globalAlpha = alpha;
+      ctx.translate(player.x + 16, player.y - player.height * 0.58);
+      ctx.rotate(-0.25 + (0.42 - player.swingTimer) * 2.2);
+
+      // Outer glowing purple slash crescent
+      ctx.strokeStyle = '#a855f7';
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, 52, -Math.PI * 0.58, Math.PI * 0.34);
+      ctx.stroke();
+
+      // Inner razor cyan energy streak
+      ctx.strokeStyle = '#67e8f9';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, 52, -Math.PI * 0.52, Math.PI * 0.28);
+      ctx.stroke();
+
+      // Sparkling gold K-Pop star accent at slash tip
+      ctx.fillStyle = '#fef08a';
+      drawStarShape(ctx, Math.cos(-Math.PI * 0.35) * 56, Math.sin(-Math.PI * 0.35) * 56, 4, 14, 5);
+      ctx.fill();
     } else {
-      // Crisp white (Spider-Issac) or pink-shimmer (Super-Kaia) web-sling line!
+      // Iconic crisp white Spider-Man web-sling line!
       ctx.beginPath();
       ctx.moveTo(handX, handY);
       ctx.lineTo(ax, ay);
       ctx.lineWidth = 7;
-      ctx.strokeStyle = player.character === 'kaia' ? '#ec4899' : INK;
+      ctx.strokeStyle = INK;
       ctx.lineCap = 'round';
       ctx.stroke();
 
@@ -1478,43 +1514,70 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // 1. Draw the Hero Rider seated on Super Daisy's back (drawn slightly behind Daisy's neck/head overlap)
-    // Works for ALL FOUR forms: Xavier, Venom-Xavier, Isaac, and Spider-Isaac!
-    ctx.save();
-    ctx.translate(-4, -38);
-    ctx.rotate(0.14); // Leaning joyfully forward into the wind!
-    const riderScale = 0.82;
-    ctx.scale(riderScale, riderScale);
-    drawHeroCharacter(ctx, {
-      character: player.character,
-      hasSuit: player.hasSuit,
-      runCycle: time * 4,
-      inAir: true,
-      swinging: false,
-      time,
-      stumbling: false,
-      vy: -220,
-      riding: true,
-    });
-    ctx.restore();
-
-    // 2. Draw SUPER FLYING DAISY (or SUPER FLYING WINSTON for Kaia!) in heroic flight pose!
+    // Authentic 3-layer straddling ride pose (far leg behind dog -> flying dog -> torso & near leg straddling dog's flank!)
     const dogKey = player.character === 'kaia' ? 'winston' : 'daisy';
     const DEG = Math.PI / 180;
     const capeWave = Math.sin(time * 18);
     const tailWag = Math.sin(time * 20);
+    const flightBob = Math.sin(time * 9.5) * 2.6;
+    const riderBounce = Math.sin(time * 9.5 - 0.65) * 2.8;
     const dogH = dogKey === 'winston' ? 80 : 86;
+
+    const riderRigKey = player.hasSuit
+      ? player.character === 'isaac'
+        ? 'isaacSpider'
+        : player.character === 'kaia'
+          ? 'kaiaHero'
+          : 'xavierVenom'
+      : player.character;
+    const riderAtlasKey = RIG_META[riderRigKey] ? RIG_META[riderRigKey].atlasKey : null;
+    const hasRiderRig = Boolean(riderAtlasKey && getReadySprite(riderAtlasKey));
+
+    const baseHeroH = player.character === 'isaac' ? 114 : player.character === 'kaia' ? 82 : 96;
+    const riderH = baseHeroH * 0.8;
+    const isHunterSword = player.character === 'kaia' && player.hasSuit;
+    const cheerWave = Math.sin(time * 10.5);
+
+    // Seated straddling angles: near leg draped naturally down dog's flank, front hand gripping collar/neck
+    // (or holding Kaia's crystal sword forward), back arm raised joyfully cheering in the breeze!
+    const seatedAngles = {
+      backLeg: (-18 + cheerWave * 3) * DEG,
+      frontLeg: ((player.character === 'isaac' ? 20 : 26) + cheerWave * 3) * DEG,
+      frontArm: (isHunterSword ? 6 + cheerWave * 5 : 30 + cheerWave * 3) * DEG,
+      backArm: (68 + cheerWave * 14) * DEG,
+      body: (10 + cheerWave * 2.5) * DEG,
+    };
+
+    const seatX = dogKey === 'winston' ? -10 : -8;
+    const seatY =
+      (dogKey === 'winston' ? -14 : -16) +
+      (player.character === 'isaac' ? 4 : player.character === 'kaia' ? -4 : 0) +
+      riderBounce;
+    const riderLean = 0.12 + Math.max(-0.08, Math.min(0.08, player.vy * 0.00018));
+
+    // LAYER 1 (Behind dog): Rider's far-side leg tucked behind Daisy / Winston's back!
+    if (hasRiderRig) {
+      ctx.save();
+      ctx.translate(seatX, seatY);
+      ctx.rotate(riderLean);
+      drawArticulatedRig(ctx, riderRigKey, riderH, seatedAngles, ['backLeg']);
+      ctx.restore();
+    }
+
+    // LAYER 2 (Middle): SUPER FLYING DAISY / SUPER FLYING WINSTON in Superman flight pose!
+    const dogLegWave = Math.sin(time * 12) * 3.5;
     const flightAngles = {
-      backLegNear: 20 * DEG,
-      backLegFar: 16 * DEG,
-      frontLegNear: -24 * DEG,
-      frontLegFar: -18 * DEG,
+      backLegNear: (12 + dogLegWave) * DEG,
+      backLegFar: (8 - dogLegWave * 0.6) * DEG,
+      frontLegNear: (-14 - dogLegWave) * DEG,
+      frontLegFar: (-10 + dogLegWave * 0.6) * DEG,
       tail: tailWag * 16 * DEG,
-      cape: (-10 + capeWave * 14) * DEG,
-      body: 0,
+      cape: (-12 + capeWave * 15) * DEG,
+      body: Math.sin(time * 9.5) * 2 * DEG,
     };
 
     ctx.save();
+    ctx.translate(0, flightBob);
     ctx.scale(player.squashX, player.squashY);
     if (!drawArticulatedRig(ctx, dogKey, dogH, flightAngles)) {
       const dogImg = getReadySprite(dogKey);
@@ -1524,6 +1587,54 @@ export class GameRenderer {
       } else {
         drawDaisySprite(ctx, 0, 0, time * 8, time * 18, true, true, player.vy, dogKey);
       }
+    }
+
+    // Golden superhero flying saddle-strap & collar rein (anchors rider cleanly onto dog's back!)
+    ctx.save();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    // Saddle blanket curve on dog's back
+    ctx.fillStyle = player.character === 'kaia' ? '#a855f7' : '#facc15';
+    ctx.beginPath();
+    ctx.ellipse(seatX + 4, dogKey === 'winston' ? -40 : -44, 15, 7, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Glowing collar rein leading from dog's collar up to the rider's gripping hand
+    if (!isHunterSword) {
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(dogKey === 'winston' ? 16 : 18, dogKey === 'winston' ? -44 : -48);
+      ctx.quadraticCurveTo(8, -50, seatX + 20, seatY - riderH * 0.42);
+      ctx.stroke();
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.restore();
+
+    // LAYER 3 (In front of dog's back!): Rider seated squarely on the saddle with near leg straddling dog's flank!
+    ctx.save();
+    ctx.translate(seatX, seatY);
+    ctx.rotate(riderLean);
+    if (hasRiderRig) {
+      // Draw frontArm (holding collar/sword), body (seated torso + head), frontLeg (straddling dog's flank!), and cheering backArm!
+      drawArticulatedRig(ctx, riderRigKey, riderH, seatedAngles, ['frontArm', 'backArm', 'body', 'frontLeg']);
+    } else {
+      ctx.scale(0.8, 0.8);
+      drawHeroCharacter(ctx, {
+        character: player.character,
+        hasSuit: player.hasSuit,
+        runCycle: time * 2,
+        inAir: true,
+        swinging: false,
+        time,
+        stumbling: false,
+        vy: -160,
+        riding: true,
+      });
     }
     ctx.restore();
 
@@ -2939,16 +3050,16 @@ export function drawSpiderIcon(ctx, cx, cy, r) {
   ctx.restore();
 }
 
-/** Draws Kaia's White, Pink & Teal Ghost-Spider emblem icon (Power-Ups, Start Card badge & HUD) */
+/** Draws Kaia's K-Pop Demon Hunter Purple Crystal Sword & Star emblem (Power-Ups, Start Card badge & HUD) */
 export function drawGhostSpiderIcon(ctx, cx, cy, r) {
   ctx.save();
   ctx.translate(cx, cy);
 
-  // White & hot-pink medallion circle
+  // Rich neon-purple K-Pop Hunter medallion circle
   const grad = ctx.createLinearGradient(-r, -r, r, r);
-  grad.addColorStop(0, '#ffffff');
-  grad.addColorStop(0.65, '#fdf2f8');
-  grad.addColorStop(1, '#f472b6');
+  grad.addColorStop(0, '#c084fc');
+  grad.addColorStop(0.55, '#7e22ce');
+  grad.addColorStop(1, '#3b0764');
   ctx.fillStyle = grad;
   ctx.strokeStyle = INK;
   ctx.lineWidth = r * 0.12;
@@ -2957,43 +3068,55 @@ export function drawGhostSpiderIcon(ctx, cx, cy, r) {
   ctx.fill();
   ctx.stroke();
 
-  // Delicate pink web lines
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(236, 72, 153, 0.52)';
-  ctx.lineWidth = Math.max(1.2, r * 0.055);
-  for (let i = 0; i < 8; i++) {
-    const a = (Math.PI * i) / 4;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    ctx.stroke();
-  }
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
+  // Sparkling gold K-Pop 4-point star accents
+  ctx.fillStyle = '#fef08a';
+  drawStarShape(ctx, -r * 0.44, -r * 0.32, 4, r * 0.22, r * 0.08);
+  ctx.fill();
+  drawStarShape(ctx, r * 0.46, r * 0.24, 4, r * 0.18, r * 0.06);
+  ctx.fill();
 
-  // Cute cyan-white lenses framed in bright hot-pink!
-  ctx.fillStyle = '#ecfeff';
-  ctx.strokeStyle = '#ec4899';
-  ctx.lineWidth = r * 0.14;
+  // Glowing diagonal cyan-and-violet K-Pop Demon Hunter Crystal Sword!
+  ctx.rotate(0.52);
 
+  // Crystal blade (cyan core + neon purple outline)
+  ctx.fillStyle = '#67e8f9';
+  ctx.strokeStyle = '#e879f9';
+  ctx.lineWidth = Math.max(2, r * 0.1);
   ctx.beginPath();
-  ctx.moveTo(-r * 0.62, -r * 0.14);
-  ctx.quadraticCurveTo(-r * 0.2, -r * 0.34, -r * 0.1, r * 0.12);
-  ctx.quadraticCurveTo(-r * 0.42, r * 0.28, -r * 0.62, -r * 0.14);
+  ctx.moveTo(0, -r * 0.72);
+  ctx.lineTo(r * 0.17, -r * 0.42);
+  ctx.lineTo(r * 0.14, r * 0.2);
+  ctx.lineTo(-r * 0.14, r * 0.2);
+  ctx.lineTo(-r * 0.17, -r * 0.42);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
+  // Inner bright crystal highlight ridge
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = Math.max(1.4, r * 0.06);
   ctx.beginPath();
-  ctx.moveTo(r * 0.62, -r * 0.14);
-  ctx.quadraticCurveTo(r * 0.2, -r * 0.34, r * 0.1, r * 0.12);
-  ctx.quadraticCurveTo(r * 0.42, r * 0.28, r * 0.62, -r * 0.14);
-  ctx.closePath();
+  ctx.moveTo(0, -r * 0.6);
+  ctx.lineTo(0, r * 0.14);
+  ctx.stroke();
+
+  // Gold & violet crossguard
+  ctx.fillStyle = '#facc15';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = Math.max(1.8, r * 0.08);
+  roundRect(ctx, -r * 0.36, r * 0.16, r * 0.72, r * 0.16, r * 0.06);
+  ctx.fill();
+  ctx.stroke();
+
+  // Grip & diamond pommel
+  ctx.fillStyle = '#581c87';
+  roundRect(ctx, -r * 0.09, r * 0.3, r * 0.18, r * 0.34, r * 0.05);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#67e8f9';
+  ctx.beginPath();
+  ctx.arc(0, r * 0.64, r * 0.11, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
