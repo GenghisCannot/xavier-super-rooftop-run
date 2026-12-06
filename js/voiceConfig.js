@@ -62,4 +62,24 @@ export const VOICE_CONFIG = {
     enabled: false,
     description: 'Played when the Birthday Party Meter fills up for BIRTHDAY BLAST!',
   },
+  grandmaBedtime: {
+    file: 'grandma_bedtime.mp3',
+    enabled: true,
+    description: 'Real human voice for Grandma saying "Time for bed!"',
+  },
+  grandpaGemini: {
+    file: 'grandpa_gemini.mp3',
+    enabled: true,
+    description: 'Real human voice for Hulk Grandpa yelling "Gemini!"',
+  },
+  happyBirthdayXavier: {
+    file: 'happy_birthday_xavier.mp3',
+    enabled: true,
+    description: 'Human duet singing Happy Birthday to Xavier with warm acoustic piano',
+  },
+  xavierBlowCandles: {
+    file: 'xavier_blow_candles.mp3',
+    enabled: true,
+    description: 'Warm human birthday cheer when Xavier blows out the 4 birthday cake candles',
+  },
 };

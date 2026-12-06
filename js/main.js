@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=17';
+import { soundEngine } from './audio.js?v=18';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,18 +22,18 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=17';
+} from './entities.js?v=18';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=17';
+} from './renderer.js?v=18';
 import {
   loadLeaderboard,
   recordHighScore,
   saveLeaderboardEntry,
-} from './leaderboard.js?v=17';
+} from './leaderboard.js?v=18';
 
 const BASE_SPEED = 335;
 const PARTY_DURATION = 6.0;
@@ -98,6 +98,15 @@ class SuperRooftopGame {
     this.btnNextLevel = document.getElementById('btnNextLevel');
     this.btnNextLevelText = document.getElementById('btnNextLevelText');
     this.btnBackToSelect = document.getElementById('btnBackToSelect');
+
+    // Xavier-Exclusive End-of-Level Birthday Cake Celebration Modal
+    this.birthdayCakeOverlay = document.getElementById('birthdayCakeOverlay');
+    this.cakeModalSubtitle = document.getElementById('cakeModalSubtitle');
+    this.btnCakeCandles = document.getElementById('btnCakeCandles');
+    this.cakePromptPill = document.getElementById('cakePromptPill');
+    this.btnReplayBirthdaySong = document.getElementById('btnReplayBirthdaySong');
+    this.btnContinueFromCake = document.getElementById('btnContinueFromCake');
+    this.candlesBlownOut = false;
 
     this.rotateHint = document.getElementById('rotateHint');
     this.btnDismissRotate = document.getElementById('btnDismissRotate');
@@ -348,6 +357,52 @@ class SuperRooftopGame {
       this.returnToStart();
     });
 
+    // Xavier-Exclusive Interactive Birthday Cake Celebration Modal
+    if (this.btnCakeCandles) {
+      this.btnCakeCandles.addEventListener('click', () => {
+        soundEngine.unlock();
+        if (!this.candlesBlownOut) {
+          this.candlesBlownOut = true;
+          this.btnCakeCandles.classList.add('blown-out');
+          if (this.cakePromptPill) {
+            this.cakePromptPill.textContent = '★ WISH MADE! HAPPY 4TH BIRTHDAY! ★';
+            this.cakePromptPill.classList.add('wish-made');
+          }
+          if (this.cakeModalSubtitle) {
+            this.cakeModalSubtitle.textContent = 'SUPERHERO BIRTHDAY WISH GRANTED!';
+          }
+          soundEngine.playBlowCandlesCheer();
+          spawnConfettiCannon(this.particles, this.worldWidth, this.worldHeight);
+          spawnFireworks(this.particles, this.worldWidth * 0.35, this.worldHeight * 0.36);
+          spawnFireworks(this.particles, this.worldWidth * 0.65, this.worldHeight * 0.34);
+        } else {
+          // Extra playful fireworks burst if Xavier taps the cake again!
+          soundEngine.playCollect('gift', 6);
+          spawnFireworks(this.particles, this.worldWidth * (0.3 + Math.random() * 0.4), this.worldHeight * 0.34);
+        }
+      });
+    }
+
+    if (this.btnReplayBirthdaySong) {
+      this.btnReplayBirthdaySong.addEventListener('click', () => {
+        soundEngine.unlock();
+        this._resetBirthdayCakeState();
+        soundEngine.playHappyBirthdaySong();
+        spawnConfettiCannon(this.particles, this.worldWidth, this.worldHeight);
+      });
+    }
+
+    if (this.btnContinueFromCake) {
+      this.btnContinueFromCake.addEventListener('click', () => {
+        soundEngine.unlock();
+        soundEngine.stopHappyBirthdaySong();
+        if (this.birthdayCakeOverlay) {
+          this.birthdayCakeOverlay.classList.add('hidden');
+        }
+        this.levelCompleteOverlay.classList.remove('hidden');
+      });
+    }
+
     // Prevent pinch/double-tap zoom & scroll on iPad Safari
     this.canvas.addEventListener(
       'touchstart',
@@ -579,11 +634,29 @@ class SuperRooftopGame {
     this._spawnPopup(this.player.x + 86, this.player.y - this.player.height - 72, banner, '#facc15', '#1a1a2e', 24);
 
     // Toggle overlays
+    soundEngine.stopHappyBirthdaySong();
     this.startOverlay.classList.add('hidden');
     this.levelCompleteOverlay.classList.add('hidden');
+    if (this.birthdayCakeOverlay) {
+      this.birthdayCakeOverlay.classList.add('hidden');
+    }
     this.hudOverlay.classList.remove('hidden');
     this._syncRotateHint();
     this._updateHUD(true);
+  }
+
+  _resetBirthdayCakeState() {
+    this.candlesBlownOut = false;
+    if (this.btnCakeCandles) {
+      this.btnCakeCandles.classList.remove('blown-out');
+    }
+    if (this.cakePromptPill) {
+      this.cakePromptPill.textContent = 'TAP THE CAKE TO BLOW OUT THE CANDLES!';
+      this.cakePromptPill.classList.remove('wish-made');
+    }
+    if (this.cakeModalSubtitle) {
+      this.cakeModalSubtitle.textContent = `LEVEL ${this.level} CLEARED — SING ALONG!`;
+    }
   }
 
   _completeLevel() {
@@ -601,7 +674,7 @@ class SuperRooftopGame {
     this.scoreSavedForScreen = false;
     recordHighScore(this.score);
 
-    soundEngine.playLevelComplete();
+    const isXavierBirthday = this.selectedCharacter === 'xavier';
     spawnConfettiCannon(this.particles, this.worldWidth, this.worldHeight);
     spawnFireworks(this.particles, this.player.x + 60, this.player.y - 110);
 
@@ -628,7 +701,18 @@ class SuperRooftopGame {
 
     this._renderLeaderboardList(loadLeaderboard(), this.lastSavedEntryId);
     this.daisyRidePill.classList.add('hidden');
-    this.levelCompleteOverlay.classList.remove('hidden');
+
+    if (isXavierBirthday && this.birthdayCakeOverlay) {
+      // Xavier-Exclusive Special Birthday Cake Popup + Real Human Happy Birthday Song!
+      this._resetBirthdayCakeState();
+      this.levelCompleteOverlay.classList.add('hidden');
+      this.birthdayCakeOverlay.classList.remove('hidden');
+      soundEngine.playHappyBirthdaySong();
+    } else {
+      soundEngine.playLevelComplete();
+      this.levelCompleteOverlay.classList.remove('hidden');
+    }
+
     this._syncRotateHint();
     this._updateHUD(true);
   }
@@ -733,6 +817,7 @@ class SuperRooftopGame {
   }
 
   returnToStart() {
+    soundEngine.stopHappyBirthdaySong();
     this.mode = 'START';
     this.partyActive = false;
     this.partyTimer = 0;
@@ -746,6 +831,9 @@ class SuperRooftopGame {
     this.isFlyDownKeyHeld = false;
     this.daisyRidePill.classList.add('hidden');
     this.levelCompleteOverlay.classList.add('hidden');
+    if (this.birthdayCakeOverlay) {
+      this.birthdayCakeOverlay.classList.add('hidden');
+    }
     this.hudOverlay.classList.add('hidden');
     this.startOverlay.classList.remove('hidden');
     this._syncRotateHint();
@@ -781,17 +869,31 @@ class SuperRooftopGame {
 
   _handleCollectItem(item, byDaisy = false) {
     this.combo++;
+    const isBirthdayBonus = item.type === 'gift' || item.type === 'cupcake';
     const isPizza = item.type === 'pizza';
-    const basePoints = isPizza ? 3 : 1;
+    const basePoints = isBirthdayBonus ? 4 : isPizza ? 3 : 1;
     const points = this.partyActive ? basePoints * 2 : basePoints;
     this.score += points;
 
     soundEngine.playCollect(item.type, this.combo);
 
-    const burstColor = isPizza ? '#f97316' : item.type === 'footy' ? '#ef4444' : '#facc15';
-    spawnStarBurst(this.particles, item.x, item.y, isPizza ? 12 : 7, burstColor);
+    const burstColor =
+      item.type === 'gift'
+        ? '#e11d48'
+        : item.type === 'cupcake'
+        ? '#f472b6'
+        : isPizza
+        ? '#f97316'
+        : item.type === 'footy'
+        ? '#ef4444'
+        : '#facc15';
+    spawnStarBurst(this.particles, item.x, item.y, isBirthdayBonus ? 14 : isPizza ? 12 : 7, burstColor);
 
-    if (isPizza) {
+    if (isBirthdayBonus) {
+      const clearY = Math.min(item.y - 96, this.player.y - this.player.height - 96);
+      const label = item.type === 'gift' ? `GIFT! +${points}` : `B-DAY! +${points}`;
+      this._spawnPopup(item.x + 68, clearY, label, '#fbbf24', '#090d16', 30, -88);
+    } else if (isPizza) {
       const clearY = Math.min(item.y - 96, this.player.y - this.player.height - 92);
       this._spawnPopup(item.x + 68, clearY, 'YUM! +' + points, '#facc15', '#1a1a2e', 30, -86);
     } else if (byDaisy && (!this._lastPawPopupTime || this.time - this._lastPawPopupTime > 0.65)) {
@@ -801,7 +903,7 @@ class SuperRooftopGame {
     }
 
     if (!this.partyActive) {
-      this._addPartyCharge(byDaisy ? 1.5 : isPizza ? 5.0 : 2.2);
+      this._addPartyCharge(byDaisy ? 1.5 : isBirthdayBonus ? 6.5 : isPizza ? 5.0 : 2.2);
     }
   }
 
@@ -1084,6 +1186,8 @@ class SuperRooftopGame {
         'xavier',
         false,
         false,
+        false,
+        this.levelConfig,
         false
       );
     }
@@ -1172,7 +1276,8 @@ class SuperRooftopGame {
           this.rooftops,
           this.collectibles,
           this.groundBaseY,
-          this.levelConfig
+          this.levelConfig,
+          this.player.character
         );
         this.finishGate = res.gate;
         rightEdge = res.rightEdge;

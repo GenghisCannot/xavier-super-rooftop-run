@@ -32,7 +32,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/style.css?v=12" />
+  <link rel="stylesheet" href="css/style.css?v=18" />
 </head>
 <body>
   <main id="gameRoot" class="game-root">
@@ -355,6 +355,65 @@
       </div>
     </section>
 
+    <!-- Xavier-Exclusive End-of-Level Birthday Cake Celebration Modal -->
+    <section id="birthdayCakeOverlay" class="birthday-cake-overlay hidden" aria-label="Happy 4th Birthday Xavier Celebration">
+      <div class="cake-card">
+        <div class="cake-ribbon">
+          <span class="sparkle-star" aria-hidden="true">★</span>
+          <h2 id="cakeModalTitle" class="cake-title">HAPPY 4TH BIRTHDAY XAVIER!</h2>
+          <span class="sparkle-star" aria-hidden="true">★</span>
+        </div>
+
+        <p id="cakeModalSubtitle" class="cake-subtitle">LEVEL 1 CLEARED — SING ALONG!</p>
+
+        <button
+          id="btnCakeCandles"
+          class="cake-stage-btn"
+          type="button"
+          aria-label="Tap to blow out Xavier's 4 birthday candles"
+        >
+          <div class="cake-glow-backdrop" aria-hidden="true"></div>
+          <img
+            src="assets/sprites/birthday_cake.png?v=18"
+            alt="Xavier's 4th Birthday Cake"
+            class="cake-sprite"
+            draggable="false"
+          />
+          <span class="candle-anchor candle-1" aria-hidden="true">
+            <span class="candle-flame"></span>
+            <span class="candle-smoke"></span>
+          </span>
+          <span class="candle-anchor candle-2" aria-hidden="true">
+            <span class="candle-flame"></span>
+            <span class="candle-smoke"></span>
+          </span>
+          <span class="candle-anchor candle-3" aria-hidden="true">
+            <span class="candle-flame"></span>
+            <span class="candle-smoke"></span>
+          </span>
+          <span class="candle-anchor candle-4" aria-hidden="true">
+            <span class="candle-flame"></span>
+            <span class="candle-smoke"></span>
+          </span>
+        </button>
+
+        <div id="cakePromptPill" class="cake-prompt-pill" role="status">
+          TAP THE CAKE TO BLOW OUT THE CANDLES!
+        </div>
+
+        <div class="cake-actions">
+          <button id="btnReplayBirthdaySong" class="btn-cake-replay" type="button">
+            <span aria-hidden="true">🎵</span>
+            <span>SING AGAIN</span>
+          </button>
+          <button id="btnContinueFromCake" class="btn-cake-continue" type="button">
+            <span>CONTINUE TO SCORES</span>
+            <span aria-hidden="true">▶</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- Subtle Non-Blocking Portrait Rotate Hint -->
     <div id="rotateHint" class="rotate-hint hidden" role="status" aria-live="polite">
       <svg class="rotate-icon" viewBox="0 0 36 36" width="22" height="22" aria-hidden="true">
@@ -368,6 +427,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/main.js?v=17"></script>
+  <script type="module" src="js/main.js?v=18"></script>
 </body>
 </html>

@@ -664,7 +664,7 @@ export class Daisy {
 }
 
 export class Rooftop {
-  constructor(x, y, w, paletteIndex, decorSeed, bobAmp = 0) {
+  constructor(x, y, w, paletteIndex, decorSeed, bobAmp = 0, isXavier = false) {
     this.x = x;
     this.y = y;
     this.baseY = y;
@@ -672,9 +672,12 @@ export class Rooftop {
     this.w = w;
     this.palette = BUILDING_PALETTES[paletteIndex % BUILDING_PALETTES.length];
     this.decorSeed = decorSeed;
-    this.hasBalloons = decorSeed % 3 === 0;
+    this.isXavier = Boolean(isXavier);
+    this.hasBalloons = isXavier ? decorSeed % 2 === 0 : decorSeed % 3 === 0;
+    this.hasBirthdaySign = isXavier && w >= 420 && decorSeed % 3 === 1;
+    this.hasPartyBunting = isXavier && decorSeed % 2 === 1;
     this.hasAntenna = decorSeed % 2 === 0;
-    this.hasWaterTower = w > 540 && decorSeed % 4 === 1;
+    this.hasWaterTower = !this.hasBirthdaySign && w > 540 && decorSeed % 4 === 1;
     this.windowRows = 5;
 
     // Gentle vertical up-and-down motion for dynamic rooftops!
@@ -697,10 +700,10 @@ export class Collectible {
     this.x = x;
     this.y = y;
     this.baseY = y;
-    this.type = type; // 'footy' | 'basketball' | 'pizza'
+    this.type = type; // 'footy' | 'basketball' | 'pizza' | 'gift' | 'cupcake'
     this.collected = false;
     this.phase = Math.random() * Math.PI * 2;
-    this.radius = type === 'pizza' ? 24 : 21;
+    this.radius = type === 'pizza' || type === 'gift' || type === 'cupcake' ? 24 : 21;
   }
 
   update(dt, speed) {
@@ -1105,6 +1108,7 @@ export class WorldSpawner {
     levelConfig = getLevelConfig(1)
   ) {
     this.reset();
+    const isXavier = includeGameplayObjects && character === 'xavier';
     const rooftops = [];
     const collectibles = [];
     const powerUps = [];
@@ -1112,13 +1116,22 @@ export class WorldSpawner {
     const goals = [];
 
     // Crisp steady starting rooftop leading cleanly into the first bobbing rooftop jump!
-    const firstRoof = new Rooftop(-80, groundBaseY, Math.max(740, worldWidth * 0.76), 0, 1, 0);
+    const firstRoof = new Rooftop(-80, groundBaseY, Math.max(740, worldWidth * 0.76), 0, 1, 0, isXavier);
+    if (isXavier) {
+      firstRoof.hasBalloons = true;
+      firstRoof.hasBirthdaySign = true;
+      firstRoof.hasPartyBunting = true;
+    }
     rooftops.push(firstRoof);
     this.nextPalette = 1;
     this.rooftopCount = 1;
 
-    // High jump-arc starter collectibles (must jump to grab!)
-    this._spawnCollectibleArc(collectibles, 470, groundBaseY - 118, 3, 64, 54);
+    // High jump-arc starter collectibles (Xavier immediately gets a celebratory Birthday Gift in his first arc!)
+    this._spawnCollectibleArc(collectibles, 470, groundBaseY - 118, 3, 64, 54, false, isXavier);
+    if (isXavier && collectibles.length >= 2) {
+      collectibles[1].type = 'gift';
+      collectibles[1].radius = 24;
+    }
 
     if (includeGameplayObjects) {
       // Starter cone near the right end of rooftop #1
@@ -1144,23 +1157,29 @@ export class WorldSpawner {
         false,
         false,
         false,
-        levelConfig
+        levelConfig,
+        includeGameplayObjects
       );
     }
     return { rooftops, collectibles, powerUps, hazards, goals };
   }
 
-  spawnFinishRooftop(rooftops, collectibles, groundBaseY, levelConfig) {
+  spawnFinishRooftop(rooftops, collectibles, groundBaseY, levelConfig, character = 'xavier') {
+    const isXavier = character === 'xavier';
     const prev = rooftops[rooftops.length - 1];
     const prevRight = prev ? prev.x + prev.w : 0;
     const gap = Math.max(125, levelConfig.gapMin);
     const width = 920;
-    const roof = new Rooftop(prevRight + gap, groundBaseY, width, this.nextPalette++, this.decorCounter++, 0);
+    const roof = new Rooftop(prevRight + gap, groundBaseY, width, this.nextPalette++, this.decorCounter++, 0, isXavier);
     roof.hasBalloons = true;
+    if (isXavier) {
+      roof.hasBirthdaySign = true;
+      roof.hasPartyBunting = true;
+    }
     rooftops.push(roof);
 
     // High victory arc leading into the Finish Gate
-    this._spawnCollectibleArc(collectibles, roof.x + 120, groundBaseY - 125, 3, 66, 48, true);
+    this._spawnCollectibleArc(collectibles, roof.x + 120, groundBaseY - 125, 3, 66, 48, true, isXavier);
     const gate = new FinishGate(roof.x + 420, groundBaseY, levelConfig.level, roof);
     return { gate, rightEdge: roof.x + roof.w };
   }
@@ -1176,8 +1195,10 @@ export class WorldSpawner {
     playerHasSuit,
     partyActive,
     ridingDaisy = false,
-    levelConfig = getLevelConfig(1)
+    levelConfig = getLevelConfig(1),
+    isActiveGameplay = true
   ) {
+    const isXavier = isActiveGameplay && character === 'xavier';
     const prev = rooftops[rooftops.length - 1];
     const prevRight = prev ? prev.x + prev.w : 0;
 
@@ -1201,7 +1222,7 @@ export class WorldSpawner {
     }
 
     const bobAmp = 14 + (this.decorCounter % 3) * 5; // Smooth 14-24px vertical rooftop motion!
-    const roof = new Rooftop(prevRight + gap, Math.round(y), width, this.nextPalette++, this.decorCounter++, bobAmp);
+    const roof = new Rooftop(prevRight + gap, Math.round(y), width, this.nextPalette++, this.decorCounter++, bobAmp, isXavier);
     rooftops.push(roof);
     this.rooftopCount++;
 
@@ -1209,8 +1230,8 @@ export class WorldSpawner {
     if (partyActive || Math.random() < 0.65) {
       const gapCenterX = prevRight + gap * 0.5;
       const gapPeakY = Math.min(prevY, roof.y) - 138;
-      collectibles.push(new Collectible(gapCenterX - 28, gapPeakY + 14, this._randomCollectible(partyActive)));
-      collectibles.push(new Collectible(gapCenterX + 28, gapPeakY, partyActive ? 'pizza' : this._randomCollectible(partyActive)));
+      collectibles.push(new Collectible(gapCenterX - 28, gapPeakY + 14, this._randomCollectible(partyActive, isXavier)));
+      collectibles.push(new Collectible(gapCenterX + 28, gapPeakY, partyActive ? (isXavier ? 'gift' : 'pizza') : this._randomCollectible(partyActive, isXavier)));
     }
 
     // Spawn Hero Transform Power-Up (strictly 1-2 per level!) OR Glowing Dog Bone (1 per level)
@@ -1270,8 +1291,8 @@ export class WorldSpawner {
       if (this.grandmaCooldown <= 0) this.grandmaCooldown = 2;
 
       // High reward collectibles arching cleanly above Hulk Grandpa!
-      collectibles.push(new Collectible(gx - 30, roof.y - 208, this._randomCollectible(partyActive)));
-      collectibles.push(new Collectible(gx + 26, roof.y - 224, 'pizza'));
+      collectibles.push(new Collectible(gx - 30, roof.y - 208, this._randomCollectible(partyActive, isXavier)));
+      collectibles.push(new Collectible(gx + 26, roof.y - 224, isXavier ? 'gift' : 'pizza'));
     } else if (this.grandmaCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
       // Grandma marches out on her rooftop telling the kids "TIME FOR BED!"
       const gx = hazardSafeStart + hazardSpan * 0.68;
@@ -1280,8 +1301,8 @@ export class WorldSpawner {
       if (this.grandpaCooldown <= 0) this.grandpaCooldown = 2;
 
       // High reward collectibles arching cleanly above Grandma to encourage jumping over her!
-      collectibles.push(new Collectible(gx - 28, roof.y - 188, this._randomCollectible(partyActive)));
-      collectibles.push(new Collectible(gx + 26, roof.y - 204, 'pizza'));
+      collectibles.push(new Collectible(gx - 28, roof.y - 188, this._randomCollectible(partyActive, isXavier)));
+      collectibles.push(new Collectible(gx + 26, roof.y - 204, isXavier ? 'cupcake' : 'pizza'));
     } else if (hazardSpan >= 50) {
       const multiChance = Math.min(0.92, 0.45 + levelConfig.doubleHazardChance);
       if (hazardSpan >= 370 && levelConfig.level >= 2 && Math.random() < 0.5) {
@@ -1292,7 +1313,7 @@ export class WorldSpawner {
           hazards.push(new Hazard(hx, roof.y, hType, roof));
           if (Math.random() < 0.45) {
             const apexY = hType === 'drone' ? roof.y - 195 : roof.y - 142;
-            collectibles.push(new Collectible(hx, apexY, this._randomCollectible(partyActive)));
+            collectibles.push(new Collectible(hx, apexY, this._randomCollectible(partyActive, isXavier)));
           }
         }
       } else if (hazardSpan >= 205 && Math.random() < multiChance) {
@@ -1304,10 +1325,10 @@ export class WorldSpawner {
         hazards.push(new Hazard(hx1, roof.y, t1, roof));
         hazards.push(new Hazard(hx2, roof.y, t2, roof));
         if (Math.random() < 0.55) {
-          collectibles.push(new Collectible(hx1, roof.y - 142, this._randomCollectible(partyActive)));
+          collectibles.push(new Collectible(hx1, roof.y - 142, this._randomCollectible(partyActive, isXavier)));
         }
         if (Math.random() < 0.5) {
-          collectibles.push(new Collectible(hx2, t2 === 'drone' ? roof.y - 195 : roof.y - 150, this._randomCollectible(partyActive)));
+          collectibles.push(new Collectible(hx2, t2 === 'drone' ? roof.y - 195 : roof.y - 150, this._randomCollectible(partyActive, isXavier)));
         }
       } else {
         const hx = hazardSafeStart + hazardSpan * (0.25 + Math.random() * 0.5);
@@ -1316,9 +1337,9 @@ export class WorldSpawner {
         // Place 1-2 high items above the obstacle so you must bounce high to grab them!
         if (Math.random() < 0.6) {
           const apexY = hType === 'drone' ? roof.y - 195 : roof.y - 145;
-          collectibles.push(new Collectible(hx, apexY, this._randomCollectible(partyActive)));
+          collectibles.push(new Collectible(hx, apexY, this._randomCollectible(partyActive, isXavier)));
           if (Math.random() < 0.45) {
-            collectibles.push(new Collectible(hx + 52, apexY - 24, 'pizza'));
+            collectibles.push(new Collectible(hx + 52, apexY - 24, isXavier ? (Math.random() < 0.5 ? 'gift' : 'cupcake') : 'pizza'));
           }
         }
       }
@@ -1335,7 +1356,8 @@ export class WorldSpawner {
           partyActive ? 4 : 2,
           68,
           44,
-          partyActive
+          partyActive,
+          isXavier
         );
       }
     }
@@ -1343,30 +1365,45 @@ export class WorldSpawner {
     // High-altitude sky collectibles while soaring on Super Daisy!
     if (ridingDaisy) {
       const skyY = Math.max(150, groundBaseY - 245 - Math.random() * 95);
-      this._spawnCollectibleArc(collectibles, roof.x + 80, skyY, 3, 78, 46, true);
+      this._spawnCollectibleArc(collectibles, roof.x + 80, skyY, 3, 78, 46, true, isXavier);
     }
 
     // Bonus upper-sky items during BIRTHDAY BLAST!
     if (partyActive) {
-      this._spawnCollectibleArc(collectibles, roof.x + 90, roof.y - 165, 3, 76, 44, true);
+      this._spawnCollectibleArc(collectibles, roof.x + 90, roof.y - 165, 3, 76, 44, true, isXavier);
     }
 
     return roof.x + roof.w;
   }
 
-  _spawnCollectibleArc(collectibles, startX, baseY, count, stepX, arcHeight, partyActive = false) {
+  _spawnCollectibleArc(collectibles, startX, baseY, count, stepX, arcHeight, partyActive = false, isXavier = false) {
     for (let i = 0; i < count; i++) {
       const t = count > 1 ? i / (count - 1) : 0.5;
       const arch = Math.sin(t * Math.PI) * arcHeight;
+      const centerBonus = isXavier ? (i % 2 === 0 ? 'cupcake' : 'gift') : 'pizza';
       const type = i === Math.floor(count / 2) && (partyActive || Math.random() < 0.55)
-        ? 'pizza'
-        : this._randomCollectible(partyActive);
+        ? centerBonus
+        : this._randomCollectible(partyActive, isXavier);
       collectibles.push(new Collectible(startX + i * stepX, baseY - arch, type));
     }
   }
 
-  _randomCollectible(partyActive = false) {
+  _randomCollectible(partyActive = false, isXavier = false) {
     const r = Math.random();
+    if (isXavier) {
+      if (partyActive) {
+        if (r < 0.28) return 'gift';
+        if (r < 0.52) return 'cupcake';
+        if (r < 0.72) return 'pizza';
+        if (r < 0.86) return 'footy';
+        return 'basketball';
+      }
+      if (r < 0.16) return 'gift';
+      if (r < 0.30) return 'cupcake';
+      if (r < 0.54) return 'footy';
+      if (r < 0.80) return 'basketball';
+      return 'pizza';
+    }
     if (partyActive) {
       if (r < 0.45) return 'pizza';
       if (r < 0.73) return 'footy';

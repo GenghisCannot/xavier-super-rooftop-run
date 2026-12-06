@@ -13,7 +13,7 @@ import {
   VOICE_COOLDOWN_MS,
   VOICE_EVENT_COOLDOWN_MS,
   VOICE_CONFIG,
-} from './voiceConfig.js';
+} from './voiceConfig.js?v=18';
 
 class SoundEngine {
   constructor() {
@@ -32,6 +32,9 @@ class SoundEngine {
     /** @type {Map<string, number>} */
     this.lastEventVoiceTime = new Map();
     this.activeVoiceSource = null;
+    this.activeEnemyVoiceSource = null;
+    this.activeBirthdaySource = null;
+    this._preloadPromise = null;
 
     // Restore mute preference if available
     try {
@@ -87,13 +90,17 @@ class SoundEngine {
         0.02
       );
     }
-    if (this.muted && this.activeVoiceSource) {
-      try {
-        this.activeVoiceSource.stop();
-      } catch {
-        // Ignore
+    if (this.muted) {
+      for (const prop of ['activeVoiceSource', 'activeEnemyVoiceSource', 'activeBirthdaySource']) {
+        if (this[prop]) {
+          try {
+            this[prop].stop();
+          } catch {
+            // Ignore
+          }
+          this[prop] = null;
+        }
       }
-      this.activeVoiceSource = null;
     }
     try {
       localStorage.setItem('xavier_run_muted', this.muted ? '1' : '0');
@@ -112,49 +119,101 @@ class SoundEngine {
    * Preloads only voice clips that are explicitly enabled in voiceConfig.js
    * or listed in assets/audio/voices/manifest.json — guaranteeing zero 404 spam.
    */
-  async preloadConfiguredVoices() {
-    if (this.loadingVoices || this.voicesLoaded) return;
+  preloadConfiguredVoices() {
+    if (this.voicesLoaded) return Promise.resolve();
+    if (this._preloadPromise) return this._preloadPromise;
     this.loadingVoices = true;
 
-    const availableFiles = new Set();
-    try {
-      const resp = await fetch(`${VOICE_BASE_PATH}manifest.json`, {
-        cache: 'no-cache',
-      });
-      if (resp.ok) {
-        const data = await resp.json();
-        if (Array.isArray(data?.available)) {
-          for (const f of data.available) {
-            if (typeof f === 'string') availableFiles.add(f);
+    this._preloadPromise = (async () => {
+      const availableFiles = new Set();
+      try {
+        const resp = await fetch(`${VOICE_BASE_PATH}manifest.json`, {
+          cache: 'no-cache',
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          if (Array.isArray(data?.available)) {
+            for (const f of data.available) {
+              if (typeof f === 'string') availableFiles.add(f);
+            }
           }
         }
+      } catch {
+        // Silently ignore if running from file:// or offline
       }
+
+      const loadTasks = [];
+      for (const [eventKey, cfg] of Object.entries(VOICE_CONFIG)) {
+        if (!cfg || !cfg.file) continue;
+        if (!cfg.enabled && !availableFiles.has(cfg.file)) continue;
+
+        const url = `${VOICE_BASE_PATH}${cfg.file}?v=18`;
+        loadTasks.push(
+          fetch(url)
+            .then((r) => (r.ok ? r.arrayBuffer() : null))
+            .then((buf) => (buf && this.ctx ? this.ctx.decodeAudioData(buf) : null))
+            .then((decoded) => {
+              if (decoded) this.voiceBuffers.set(eventKey, decoded);
+            })
+            .catch(() => {
+              // Gracefully fall back to synthesized SFX
+            })
+        );
+      }
+
+      await Promise.all(loadTasks);
+      this.voicesLoaded = true;
+      this.loadingVoices = false;
+    })();
+
+    return this._preloadPromise;
+  }
+
+  /**
+   * Plays a preloaded human voice clip on a dedicated channel ('voice' | 'enemy' | 'birthday').
+   */
+  _playPreloadedClip(eventKey, { volume = 1.12, slot = 'voice', onEnded = null } = {}) {
+    if (this.muted || !this.ctx || !this.masterGain) return false;
+    const buffer = this.voiceBuffers.get(eventKey);
+    if (!buffer) return false;
+
+    const slotProp =
+      slot === 'birthday'
+        ? 'activeBirthdaySource'
+        : slot === 'enemy'
+        ? 'activeEnemyVoiceSource'
+        : 'activeVoiceSource';
+
+    try {
+      if (this[slotProp]) {
+        try {
+          this[slotProp].stop();
+        } catch {
+          // Ignore
+        }
+        this[slotProp] = null;
+      }
+
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = this.ctx.createGain();
+      gain.gain.value = volume;
+      source.connect(gain);
+      gain.connect(this.masterGain);
+      source.onended = () => {
+        if (this[slotProp] === source) {
+          this[slotProp] = null;
+        }
+        if (typeof onEnded === 'function') {
+          onEnded();
+        }
+      };
+      source.start(0);
+      this[slotProp] = source;
+      return true;
     } catch {
-      // Silently ignore if running from file:// or offline
+      return false;
     }
-
-    const loadTasks = [];
-    for (const [eventKey, cfg] of Object.entries(VOICE_CONFIG)) {
-      if (!cfg || !cfg.file) continue;
-      if (!cfg.enabled && !availableFiles.has(cfg.file)) continue;
-
-      const url = `${VOICE_BASE_PATH}${cfg.file}`;
-      loadTasks.push(
-        fetch(url)
-          .then((r) => (r.ok ? r.arrayBuffer() : null))
-          .then((buf) => (buf && this.ctx ? this.ctx.decodeAudioData(buf) : null))
-          .then((decoded) => {
-            if (decoded) this.voiceBuffers.set(eventKey, decoded);
-          })
-          .catch(() => {
-            // Gracefully fall back to synthesized SFX
-          })
-      );
-    }
-
-    await Promise.all(loadTasks);
-    this.voicesLoaded = true;
-    this.loadingVoices = false;
   }
 
   /**
@@ -368,6 +427,14 @@ class SoundEngine {
   }
 
   playCollect(type, combo = 1) {
+    if (type === 'gift' || type === 'cupcake') {
+      // Extra festive birthday present / cupcake sparkle chord!
+      this._tone('triangle', 587.33, 880, 0.13, 0.24, 0);
+      this._tone('sine', 783.99, 1174.66, 0.16, 0.22, 0.055);
+      this._tone('triangle', 1046.5, 1318.5, 0.2, 0.2, 0.11);
+      return;
+    }
+
     if (type === 'pizza') {
       this.playVoiceEvent('pizzaCollect');
       // Extra sparkly pizza chime!
@@ -473,54 +540,91 @@ class SoundEngine {
   }
 
   playGrandmaBedtime() {
-    if (this.muted) return;
-    // Playful twinkling bedtime lullaby chime (G5 -> E5 -> C5 -> D5)
-    this._tone('sine', 783.99, 783.99, 0.14, 0.18, 0);
-    this._tone('sine', 659.25, 659.25, 0.14, 0.18, 0.11);
-    this._tone('triangle', 523.25, 523.25, 0.18, 0.18, 0.22);
-    this._tone('sine', 587.33, 587.33, 0.22, 0.15, 0.34);
-
-    // Optional playful Web Speech API "Time for bed!" callout (non-blocking, safe fallback)
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        const synth = window.speechSynthesis;
-        if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
-          synth.cancel();
-          const utter = new SpeechSynthesisUtterance('Time for bed!');
-          utter.pitch = 1.22;
-          utter.rate = 1.08;
-          utter.volume = 0.85;
-          synth.speak(utter);
-        }
+    if (!this._ready()) return;
+    // Soft twinkling lullaby accent + real human Australian Grandma voice ("Time for bed!")
+    this._tone('sine', 783.99, 783.99, 0.12, 0.1, 0);
+    this._tone('sine', 659.25, 659.25, 0.14, 0.1, 0.09);
+    const played = this._playPreloadedClip('grandmaBedtime', { volume: 1.18, slot: 'enemy' });
+    if (!played) {
+      this._tone('triangle', 523.25, 523.25, 0.18, 0.16, 0.18);
+      this._tone('sine', 587.33, 587.33, 0.22, 0.14, 0.3);
+      if (this._preloadPromise) {
+        this._preloadPromise.then(() => {
+          if (!this.muted) this._playPreloadedClip('grandmaBedtime', { volume: 1.18, slot: 'enemy' });
+        });
       }
-    } catch (_) {
-      // Ignore if speech synthesis is blocked or unsupported
     }
   }
 
   playGrandpaGemini() {
-    if (this.muted) return;
-    // Playful cartoon green-giant gamma surge rumble + dramatic chord!
-    this._tone('sawtooth', 95, 190, 0.24, 0.2, 0);
-    this._tone('triangle', 140, 280, 0.22, 0.22, 0.08);
-    this._noise('lowpass', 720, 220, 2.2, 0.28, 0.22, 0.04);
-    this._tone('triangle', 392.0, 523.25, 0.2, 0.18, 0.2);
+    if (!this._ready()) return;
+    // Heroic green-giant gamma surge rumble + real booming human Grandpa voice ("Gemini!")
+    this._tone('sawtooth', 95, 190, 0.22, 0.16, 0);
+    this._tone('triangle', 140, 280, 0.2, 0.17, 0.06);
+    this._noise('lowpass', 720, 220, 2.2, 0.24, 0.16, 0.03);
+    const played = this._playPreloadedClip('grandpaGemini', { volume: 1.24, slot: 'enemy' });
+    if (!played && this._preloadPromise) {
+      this._preloadPromise.then(() => {
+        if (!this.muted) this._playPreloadedClip('grandpaGemini', { volume: 1.24, slot: 'enemy' });
+      });
+    }
+  }
 
-    // Booming playful "GEMINI!" voice shout (non-blocking, safe fallback)
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        const synth = window.speechSynthesis;
-        if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
-          synth.cancel();
-          const utter = new SpeechSynthesisUtterance('Gemini!');
-          utter.pitch = 0.72;
-          utter.rate = 0.98;
-          utter.volume = 0.92;
-          synth.speak(utter);
+  playHappyBirthdaySong(onEnded = null) {
+    this.unlock();
+    if (!this._ready()) return;
+    this.stopHappyBirthdaySong();
+    const played = this._playPreloadedClip('happyBirthdayXavier', {
+      volume: 1.18,
+      slot: 'birthday',
+      onEnded,
+    });
+    if (!played) {
+      const wait = this._preloadPromise || this.preloadConfiguredVoices();
+      wait.then(() => {
+        if (!this.muted && !this.activeBirthdaySource) {
+          this._playPreloadedClip('happyBirthdayXavier', {
+            volume: 1.18,
+            slot: 'birthday',
+            onEnded,
+          });
         }
+      });
+    }
+  }
+
+  stopHappyBirthdaySong() {
+    if (this.activeBirthdaySource) {
+      try {
+        this.activeBirthdaySource.stop();
+      } catch {
+        // Ignore
       }
-    } catch (_) {
-      // Ignore if speech synthesis is blocked or unsupported
+      this.activeBirthdaySource = null;
+    }
+  }
+
+  playBlowCandlesCheer() {
+    this.unlock();
+    if (!this._ready()) return;
+    // Playful wind-puff "WHOOSH!" + party popper sparkle + warm human birthday cheer!
+    this._noise('bandpass', 1200, 420, 1.4, 0.26, 0.28, 0);
+    this._noise('highpass', 1800, 800, 1.2, 0.14, 0.26, 0.22);
+    const sparkle = [587.33, 739.99, 880, 1174.66];
+    sparkle.forEach((f, idx) => {
+      this._tone('triangle', f, f * 1.02, 0.18, 0.16, 0.2 + idx * 0.06);
+    });
+    this.stopHappyBirthdaySong();
+    const played = this._playPreloadedClip('xavierBlowCandles', {
+      volume: 1.18,
+      slot: 'birthday',
+    });
+    if (!played && this._preloadPromise) {
+      this._preloadPromise.then(() => {
+        if (!this.muted) {
+          this._playPreloadedClip('xavierBlowCandles', { volume: 1.18, slot: 'birthday' });
+        }
+      });
     }
   }
 }

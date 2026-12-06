@@ -25,6 +25,7 @@ const SPRITE_PATHS = {
   grandma: 'assets/sprites/grandma.png?v=15',
   grandpa: 'assets/sprites/grandpa.png?v=16',
   grandpaHulk: 'assets/sprites/grandpa_hulk.png?v=16',
+  birthdayCake: 'assets/sprites/birthday_cake.png?v=18',
 };
 
 export const SPRITES = {
@@ -44,6 +45,7 @@ export const SPRITES = {
   grandma: { img: null, loaded: false, failed: false },
   grandpa: { img: null, loaded: false, failed: false },
   grandpaHulk: { img: null, loaded: false, failed: false },
+  birthdayCake: { img: null, loaded: false, failed: false },
 };
 
 const XAVIER_RIG_PARTS = {
@@ -274,8 +276,9 @@ export class GameRenderer {
     this._drawSky(ctx, worldWidth, worldHeight, time, partyActive, levelTheme);
 
     // 2. Parallax Sun, Clouds, Birthday Blimp & Comic City Skyline
+    const isXavierBirthday = Boolean(player && player.character === 'xavier');
     this._drawSunAndClouds(ctx, worldWidth, time, scrollDistance);
-    this._drawBirthdayBlimp(ctx, worldWidth, time);
+    this._drawBirthdayBlimp(ctx, worldWidth, time, isXavierBirthday);
     this._drawParallaxSkyline(ctx, worldWidth, worldHeight, scrollDistance);
 
     // 3. Rooftops (bright comic buildings)
@@ -587,17 +590,63 @@ export class GameRenderer {
     }
   }
 
-  _drawBirthdayBlimp(ctx, w, time) {
-    const span = w + 360;
+  _drawBirthdayBlimp(ctx, w, time, isXavierBirthday = false) {
+    const span = w + (isXavierBirthday ? 580 : 360);
     const bx = ((this.blimpX - time * 24) % span + span) % span - 180;
     const by = 148 + Math.sin(time * 1.6) * 8;
 
     ctx.save();
     ctx.translate(bx, by);
 
+    // Xavier-Exclusive Trailing Illuminated Superhero Birthday Sky Banner!
+    if (isXavierBirthday) {
+      const wave = Math.sin(time * 3.8) * 3.5;
+      const bannerX = 82;
+      const bannerW = 196;
+      const bannerH = 30;
+      const bannerY = -bannerH * 0.5 + wave * 0.5;
+
+      // Twin tow cables from dirigible tail
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(58, -5);
+      ctx.lineTo(bannerX, bannerY + 4);
+      ctx.moveTo(58, 5);
+      ctx.lineTo(bannerX, bannerY + bannerH - 4);
+      ctx.stroke();
+
+      // Dark modern obsidian & gold sky banner with swallowtail notch
+      ctx.save();
+      ctx.fillStyle = 'rgba(9, 13, 22, 0.92)';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(bannerX, bannerY);
+      ctx.lineTo(bannerX + bannerW, bannerY + wave);
+      ctx.lineTo(bannerX + bannerW - 12, bannerY + bannerH * 0.5 + wave);
+      ctx.lineTo(bannerX + bannerW, bannerY + bannerH + wave);
+      ctx.lineTo(bannerX, bannerY + bannerH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Crimson top accent stripe
+      ctx.fillStyle = '#e11d48';
+      ctx.fillRect(bannerX + 2, bannerY + 2, bannerW - 18, 3.5);
+
+      // Bold gold birthday text
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'italic 900 17px "Barlow Condensed", Impact, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('★ HAPPY 4TH XAVIER! ★', bannerX + bannerW * 0.47, bannerY + bannerH * 0.56 + wave * 0.45);
+      ctx.restore();
+    }
+
     // Subtle downward patrol spotlight cone
     const cone = ctx.createLinearGradient(0, 22, -24, 170);
-    cone.addColorStop(0, 'rgba(251, 191, 36, 0.2)');
+    cone.addColorStop(0, isXavierBirthday ? 'rgba(251, 191, 36, 0.3)' : 'rgba(251, 191, 36, 0.2)');
     cone.addColorStop(1, 'rgba(251, 191, 36, 0)');
     ctx.fillStyle = cone;
     ctx.beginPath();
@@ -775,6 +824,69 @@ export class GameRenderer {
       ctx.restore();
     }
 
+    // Xavier-Exclusive Sleek Dark-Modern Illuminated Rooftop Birthday Billboard!
+    if (roof.hasBirthdaySign) {
+      const sx = roof.x + roof.w * 0.34;
+      const bw = 204;
+      const bh = 44;
+      const by = roof.y - 82;
+      ctx.save();
+      // Steel roof truss supports
+      ctx.strokeStyle = '#060912';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(sx - bw * 0.34, roof.y);
+      ctx.lineTo(sx - bw * 0.34, by + bh);
+      ctx.moveTo(sx + bw * 0.34, roof.y);
+      ctx.lineTo(sx + bw * 0.34, by + bh);
+      ctx.moveTo(sx - bw * 0.34, roof.y - 16);
+      ctx.lineTo(sx + bw * 0.34, by + bh + 4);
+      ctx.moveTo(sx + bw * 0.34, roof.y - 16);
+      ctx.lineTo(sx - bw * 0.34, by + bh + 4);
+      ctx.stroke();
+
+      // Subtle golden ambient marquee glow
+      const signGlow = ctx.createRadialGradient(sx, by + bh * 0.5, 10, sx, by + bh * 0.5, bw * 0.72);
+      signGlow.addColorStop(0, 'rgba(251, 191, 36, 0.28)');
+      signGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      ctx.fillStyle = signGlow;
+      ctx.beginPath();
+      ctx.ellipse(sx, by + bh * 0.5, bw * 0.72, bh * 1.15, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Billboard obsidian backing & gold trim
+      ctx.fillStyle = '#090e1a';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.6;
+      roundRect(ctx, sx - bw * 0.5, by, bw, bh, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      // Crimson top highlight ribbon
+      ctx.fillStyle = '#e11d48';
+      ctx.fillRect(sx - bw * 0.5 + 3, by + 3, bw - 6, 4);
+
+      // Chasing warm gold marquee bulbs along top & bottom edge
+      const bulbCount = 11;
+      for (let i = 0; i < bulbCount; i++) {
+        const bx = sx - bw * 0.5 + 10 + (i / (bulbCount - 1)) * (bw - 20);
+        const lit = Math.floor(time * 5 + i) % 2 === 0;
+        ctx.fillStyle = lit ? '#fef08a' : '#b45309';
+        ctx.beginPath();
+        ctx.arc(bx, by + 2.5, 2.2, 0, Math.PI * 2);
+        ctx.arc(bx, by + bh - 2.5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Crisp bold display lettering
+      ctx.fillStyle = '#fef08a';
+      ctx.font = 'italic 900 20px "Barlow Condensed", Impact, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('★ HAPPY 4TH XAVIER! ★', sx, by + bh * 0.56);
+      ctx.restore();
+    }
+
     if (roof.hasBalloons) {
       const bx = roof.x + 42;
       const colors = ['#e11d48', '#f59e0b', '#38bdf8'];
@@ -860,6 +972,39 @@ export class GameRenderer {
     // Signature colored architectural under-trim strip (makes gaps pop clearly!)
     ctx.fillStyle = p.trim || '#f59e0b';
     ctx.fillRect(roof.x - 2, roof.y + 12, roof.w + 4, 4);
+
+    // Xavier-Exclusive Superhero Birthday Party Bunting draped beneath the ledge!
+    if (roof.hasPartyBunting) {
+      const buntingColors = ['#e11d48', '#fbbf24', '#38bdf8', '#10b981'];
+      const flagW = 24;
+      const startX = roof.x + 12;
+      const endX = roof.x + roof.w - 14;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(startX, roof.y + 17);
+      ctx.lineTo(endX, roof.y + 17);
+      ctx.stroke();
+
+      let fi = 0;
+      for (let fx = startX; fx + flagW <= endX; fx += flagW) {
+        const sag = Math.sin(((fx - startX) / Math.max(1, endX - startX)) * Math.PI) * 5;
+        const flutter = Math.sin(time * 6 + fi * 0.9) * 1.6;
+        ctx.fillStyle = buntingColors[fi % buntingColors.length];
+        ctx.strokeStyle = '#060912';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(fx, roof.y + 17 + sag * 0.35);
+        ctx.lineTo(fx + flagW, roof.y + 17 + sag * 0.35);
+        ctx.lineTo(fx + flagW * 0.5 + flutter, roof.y + 34 + sag);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        fi++;
+      }
+      ctx.restore();
+    }
 
     // Crisp moonlight top edge highlight on running ledge
     ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
@@ -1552,6 +1697,103 @@ export class GameRenderer {
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.beginPath();
       ctx.arc(-6, -6, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (item.type === 'gift') {
+      // Xavier-Exclusive Wrapped Superhero Birthday Gift Box (+4 pts)!
+      ctx.rotate(Math.sin(time * 4.2 + item.phase) * 0.14);
+      // Crimson gift box body
+      ctx.fillStyle = '#e11d48';
+      roundRect(ctx, -16, -11, 32, 26, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      // Lid overhanging top
+      ctx.fillStyle = '#f43f5e';
+      roundRect(ctx, -18, -16, 36, 9, 3);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright gold crossed satin ribbons
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(-4, -15, 8, 29);
+      ctx.strokeRect(-4, -15, 8, 29);
+      ctx.fillRect(-15, -1, 30, 6.5);
+
+      // Puffy gold bow loops on top
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.ellipse(-7, -20, 7.5, 4.8, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(7, -20, 7.5, 4.8, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bow knot center
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(0, -18, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (item.type === 'cupcake') {
+      // Xavier-Exclusive Frosted Superhero Birthday Cupcake with Lit Candle (+4 pts)!
+      ctx.rotate(Math.sin(time * 3.8 + item.phase) * 0.12);
+      // Striped cupcake wrapper
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.moveTo(-14, 2);
+      ctx.lineTo(14, 2);
+      ctx.lineTo(10, 17);
+      ctx.lineTo(-10, 17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Wrapper vertical flutes
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-5, 3);
+      ctx.lineTo(-4, 16);
+      ctx.moveTo(5, 3);
+      ctx.lineTo(4, 16);
+      ctx.stroke();
+
+      // Fluffy crimson/pink frosting swirl
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.8;
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.arc(-8, 0, 8, 0, Math.PI * 2);
+      ctx.arc(8, 0, 8, 0, Math.PI * 2);
+      ctx.arc(0, -6, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Colorful sprinkles
+      const sp = [[-6, -4, '#fde047'], [5, -6, '#38bdf8'], [0, -1, '#ffffff'], [8, 0, '#fde047']];
+      for (const [sx, sy, sc] of sp) {
+        ctx.fillStyle = sc;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Birthday candle + flickering golden flame!
+      ctx.fillStyle = '#fde047';
+      roundRect(ctx, -2.5, -24, 5, 13, 1.5);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const flick = Math.sin(time * 24 + item.phase) * 1.4;
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(0, -34 + flick * 0.4);
+      ctx.quadraticCurveTo(5, -28, 0, -24);
+      ctx.quadraticCurveTo(-5, -28, 0, -34 + flick * 0.4);
+      ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(0, -27.5, 2.1, 0, Math.PI * 2);
       ctx.fill();
     } else {
       // Cheesy Pepperoni Pizza Slice!
