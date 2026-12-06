@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=25';
+import { soundEngine } from './audio.js?v=26';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,13 +22,13 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=25';
+} from './entities.js?v=26';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=25';
+} from './renderer.js?v=26';
 import {
   loadLeaderboard,
   recordHighScore,
