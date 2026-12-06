@@ -230,8 +230,10 @@ export class Player {
 
     this.runCycle += dt * (speed / 24);
 
-    // Sparkling golden & red superhero cape flight trail behind Super Daisy!
-    if (Math.random() < 0.78) {
+    // Sparkling golden & red superhero cape flight trail behind Super Daisy (frame-rate independent!)
+    this._flightTrailAcc = (this._flightTrailAcc || 0) + dt;
+    if (this._flightTrailAcc >= 0.055 && particles.length < 85) {
+      this._flightTrailAcc = 0;
       const flightColors = partyActive
         ? ['#ef4444', '#facc15', '#22c55e', '#38bdf8', '#ec4899']
         : ['#facc15', '#fef08a', '#ef4444', '#ffffff'];
@@ -242,8 +244,8 @@ export class Player {
           -170 - Math.random() * 90,
           (Math.random() - 0.5) * 45,
           flightColors[Math.floor(Math.random() * flightColors.length)],
-          5 + Math.random() * 6,
-          0.48,
+          5 + Math.random() * 5,
+          0.42,
           'star'
         )
       );

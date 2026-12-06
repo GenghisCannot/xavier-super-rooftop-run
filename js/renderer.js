@@ -403,44 +403,47 @@ export class GameRenderer {
     if (partyActive) {
       grad.addColorStop(0, '#070a1c');
       grad.addColorStop(0.38, '#231342');
-      grad.addColorStop(0.75, '#591c5c');
-      grad.addColorStop(1, '#9d2c5e');
+      grad.addColorStop(0.75, '#6a2064');
+      grad.addColorStop(1, '#b54652');
     } else if (levelTheme === 'sunset') {
       // CRIMSON DUSK — rich neon twilight plum & indigo
       grad.addColorStop(0, '#060918');
       grad.addColorStop(0.38, '#1a153a');
-      grad.addColorStop(0.74, '#461e47');
-      grad.addColorStop(1, '#7a2c48');
+      grad.addColorStop(0.74, '#50234d');
+      grad.addColorStop(1, '#7c3252');
     } else if (levelTheme === 'twilight') {
       // STORM SKYLINE — deep electric cobalt & midnight cyan
       grad.addColorStop(0, '#040817');
       grad.addColorStop(0.42, '#0c1c3e');
-      grad.addColorStop(0.78, '#183766');
-      grad.addColorStop(1, '#265282');
+      grad.addColorStop(0.78, '#1f4273');
+      grad.addColorStop(1, '#2b5e91');
     } else if (levelTheme === 'starlight') {
       // APEX NIGHTFALL — ultra-deep indigo cosmos
       grad.addColorStop(0, '#030612');
       grad.addColorStop(0.44, '#0c1534');
-      grad.addColorStop(0.8, '#1a2a5c');
-      grad.addColorStop(1, '#2a417e');
+      grad.addColorStop(0.8, '#213469');
+      grad.addColorStop(1, '#304e8d');
     } else {
-      // MIDNIGHT METRO — signature neon-arcade midnight-blue to indigo night sky
+      // MIDNIGHT METRO — signature neon-arcade midnight-blue to indigo night sky + soft horizon mist
       grad.addColorStop(0, '#050a1a');
       grad.addColorStop(0.38, '#0f1b3d');
-      grad.addColorStop(0.74, '#1d2f63');
-      grad.addColorStop(1, '#334882');
+      grad.addColorStop(0.74, '#243870');
+      grad.addColorStop(1, '#3a5490');
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
     // Subtle crisp twinkling stars + tiny 4-point arcade star glints across the upper sky
     ctx.save();
-    const starCount = levelTheme === 'starlight' ? 52 : 38;
+    const starCount = levelTheme === 'starlight' ? 48 : 34;
+    const spanW = Math.max(640, w);
+    const maxY = Math.min(280, h * 0.44);
     for (let i = 0; i < starCount; i++) {
       const hx = Math.abs(Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1;
+      const sx = hx * spanW;
+      if (sx > w + 6) continue;
       const hy = Math.abs(Math.sin(i * 269.5 + 183.3) * 43758.5453) % 1;
-      const sx = hx * Math.max(640, w);
-      const sy = 16 + hy * Math.min(280, h * 0.44);
+      const sy = 16 + hy * maxY;
       const tw = 0.22 + 0.72 * Math.abs(Math.sin(time * (1.5 + (i % 4) * 0.4) + i * 1.7));
       ctx.globalAlpha = tw;
       ctx.fillStyle = i % 5 === 0 ? '#bae6fd' : i % 7 === 0 ? '#fef08a' : '#f1f5f9';
@@ -450,33 +453,11 @@ export class GameRenderer {
         drawStarShape(ctx, sx, sy, 4, 4.2, 1.1);
         ctx.fill();
       } else {
-        const r = i % 4 === 0 ? 1.75 : 1.1;
-        ctx.beginPath();
-        ctx.arc(sx, sy, r, 0, Math.PI * 2);
-        ctx.fill();
+        const d = i % 4 === 0 ? 3.2 : 2.1;
+        ctx.fillRect(sx - d * 0.5, sy - d * 0.5, d, d);
       }
     }
     ctx.restore();
-
-    // Soft atmospheric horizon mist glow behind the skyline
-    const horizonGrad = ctx.createLinearGradient(0, h * 0.46, 0, h);
-    horizonGrad.addColorStop(0, 'rgba(71, 98, 168, 0)');
-    horizonGrad.addColorStop(
-      0.6,
-      partyActive
-        ? 'rgba(236, 72, 153, 0.16)'
-        : levelTheme === 'sunset'
-        ? 'rgba(217, 70, 118, 0.14)'
-        : 'rgba(99, 132, 212, 0.16)'
-    );
-    horizonGrad.addColorStop(
-      1,
-      partyActive
-        ? 'rgba(245, 158, 11, 0.24)'
-        : 'rgba(56, 189, 248, 0.12)'
-    );
-    ctx.fillStyle = horizonGrad;
-    ctx.fillRect(0, h * 0.46, w, h * 0.54);
   }
 
   _drawFinishGate(ctx, gate, time) {
@@ -852,50 +833,40 @@ export class GameRenderer {
     const pulse = 0.84 + 0.16 * Math.sin(time * 3.2 + seed);
     ctx.save();
 
-    // Soft additive outer neon halo (layered rects, zero ctx.shadowBlur cost!)
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.45 * pulse;
+    // Soft outer neon halo (direct translucent rects — zero lighter pipeline flush!)
+    ctx.globalAlpha = 0.24 * pulse;
     ctx.fillStyle = pal.glow;
-    roundRect(ctx, x - 9, y - 9, w + 18, h + 18, 9);
-    ctx.fill();
-    ctx.globalAlpha = 0.65 * pulse;
-    roundRect(ctx, x - 4, y - 4, w + 8, h + 8, 6);
-    ctx.fill();
-    ctx.restore();
+    ctx.fillRect(x - 7, y - 7, w + 14, h + 14);
+    ctx.globalAlpha = 0.36 * pulse;
+    ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+    ctx.globalAlpha = 1;
 
     // Dark glass billboard frame
-    const bgGrad = ctx.createLinearGradient(x, y, x + w, y + h);
-    bgGrad.addColorStop(0, '#090e20');
-    bgGrad.addColorStop(0.5, pal.glow);
-    bgGrad.addColorStop(1, '#090e20');
-    ctx.fillStyle = bgGrad;
-    roundRect(ctx, x, y, w, h, 3);
-    ctx.fill();
+    ctx.fillStyle = '#090e20';
+    ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 0.42;
+    ctx.fillStyle = pal.glow;
+    ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+    ctx.globalAlpha = 1;
 
     // Crisp glowing neon tube frame
     ctx.strokeStyle = pal.core;
-    ctx.lineWidth = 2.4;
-    roundRect(ctx, x, y, w, h, 3);
-    ctx.stroke();
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(x, y, w, h);
 
     // Inner bright neon core highlight + arcade geometric emblem inside billboard
     ctx.strokeStyle = pal.accent;
     ctx.lineWidth = 1.1;
     ctx.globalAlpha = 0.85 * pulse;
     if (vertical && h > 44) {
-      // Stylized geometric neon wave / ring graphic
       ctx.beginPath();
       ctx.arc(x + w * 0.5, y + h * 0.34, Math.min(w * 0.32, 12), 0, Math.PI * 2);
-      ctx.stroke();
       for (let ly = y + h * 0.58; ly < y + h - 8; ly += 8) {
-        ctx.beginPath();
         ctx.moveTo(x + 5, ly);
         ctx.lineTo(x + w - 5, ly);
-        ctx.stroke();
       }
+      ctx.stroke();
     } else {
-      // Diagonal glowing arcade bars
       ctx.beginPath();
       ctx.moveTo(x + 4, y + h * 0.5);
       ctx.lineTo(x + w - 4, y + h * 0.5);
@@ -943,20 +914,14 @@ export class GameRenderer {
 
           const blink = 0.45 + 0.55 * Math.abs(Math.sin(time * 2.4 + idx * 1.3));
           ctx.fillStyle = `rgba(244, 63, 94, ${blink.toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(cx, topY - b.spireH, 2.3, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillRect(cx - 2, topY - b.spireH - 2, 4, 4);
         }
       }
     }
 
-    // Atmospheric Mist Layer 1 (softly separates distant skyscrapers from midground)
-    const mist1 = ctx.createLinearGradient(0, h * 0.42, 0, h * 0.92);
-    mist1.addColorStop(0, 'rgba(42, 62, 118, 0)');
-    mist1.addColorStop(0.55, partyActive ? 'rgba(131, 44, 118, 0.22)' : 'rgba(54, 78, 146, 0.24)');
-    mist1.addColorStop(1, 'rgba(30, 46, 94, 0.14)');
-    ctx.fillStyle = mist1;
-    ctx.fillRect(0, h * 0.42, w, h * 0.52);
+    // Soft fast atmospheric mist band separating distant skyscrapers from midground
+    ctx.fillStyle = partyActive ? 'rgba(131, 44, 118, 0.14)' : 'rgba(54, 78, 146, 0.16)';
+    ctx.fillRect(0, h * 0.52, w, h * 0.48);
 
     // =========================================================================
     // OCCASIONAL BACKGROUND KAIJU / MECHA-GODZILLA (Purely Atmospheric, Zero Gameplay Interaction!)
@@ -988,9 +953,7 @@ export class GameRenderer {
           ctx.fillRect(ax - 1.2, by - 32, 2.4, 32);
           const blink = 0.4 + 0.6 * Math.abs(Math.sin(time * 3.1 + idx));
           ctx.fillStyle = `rgba(251, 113, 133, ${blink.toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(ax, by - 32, 2.4, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillRect(ax - 2, by - 34, 4, 4);
         }
 
         // Subtle varied midground tower windows (warm gold & cool cyan)
@@ -1055,7 +1018,7 @@ export class GameRenderer {
 
         // Subtle dark side shadow plane & crisp cyan rim along building corner
         ctx.fillStyle = 'rgba(4, 7, 16, 0.48)';
-        ctx.fillRect(bx + b.w - 18, by + (b.slantRoof ? 0 : 0), 18, b.h + 20);
+        ctx.fillRect(bx + b.w - 18, by, 18, b.h + 20);
         ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
         ctx.fillRect(bx, by + (b.slantRoof ? 18 : 0), 2, b.h);
 
@@ -1077,13 +1040,13 @@ export class GameRenderer {
     ctx.save();
     for (const sp of this.ambientSparks) {
       const sx = ((sp.xFrac * (w + 120) - scrollDistance * 0.18 - time * sp.speed) % (w + 120) + (w + 120)) % (w + 120) - 60;
+      if (sx < -4 || sx > w + 4) continue;
       const sy = sp.yFrac * h + Math.sin(time * 1.8 + sp.seed) * 14;
       const alpha = 0.22 + 0.42 * Math.abs(Math.sin(time * 2.4 + sp.seed));
       ctx.globalAlpha = alpha;
       ctx.fillStyle = sp.color;
-      ctx.beginPath();
-      ctx.arc(sx, sy, sp.size, 0, Math.PI * 2);
-      ctx.fill();
+      const d = sp.size * 2;
+      ctx.fillRect(sx - sp.size, sy - sp.size, d, d);
     }
     ctx.restore();
   }
@@ -2033,14 +1996,14 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Main industrial midnight-steel building facade
+    // Main industrial midnight-steel building facade (zero per-rooftop gradient allocation)
     ctx.save();
-    const wallGrad = ctx.createLinearGradient(roof.x, roof.y, roof.x, worldHeight + 40);
-    wallGrad.addColorStop(0, '#14203d');
-    wallGrad.addColorStop(0.45, '#0d162d');
-    wallGrad.addColorStop(1, '#070c1b');
-    ctx.fillStyle = wallGrad;
+    ctx.fillStyle = '#0d162d';
     ctx.fillRect(roof.x, roof.y, roof.w, buildingHeight);
+    ctx.fillStyle = '#14203d';
+    ctx.fillRect(roof.x, roof.y, roof.w, Math.min(buildingHeight, 95));
+    ctx.fillStyle = '#070c1b';
+    ctx.fillRect(roof.x, roof.y + buildingHeight * 0.65, roof.w, buildingHeight * 0.35);
 
     // Subtle palette tint wash to preserve building variety
     ctx.globalAlpha = 0.24;
@@ -2060,7 +2023,7 @@ export class GameRenderer {
       ctx.fillRect(rx, roof.y + 18, 3, buildingHeight);
     }
 
-    // Warm Glowing Architectural Building Windows with Realistic Brightness Variation
+    // Warm Glowing Architectural Building Windows (zero per-window gradient allocations for 60 FPS!)
     const padX = 28;
     const stepX = 52;
     const stepY = 46;
@@ -2071,57 +2034,39 @@ export class GameRenderer {
       let col = 0;
       for (let wx = roof.x + padX; wx < roof.x + roof.w - 44; wx += stepX) {
         const hash = Math.abs(col * 7 + row * 13 + roof.decorSeed * 5) % 11;
-        const winState = hash < 4 ? 'off' : hash < 7 ? 'dim' : 'bright';
+        const winState = hash < 4 ? 0 : hash < 7 ? 1 : 2;
 
         // Recessed dark architectural window well
-        ctx.fillStyle = '#060a16';
-        roundRect(ctx, wx - 2, wy - 2, winW + 4, winH + 4, 3);
-        ctx.fill();
+        ctx.fillStyle = '#050812';
+        ctx.fillRect(wx - 2, wy - 2, winW + 4, winH + 4);
 
-        if (winState === 'bright') {
-          // Soft warm amber light spill directly around bright window (zero shadowBlur!)
+        if (winState === 2) {
+          // Soft warm amber light spill directly around bright window
           ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
-          roundRect(ctx, wx - 5, wy - 4, winW + 10, winH + 8, 5);
-          ctx.fill();
+          ctx.fillRect(wx - 4, wy - 3, winW + 8, winH + 6);
 
-          // Warm glowing amber-to-gold gradient glass
-          const wg = ctx.createLinearGradient(wx, wy, wx, wy + winH);
-          wg.addColorStop(0, '#fef9c3');
-          wg.addColorStop(0.42, '#fde047');
-          wg.addColorStop(1, '#d97706');
-          ctx.fillStyle = wg;
-          roundRect(ctx, wx, wy, winW, winH, 2.5);
-          ctx.fill();
-
-          // Subtle top-left glass reflection glint
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-          ctx.fillRect(wx + 2, wy + 2, winW - 4, 4.5);
-        } else if (winState === 'dim') {
+          // Layered warm gold/amber glass (looks like a gradient at 10x speed!)
+          ctx.fillStyle = '#d97706';
+          ctx.fillRect(wx, wy, winW, winH);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(wx, wy, winW, 18);
+          ctx.fillStyle = '#fef9c3';
+          ctx.fillRect(wx + 1, wy + 1, winW - 2, 7);
+        } else if (winState === 1) {
           // Warm low-intensity dim interior room glow
-          const dg = ctx.createLinearGradient(wx, wy, wx, wy + winH);
-          dg.addColorStop(0, '#926728');
-          dg.addColorStop(0.55, '#593e1b');
-          dg.addColorStop(1, '#2d2114');
-          ctx.fillStyle = dg;
-          roundRect(ctx, wx, wy, winW, winH, 2.5);
-          ctx.fill();
+          ctx.fillStyle = '#3b2914';
+          ctx.fillRect(wx, wy, winW, winH);
+          ctx.fillStyle = '#785422';
+          ctx.fillRect(wx, wy, winW, 14);
         } else {
           // Unlit midnight reflective glass
-          const og = ctx.createLinearGradient(wx, wy, wx, wy + winH);
-          og.addColorStop(0, '#13203d');
-          og.addColorStop(1, '#091022');
-          ctx.fillStyle = og;
-          roundRect(ctx, wx, wy, winW, winH, 2.5);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
-          ctx.fillRect(wx + 2, wy + 2, winW - 4, 3);
+          ctx.fillStyle = '#0b1329';
+          ctx.fillRect(wx, wy, winW, winH);
+          ctx.fillStyle = '#152344';
+          ctx.fillRect(wx, wy, winW, 10);
         }
 
-        // Crisp dark steel window casing & subtle bottom sill
-        ctx.lineWidth = 1.6;
-        ctx.strokeStyle = '#050812';
-        roundRect(ctx, wx, wy, winW, winH, 2.5);
-        ctx.stroke();
+        // Subtle bottom window sill
         ctx.fillStyle = 'rgba(100, 116, 139, 0.25)';
         ctx.fillRect(wx - 2, wy + winH + 1, winW + 4, 2);
         col++;
@@ -2137,29 +2082,24 @@ export class GameRenderer {
     // =========================================================================
     // Under-Ledge Industrial Pipes, Conduits & Draped Utility Cables
     // =========================================================================
-    // Horizontal steel conduit pipe hugging beneath rooftop deck
     const pipeY = roof.y + 20;
-    const pipeGrad = ctx.createLinearGradient(0, pipeY - 3, 0, pipeY + 5);
-    pipeGrad.addColorStop(0, '#64748b');
-    pipeGrad.addColorStop(0.4, '#334155');
-    pipeGrad.addColorStop(1, '#0f172a');
-    ctx.fillStyle = pipeGrad;
+    ctx.fillStyle = '#334155';
     ctx.fillRect(roof.x + 2, pipeY - 2, roof.w - 4, 6);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(roof.x + 2, pipeY - 2, roof.w - 4, 2);
     ctx.strokeStyle = '#050812';
     ctx.lineWidth = 1.4;
     ctx.strokeRect(roof.x + 2, pipeY - 2, roof.w - 4, 6);
 
-    // Vertical industrial conduit pipe dropping down the left side with 90° elbow
     const vPipeX = roof.x + 16;
-    const vPipeGrad = ctx.createLinearGradient(vPipeX, 0, vPipeX + 9, 0);
-    vPipeGrad.addColorStop(0, '#1e293b');
-    vPipeGrad.addColorStop(0.38, '#64748b');
-    vPipeGrad.addColorStop(1, '#0f172a');
-    ctx.fillStyle = vPipeGrad;
-    ctx.fillRect(vPipeX, pipeY, 8, Math.min(buildingHeight - 22, 165));
-    ctx.strokeRect(vPipeX, pipeY, 8, Math.min(buildingHeight - 22, 165));
+    const vPipeH = Math.min(buildingHeight - 22, 165);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(vPipeX, pipeY, 8, vPipeH);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(vPipeX + 2, pipeY, 2.5, vPipeH);
+    ctx.strokeRect(vPipeX, pipeY, 8, vPipeH);
 
-    // Pipe mounting collars / brackets along horizontal & vertical conduits
+    // Pipe mounting collars / brackets
     ctx.fillStyle = '#0b1120';
     for (let bx = roof.x + 48; bx < roof.x + roof.w - 28; bx += 76) {
       ctx.fillRect(bx, pipeY - 3.5, 5, 9);
@@ -2168,7 +2108,6 @@ export class GameRenderer {
     ctx.fillRect(vPipeX - 1.5, pipeY + 86, 11, 4.5);
 
     // Subtle draped cables hanging underneath the steel ledge
-    ctx.save();
     ctx.lineCap = 'round';
     const cableSpan = Math.min(180, roof.w * 0.45);
     const cStartX = roof.x + 12;
@@ -2180,7 +2119,6 @@ export class GameRenderer {
     ctx.quadraticCurveTo((cStartX + cEndX) * 0.5, roof.y + 42, cEndX, roof.y + 18);
     ctx.stroke();
 
-    // Accent copper/crimson insulated power loop near right side of ledge
     if (roof.w > 190) {
       const rEnd = roof.x + roof.w - 14;
       const rStart = Math.max(roof.x + 80, rEnd - 115);
@@ -2191,7 +2129,6 @@ export class GameRenderer {
       ctx.quadraticCurveTo((rStart + rEnd) * 0.5, roof.y + 39, rEnd, roof.y + 18);
       ctx.stroke();
     }
-    ctx.restore();
 
     // =========================================================================
     // Industrial Metallic Grate Deck Running Surface (Preserves Exact roof.y!)
@@ -2201,57 +2138,48 @@ export class GameRenderer {
     const deckW = roof.w + 10;
     const deckH = 20;
 
-    // Beveled metallic steel frame gradient
-    const deckGrad = ctx.createLinearGradient(0, deckY, 0, deckY + deckH);
-    deckGrad.addColorStop(0, '#64748b');
-    deckGrad.addColorStop(0.22, '#334155');
-    deckGrad.addColorStop(0.75, '#1e293b');
-    deckGrad.addColorStop(1, '#0b1120');
-    ctx.fillStyle = deckGrad;
-    roundRect(ctx, deckX, deckY, deckW, deckH, 3.5);
-    ctx.fill();
+    // Layered metallic steel beam (zero gradient allocation per rooftop!)
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(deckX, deckY, deckW, deckH);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(deckX, deckY, deckW, 5);
+    ctx.fillStyle = '#0b1120';
+    ctx.fillRect(deckX, deckY + deckH - 4, deckW, 4);
 
-    // Recessed industrial metal mesh grate panels inset along the top running surface
+    // Recessed industrial metal mesh grate panels batched into a SINGLE stroke call!
     const bayW = 92;
     const bayGap = 10;
     const bayStep = bayW + bayGap;
+    const gy = roof.y + 1;
+    const gh = 11.5;
+    ctx.fillStyle = '#090f1e';
     for (let gx = roof.x + 8; gx < roof.x + roof.w - 28; gx += bayStep) {
       const bw = Math.min(bayW, roof.x + roof.w - 8 - gx);
       if (bw < 22) break;
-      const gy = roof.y + 1;
-      const gh = 11.5;
-
-      // Dark recessed grate cavity
-      ctx.fillStyle = '#090f1e';
       ctx.fillRect(gx, gy, bw, gh);
+    }
 
-      // Crisp metallic mesh grid bars
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      // Horizontal wire bars
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let gx = roof.x + 8; gx < roof.x + roof.w - 28; gx += bayStep) {
+      const bw = Math.min(bayW, roof.x + roof.w - 8 - gx);
+      if (bw < 22) break;
       ctx.moveTo(gx, gy + 4);
       ctx.lineTo(gx + bw, gy + 4);
       ctx.moveTo(gx, gy + 8);
       ctx.lineTo(gx + bw, gy + 8);
-      // Vertical grate slats
       for (let mx = gx + 7; mx < gx + bw; mx += 7) {
         ctx.moveTo(mx, gy);
         ctx.lineTo(mx, gy + gh);
       }
-      ctx.stroke();
-
-      // Subtle beveled grate border
-      ctx.strokeStyle = 'rgba(203, 213, 225, 0.28)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(gx, gy, bw, gh);
     }
+    ctx.stroke();
 
     // Crisp outer steel beam border
     ctx.lineWidth = 2.4;
     ctx.strokeStyle = '#050812';
-    roundRect(ctx, deckX, deckY, deckW, deckH, 3.5);
-    ctx.stroke();
+    ctx.strokeRect(deckX, deckY, deckW, deckH);
 
     // Subtle industrial bolt rivets along lower steel flange
     ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
@@ -2292,12 +2220,9 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Crisp Luminous Cyan-Tinted Highlight along the Running Edge!
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.36)';
+    // Crisp Luminous Cyan-Tinted Highlight along the Running Edge (zero lighter pipeline flush!)
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.44)';
     ctx.fillRect(deckX + 2, roof.y - 3.5, deckW - 4, 4.5);
-    ctx.restore();
     ctx.fillStyle = '#bae6fd';
     ctx.fillRect(deckX + 3, roof.y - 2, deckW - 6, 2.4);
 
@@ -2461,77 +2386,66 @@ export class GameRenderer {
         { dx: 44, h: 112, w: 9, pad: '#2563eb', stripe: '#38bdf8', glow: 'rgba(56, 189, 248, 0.42)', spark: '#7dd3fc' },
       ];
 
-      // 1. Soft additive vertical neon glow aura behind each post (fast, zero shadowBlur!)
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
+      // 1. Soft vertical neon glow aura behind each post (direct translucent fills, zero lighter flush!)
       for (const post of posts) {
         const px = x + post.dx;
-        const auraGrad = ctx.createLinearGradient(px - 16, 0, px + 16, 0);
-        auraGrad.addColorStop(0, 'rgba(0,0,0,0)');
-        auraGrad.addColorStop(0.5, post.glow);
-        auraGrad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = auraGrad;
-        ctx.fillRect(px - 16, y - post.h - 8, 32, post.h + 8);
+        ctx.fillStyle = post.glow;
+        ctx.globalAlpha = 0.24;
+        ctx.fillRect(px - 14, y - post.h - 6, 28, post.h + 6);
+        ctx.globalAlpha = 0.36;
+        ctx.fillRect(px - 8, y - post.h - 2, 16, post.h + 2);
       }
-      ctx.restore();
+      ctx.globalAlpha = 1;
 
-      // 2. Glossy neon-striped posts + metallic steel base collars
+      // 2. Glossy neon-striped posts + metallic steel base collars (zero ctx.clip(), batched stripes!)
       for (let i = 0; i < posts.length; i++) {
         const post = posts[i];
         const px = x + post.dx - post.w * 0.5;
-
-        // Post body clipped for glossy diagonal neon barber-stripes!
-        ctx.save();
-        ctx.beginPath();
-        roundRect(ctx, px, y - post.h, post.w, post.h, 4);
-        ctx.clip();
+        const topY = y - post.h;
 
         // Luminous crisp white-silver core
-        const tubeGrad = ctx.createLinearGradient(px, 0, px + post.w, 0);
-        tubeGrad.addColorStop(0, '#cbd5e1');
-        tubeGrad.addColorStop(0.35, '#ffffff');
-        tubeGrad.addColorStop(0.7, '#e2e8f0');
-        tubeGrad.addColorStop(1, '#94a3b8');
-        ctx.fillStyle = tubeGrad;
-        ctx.fillRect(px, y - post.h, post.w, post.h);
+        ctx.fillStyle = '#e2e8f0';
+        roundRect(ctx, px, topY, post.w, post.h, 4);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(px + 2, topY + 2, post.w * 0.42, post.h - 34);
 
-        // Glossy diagonal red / cyan-blue neon accent stripes
+        // Batched glossy diagonal red / cyan-blue neon accent stripes (exact post bounds, zero clip!)
         ctx.fillStyle = post.stripe;
+        ctx.beginPath();
         const stripeStep = 18;
-        for (let sy = y - post.h - 14; sy < y - 28; sy += stripeStep) {
-          ctx.beginPath();
-          ctx.moveTo(px - 2, sy + 7);
-          ctx.lineTo(px + post.w + 2, sy - 1);
-          ctx.lineTo(px + post.w + 2, sy + 7.5);
-          ctx.lineTo(px - 2, sy + 15.5);
+        const leftX = px + 0.8;
+        const rightX = px + post.w - 0.8;
+        for (let sy = topY + 8; sy < y - 36; sy += stripeStep) {
+          ctx.moveTo(leftX, sy + 5);
+          ctx.lineTo(rightX, sy - 1);
+          ctx.lineTo(rightX, sy + 6.5);
+          ctx.lineTo(leftX, sy + 12.5);
           ctx.closePath();
-          ctx.fill();
         }
+        ctx.fill();
 
         // Crisp vertical glossy specular sheen ridge
         ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
-        ctx.fillRect(px + post.w * 0.22, y - post.h + 2, post.w * 0.24, post.h - 34);
-        ctx.restore();
+        ctx.fillRect(px + post.w * 0.22, topY + 2, post.w * 0.24, post.h - 34);
 
         // Crisp dark outline around post tube
         ctx.lineWidth = 2.6;
         ctx.strokeStyle = INK;
-        roundRect(ctx, px, y - post.h, post.w, post.h, 4);
+        roundRect(ctx, px, topY, post.w, post.h, 4);
         ctx.stroke();
 
         // Industrial cylindrical metallic steel base + color-coded neon collar band
         const baseW = post.w + 6;
         const baseX = x + post.dx - baseW * 0.5;
-        const baseGrad = ctx.createLinearGradient(baseX, 0, baseX + baseW, 0);
-        baseGrad.addColorStop(0, '#1e293b');
-        baseGrad.addColorStop(0.35, '#94a3b8');
-        baseGrad.addColorStop(0.65, '#475569');
-        baseGrad.addColorStop(1, '#0f172a');
-        ctx.fillStyle = baseGrad;
+        ctx.fillStyle = '#334155';
         roundRect(ctx, baseX, y - 34, baseW, 34, 3.5);
         ctx.fill();
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(baseX + 3, y - 33, baseW * 0.34, 32);
         ctx.lineWidth = 2.4;
         ctx.strokeStyle = INK;
+        roundRect(ctx, baseX, y - 34, baseW, 34, 3.5);
         ctx.stroke();
 
         // Color-coded neon power ring around metallic base collar (preserves red/blue coding!)
@@ -2547,10 +2461,9 @@ export class GameRenderer {
         ctx.stroke();
       }
 
-      // 3. Subtle Animated Crackling Electric Arcs & Sparks around outer & inner posts!
+      // 3. Subtle Animated Crackling Electric Arcs & Sparks around outer & inner posts (zero lighter flush!)
       const arcTick = Math.floor(time * 13);
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
@@ -2563,7 +2476,6 @@ export class GameRenderer {
 
       for (let aIdx = 0; aIdx < arcSpecs.length; aIdx++) {
         const a = arcSpecs[aIdx];
-        // Stagger arcs so they crackle naturally without overwhelming the frame
         const pulse = Math.sin(time * 7.5 + a.seed);
         if (pulse < -0.15) continue;
 
@@ -2581,27 +2493,22 @@ export class GameRenderer {
           pts.push([a.px + jitter, py]);
         }
 
-        // Colored outer electric halo
         ctx.strokeStyle = a.color;
         ctx.lineWidth = 4.2;
-        ctx.globalAlpha = 0.55;
+        ctx.globalAlpha = 0.65;
         ctx.beginPath();
         ctx.moveTo(pts[0][0], pts[0][1]);
         for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0], pts[s][1]);
         ctx.stroke();
 
-        // Crisp white-hot lightning core
         ctx.strokeStyle = a.core;
         ctx.lineWidth = 1.6;
-        ctx.globalAlpha = 0.92;
+        ctx.globalAlpha = 0.96;
         ctx.stroke();
 
-        // Tiny electric spark fleck popping off midpoint
         const midPt = pts[2];
         ctx.fillStyle = a.core;
-        ctx.beginPath();
-        ctx.arc(midPt[0] + a.dir * 5, midPt[1] - 4, 1.8, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(midPt[0] + a.dir * 5 - 1.8, midPt[1] - 5.8, 3.6, 3.6);
       }
       ctx.restore();
 
@@ -3297,103 +3204,88 @@ export class GameRenderer {
 
     const pulse = 0.88 + 0.12 * Math.sin(time * 7 + item.phase);
 
-    // 1. Angled Golden-Orange Flame / Motion Trail + Trailing Spark Embers (no flat backing circle!)
+    // 1. Soft Layered Warm Outer Glow (feathered & compact for fast mobile fill rate)
+    const glowR = (item.radius + 11) * pulse;
+    if (item.type === 'cupcake') {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(244, 114, 182, 0.16)';
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (item.type === 'gift') {
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.09)';
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.17)';
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.08)';
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.16)';
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Angled Golden-Orange Flame / Motion Trail + Trailing Sparks (fast straight segments & rects!)
     ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
     const trailAngle = item.type === 'basketball' ? -0.32 : -0.52;
     ctx.rotate(trailAngle);
 
-    // Soft layered warm outer flame wake
-    const wakeGrad = ctx.createLinearGradient(6, 0, -54, 0);
-    wakeGrad.addColorStop(0, 'rgba(253, 224, 71, 0.56)');
-    wakeGrad.addColorStop(0.45, 'rgba(249, 115, 22, 0.34)');
-    wakeGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
-    ctx.fillStyle = wakeGrad;
+    const tailLen = 42 + Math.sin(time * 12 + item.phase) * 4;
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.30)';
     ctx.beginPath();
-    ctx.moveTo(6, -11);
-    ctx.quadraticCurveTo(-22, -6, -54 - Math.sin(time * 12 + item.phase) * 5, 0);
-    ctx.quadraticCurveTo(-22, 6, 6, 11);
+    ctx.moveTo(4, -9);
+    ctx.lineTo(-tailLen, 0);
+    ctx.lineTo(4, 9);
     ctx.closePath();
     ctx.fill();
 
-    // Crisp hot flame speed streaks
-    ctx.lineCap = 'round';
-    const streaks = [
-      { y: -6, len: 34, w: 2.2, alpha: 0.72, color: '#fef08a' },
-      { y: 0, len: 46, w: 3.0, alpha: 0.85, color: '#fb923c' },
-      { y: 6.5, len: 30, w: 2.0, alpha: 0.65, color: '#fde047' },
-    ];
-    for (let s = 0; s < streaks.length; s++) {
-      const st = streaks[s];
-      const wobble = Math.sin(time * 14 + item.phase + s * 2.1) * 4;
-      const sg = ctx.createLinearGradient(0, st.y, -(st.len + wobble), st.y);
-      sg.addColorStop(0, st.color);
-      sg.addColorStop(1, 'rgba(249, 115, 22, 0)');
-      ctx.strokeStyle = sg;
-      ctx.globalAlpha = st.alpha;
-      ctx.lineWidth = st.w;
-      ctx.beginPath();
-      ctx.moveTo(-4, st.y);
-      ctx.lineTo(-(st.len + wobble), st.y);
-      ctx.stroke();
-    }
-
-    // Tiny glowing ember sparks trailing behind collectible
-    for (let k = 0; k < 3; k++) {
-      const tSpark = (time * 1.9 + item.phase * 0.4 + k * 0.33) % 1;
-      const spX = -14 - tSpark * 38;
-      const spY = Math.sin(k * 2.4 + item.phase) * 11 * (0.4 + tSpark);
-      ctx.globalAlpha = (1 - tSpark) * 0.9;
-      ctx.fillStyle = k === 0 ? '#ffffff' : '#fde047';
-      ctx.beginPath();
-      ctx.arc(spX, spY, (1 - tSpark) * 2.3 + 0.6, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    // 2. Soft Warm Radial Outer Glow (fades smoothly to 0, zero hard circle!)
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const glowR = (item.radius + 17) * pulse;
-    const outerGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, glowR);
-    if (item.type === 'cupcake') {
-      outerGlow.addColorStop(0, 'rgba(244, 114, 182, 0.46)');
-      outerGlow.addColorStop(0.5, 'rgba(56, 189, 248, 0.20)');
-      outerGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    } else if (item.type === 'gift') {
-      outerGlow.addColorStop(0, 'rgba(251, 191, 36, 0.50)');
-      outerGlow.addColorStop(0.52, 'rgba(244, 63, 94, 0.22)');
-      outerGlow.addColorStop(1, 'rgba(244, 63, 94, 0)');
-    } else {
-      outerGlow.addColorStop(0, 'rgba(253, 224, 71, 0.48)');
-      outerGlow.addColorStop(0.48, 'rgba(249, 115, 22, 0.22)');
-      outerGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
-    }
-    ctx.fillStyle = outerGlow;
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.56)';
     ctx.beginPath();
-    ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+    ctx.moveTo(2, -5);
+    ctx.lineTo(-tailLen * 0.68, 0);
+    ctx.lineTo(2, 5);
+    ctx.closePath();
     ctx.fill();
+
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.72)';
+    ctx.fillRect(-26, -6.5, 20, 1.8);
+    ctx.fillRect(-22, 4.7, 16, 1.8);
+
+    for (let k = 0; k < 2; k++) {
+      const tSpark = (time * 1.9 + item.phase * 0.4 + k * 0.45) % 1;
+      const spX = -14 - tSpark * 32;
+      const spY = Math.sin(k * 2.4 + item.phase) * 9 * (0.4 + tSpark);
+      const sz = (1 - tSpark) * 3.6 + 1.2;
+      ctx.fillStyle = k === 0 ? 'rgba(255, 255, 255, 0.88)' : 'rgba(253, 224, 71, 0.84)';
+      ctx.fillRect(spX - sz * 0.5, spY - sz * 0.5, sz, sz);
+    }
     ctx.restore();
 
-    // 3. Crisp Glossy Silhouette Render
+    // 3. Crisp Glossy Silhouette Render (zero per-item gradient objects!)
     ctx.strokeStyle = '#050812';
     ctx.lineWidth = 3;
 
     if (item.type === 'footy') {
       // Classic Red Sherrin AFL Footy!
       ctx.rotate(-0.35 + Math.sin(time * 4 + item.phase) * 0.14);
-      const footyGrad = ctx.createLinearGradient(0, -13, 0, 13);
-      footyGrad.addColorStop(0, '#f87171');
-      footyGrad.addColorStop(0.32, '#dc2626');
-      footyGrad.addColorStop(1, '#7f1d1d');
-      ctx.fillStyle = footyGrad;
+      ctx.fillStyle = '#dc2626';
       ctx.beginPath();
       ctx.ellipse(0, 0, 21, 13, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       // Glossy top leather specular highlight
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.40)';
       ctx.beginPath();
       ctx.ellipse(-4, -5.5, 11.5, 3.2, -0.08, 0, Math.PI * 2);
       ctx.fill();
@@ -3413,11 +3305,7 @@ export class GameRenderer {
     } else if (item.type === 'basketball') {
       // Bright Orange Basketball!
       ctx.rotate(time * 2 + item.phase);
-      const bballGrad = ctx.createRadialGradient(-5, -5, 2, 0, 0, 18);
-      bballGrad.addColorStop(0, '#fdba74');
-      bballGrad.addColorStop(0.38, '#f97316');
-      bballGrad.addColorStop(1, '#9a3412');
-      ctx.fillStyle = bballGrad;
+      ctx.fillStyle = '#f97316';
       ctx.beginPath();
       ctx.arc(0, 0, 17, 0, Math.PI * 2);
       ctx.fill();
@@ -3440,7 +3328,7 @@ export class GameRenderer {
       ctx.stroke();
 
       // Crisp glossy highlight
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.48)';
       ctx.beginPath();
       ctx.arc(-6, -6, 4.2, 0, Math.PI * 2);
       ctx.fill();
@@ -3534,11 +3422,7 @@ export class GameRenderer {
     } else {
       // Cheesy Pepperoni Pizza Slice!
       ctx.rotate(Math.sin(time * 4 + item.phase) * 0.16);
-      const cheeseGrad = ctx.createLinearGradient(0, -14, 0, 20);
-      cheeseGrad.addColorStop(0, '#fef08a');
-      cheeseGrad.addColorStop(0.55, '#facc15');
-      cheeseGrad.addColorStop(1, '#eab308');
-      ctx.fillStyle = cheeseGrad;
+      ctx.fillStyle = '#facc15';
       ctx.beginPath();
       ctx.moveTo(0, 20);
       ctx.lineTo(-18, -14);
@@ -3548,11 +3432,7 @@ export class GameRenderer {
       ctx.stroke();
 
       // Golden toasted crust
-      const crustGrad = ctx.createLinearGradient(0, -20, 0, -10);
-      crustGrad.addColorStop(0, '#fbbf24');
-      crustGrad.addColorStop(0.5, '#d97706');
-      crustGrad.addColorStop(1, '#92400e');
-      ctx.fillStyle = crustGrad;
+      ctx.fillStyle = '#d97706';
       roundRect(ctx, -20, -20, 40, 10, 5);
       ctx.fill();
       ctx.stroke();
@@ -3565,11 +3445,6 @@ export class GameRenderer {
         ctx.arc(px, py, 4.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-        ctx.beginPath();
-        ctx.arc(px - 1.3, py - 1.3, 1.3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#dc2626';
       }
     }
 
@@ -3804,94 +3679,75 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // 2. Non-destructive colored rim-light / glow halo behind untouched character sprite!
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
+    // 2. Non-destructive colored rim-light / glow halo (direct layered fills — zero sync stalls!)
     const auraY = -player.height * 0.52;
-    const auraR = Math.max(54, player.height * 0.64);
-    const heroAura = ctx.createRadialGradient(0, auraY, 6, 0, auraY, auraR);
-    if (partyActive) {
-      const hue = Math.floor((time * 320) % 360);
-      heroAura.addColorStop(0, `hsla(${hue}, 95%, 65%, 0.44)`);
-      heroAura.addColorStop(0.55, `hsla(${(hue + 50) % 360}, 95%, 60%, 0.18)`);
-      heroAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    } else if (player.hasSuit) {
-      if (player.character === 'kaia') {
-        heroAura.addColorStop(0, 'rgba(192, 132, 252, 0.44)');
-        heroAura.addColorStop(0.52, 'rgba(56, 189, 248, 0.22)');
-        heroAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      } else if (player.character === 'xavier') {
-        heroAura.addColorStop(0, 'rgba(56, 189, 248, 0.42)');
-        heroAura.addColorStop(0.55, 'rgba(148, 163, 184, 0.18)');
-        heroAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      } else {
-        heroAura.addColorStop(0, 'rgba(244, 63, 94, 0.36)');
-        heroAura.addColorStop(0.52, 'rgba(56, 189, 248, 0.20)');
-        heroAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      }
-    } else {
-      // Soft moonlight sky-cyan halo so regular child likeness pops cleanly off the dark skyline
-      heroAura.addColorStop(0, 'rgba(186, 230, 253, 0.34)');
-      heroAura.addColorStop(0.55, 'rgba(56, 189, 248, 0.14)');
-      heroAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    }
-    ctx.fillStyle = heroAura;
+    const auraR = Math.max(52, player.height * 0.62);
+    const outerHeroCol = partyActive
+      ? 'rgba(244, 114, 182, 0.16)'
+      : player.hasSuit
+      ? player.character === 'kaia'
+        ? 'rgba(192, 132, 252, 0.18)'
+        : player.character === 'xavier'
+        ? 'rgba(56, 189, 248, 0.18)'
+        : 'rgba(244, 63, 94, 0.16)'
+      : 'rgba(56, 189, 248, 0.12)';
+    const innerHeroCol = partyActive
+      ? 'rgba(56, 189, 248, 0.22)'
+      : player.hasSuit
+      ? player.character === 'kaia'
+        ? 'rgba(56, 189, 248, 0.22)'
+        : 'rgba(186, 230, 253, 0.22)'
+      : 'rgba(186, 230, 253, 0.18)';
+    ctx.fillStyle = outerHeroCol;
     ctx.beginPath();
     ctx.arc(0, auraY, auraR, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = innerHeroCol;
+    ctx.beginPath();
+    ctx.arc(0, auraY, auraR * 0.64, 0, Math.PI * 2);
+    ctx.fill();
 
-    // 3. Kinetic speed lines / airborne boost sparks (matches neon-arcade energy!)
+    // 3. Kinetic speed lines / airborne boost sparks (batched, zero gradient allocations!)
+    ctx.lineCap = 'round';
     if (!player.grounded || player.swingTimer > 0) {
-      // Crisp airborne boost sparks + angled jet-streak lines behind/below hero
-      ctx.lineCap = 'round';
+      ctx.strokeStyle = player.vy < 0 ? 'rgba(253, 224, 71, 0.58)' : 'rgba(125, 211, 252, 0.50)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
       for (let i = 0; i < 3; i++) {
         const sy = -player.height * (0.24 + i * 0.22);
         const len = 22 + ((i * 9 + Math.floor(time * 24)) % 16);
-        const sg = ctx.createLinearGradient(-12, sy, -12 - len, sy + 9);
-        sg.addColorStop(0, player.vy < 0 ? 'rgba(253, 224, 71, 0.72)' : 'rgba(125, 211, 252, 0.62)');
-        sg.addColorStop(1, 'rgba(56, 189, 248, 0)');
-        ctx.strokeStyle = sg;
-        ctx.lineWidth = i === 1 ? 2.6 : 1.8;
-        ctx.beginPath();
         ctx.moveTo(-12, sy);
-        ctx.lineTo(-12 - len, sy + (player.vy < 0 ? 11 : 4));
-        ctx.stroke();
+        ctx.lineTo(-12 - len, sy + (player.vy < 0 ? 10 : 4));
       }
+      ctx.stroke();
 
-      // Warm golden-orange thruster spark embers during upward jump boost
       if (player.vy < 40) {
-        for (let k = 0; k < 3; k++) {
-          const tSp = (time * 3.4 + k * 0.33) % 1;
-          const spX = -14 - tSp * 26 + Math.sin(k * 2.5) * 4;
-          const spY = -10 + tSp * 24;
-          ctx.globalAlpha = (1 - tSp) * 0.88;
-          ctx.fillStyle = k === 0 ? '#fef08a' : '#fb923c';
+        for (let k = 0; k < 2; k++) {
+          const tSp = (time * 3.4 + k * 0.45) % 1;
+          const spX = -14 - tSp * 24 + Math.sin(k * 2.5) * 4;
+          const spY = -10 + tSp * 22;
+          ctx.fillStyle = k === 0 ? 'rgba(254, 240, 138, 0.85)' : 'rgba(251, 146, 60, 0.78)';
           ctx.beginPath();
-          ctx.arc(spX, spY, (1 - tSp) * 2.8 + 0.7, 0, Math.PI * 2);
+          ctx.arc(spX, spY, (1 - tSp) * 2.6 + 0.7, 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.globalAlpha = 1;
       }
     } else {
-      // Subtle cyan sprint motion lines trailing heels on rooftop deck
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.32)';
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.30)';
       ctx.lineWidth = 1.8;
-      ctx.lineCap = 'round';
+      ctx.beginPath();
       for (let i = 0; i < 2; i++) {
         const ly = -12 - i * 16;
         const offset = (time * 160 + i * 18) % 18;
-        ctx.beginPath();
         ctx.moveTo(-18 - offset * 0.3, ly);
         ctx.lineTo(-34 - offset, ly);
-        ctx.stroke();
       }
+      ctx.stroke();
     }
-    ctx.restore();
 
     // Transform glow pop!
     if (player.transformTimer > 0) {
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = Math.min(1, player.transformTimer * 1.4);
       ctx.fillStyle = player.character === 'xavier' ? '#38bdf8' : player.character === 'kaia' ? '#c084fc' : '#facc15';
       drawStarShape(ctx, 0, -player.height * 0.5, 10, 78, 48);
@@ -3902,7 +3758,6 @@ export class GameRenderer {
     // Party rainbow aura ring
     if (partyActive) {
       ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = `hsl(${(time * 320) % 360}, 95%, 65%)`;
       ctx.lineWidth = 4.5;
       ctx.beginPath();
@@ -3957,41 +3812,28 @@ export class GameRenderer {
     ctx.translate(0, hoverBob);
     ctx.rotate(pitch);
 
-    // Radiant golden-cyan additive flight aura & crisp wind speed streaks behind Super Daisy / Winston
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const flightAura = ctx.createRadialGradient(0, -48, 10, 0, -48, 86);
-    if (partyActive) {
-      const hue = Math.floor((time * 320) % 360);
-      flightAura.addColorStop(0, `hsla(${hue}, 95%, 65%, 0.48)`);
-      flightAura.addColorStop(0.55, `hsla(${(hue + 60) % 360}, 95%, 60%, 0.22)`);
-      flightAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    } else {
-      flightAura.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
-      flightAura.addColorStop(0.55, 'rgba(56, 189, 248, 0.20)');
-      flightAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    }
-    ctx.fillStyle = flightAura;
+    // Radiant golden-cyan flight aura (single smooth radial gradient for the lone rider — zero hard edge!)
+    const aura = ctx.createRadialGradient(0, -48, 12, 0, -48, 78);
+    aura.addColorStop(0, partyActive ? 'rgba(253, 224, 71, 0.34)' : 'rgba(253, 224, 71, 0.28)');
+    aura.addColorStop(0.55, partyActive ? 'rgba(244, 114, 182, 0.16)' : 'rgba(56, 189, 248, 0.14)');
+    aura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, -48, 86, 0, Math.PI * 2);
+    ctx.arc(0, -48, 78, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crisp luminous air-stream wind lines + golden flight sparks
-    ctx.lineWidth = 2.8;
+    // Crisp luminous air-stream wind lines (batched single stroke, zero gradient allocations!)
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.68)';
+    ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
+    ctx.beginPath();
     for (let i = 0; i < 3; i++) {
       const ly = -22 - i * 24;
       const lx = -54 - ((time * 180 + i * 26) % 32);
-      const wg = ctx.createLinearGradient(lx, ly, lx - 34, ly);
-      wg.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
-      wg.addColorStop(1, 'rgba(56, 189, 248, 0)');
-      ctx.strokeStyle = wg;
-      ctx.beginPath();
       ctx.moveTo(lx, ly);
-      ctx.lineTo(lx - 34, ly);
-      ctx.stroke();
+      ctx.lineTo(lx - 32, ly);
     }
-    ctx.restore();
+    ctx.stroke();
 
     // Transform pop starburst when activating or grabbing a suit mid-flight
     if (player.transformTimer > 0) {
@@ -4027,8 +3869,6 @@ export class GameRenderer {
     const isHunterSword = player.character === 'kaia' && player.hasSuit;
     const cheerWave = Math.sin(time * 10.5);
 
-    // Seated straddling angles: near leg draped naturally down dog's flank, front hand gripping collar/neck
-    // (or holding Kaia's crystal sword forward), back arm raised joyfully cheering in the breeze!
     const seatedAngles = {
       backLeg: (-18 + cheerWave * 3) * DEG,
       frontLeg: ((player.character === 'isaac' ? 20 : 26) + cheerWave * 3) * DEG,
@@ -4083,13 +3923,11 @@ export class GameRenderer {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 4.5;
     ctx.lineCap = 'round';
-    // Saddle blanket curve on dog's back
     ctx.fillStyle = player.character === 'kaia' ? '#a855f7' : '#facc15';
     ctx.beginPath();
     ctx.ellipse(seatX + 4, dogKey === 'winston' ? -40 : -44, 15, 7, -0.08, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
-    // Glowing collar rein leading from dog's collar up to the rider's gripping hand
     if (!isHunterSword) {
       ctx.strokeStyle = INK;
       ctx.lineWidth = 4.2;
@@ -4109,7 +3947,6 @@ export class GameRenderer {
     ctx.translate(seatX, seatY);
     ctx.rotate(riderLean);
     if (hasRiderRig) {
-      // Draw frontArm (holding collar/sword), body (seated torso + head), frontLeg (straddling dog's flank!), and cheering backArm!
       drawArticulatedRig(ctx, riderRigKey, riderH, seatedAngles, ['frontArm', 'backArm', 'body', 'frontLeg']);
     } else {
       ctx.scale(0.8, 0.8);
@@ -4132,45 +3969,31 @@ export class GameRenderer {
 
   _drawParticle(ctx, p) {
     const alpha = Math.max(0, p.life / p.maxLife);
+    if (alpha <= 0.02) return;
+
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(p.x, p.y);
-    ctx.rotate(p.rot);
 
     if (p.shape === 'star') {
-      // Soft additive neon spark glow behind pickup stars (zero shadowBlur!)
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = alpha * 0.42;
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(0, 0, p.size * 1.45, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
+      ctx.rotate(p.rot);
       ctx.fillStyle = p.color;
       drawStarShape(ctx, 0, 0, 5, p.size, p.size * 0.48);
       ctx.fill();
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = '#050812';
-      ctx.stroke();
     } else if (p.shape === 'confetti') {
+      ctx.rotate(p.rot);
       ctx.fillStyle = p.color;
       ctx.fillRect(-p.size * 0.65, -p.size * 0.35, p.size * 1.3, p.size * 0.7);
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = '#050812';
-      ctx.strokeRect(-p.size * 0.65, -p.size * 0.35, p.size * 1.3, p.size * 0.7);
     } else if (p.shape === 'goo') {
+      ctx.rotate(p.rot);
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.ellipse(0, 0, p.size, p.size * 0.65, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = p.color === '#ffffff' ? '#050812' : '#3f3f46';
-      ctx.stroke();
     } else if (p.shape === 'web') {
+      ctx.rotate(p.rot);
       ctx.strokeStyle = p.color;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(-p.size, 0);
       ctx.lineTo(p.size, 0);
@@ -4178,19 +4001,9 @@ export class GameRenderer {
       ctx.lineTo(0, p.size);
       ctx.stroke();
     } else {
-      // Crisp glowing spark dot with bright core
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = alpha * 0.45;
       ctx.fillStyle = p.color;
       ctx.beginPath();
-      ctx.arc(0, 0, p.size * 1.1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(0, 0, p.size * 0.6, 0, Math.PI * 2);
+      ctx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
       ctx.fill();
     }
 

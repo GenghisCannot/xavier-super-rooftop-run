@@ -95,6 +95,7 @@ body {
   padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   gap: 10px;
   z-index: 20;
+  contain: layout style;
 }
 
 .hud-left,
@@ -109,17 +110,15 @@ body {
   width: 46px;
   height: 46px;
   border-radius: 14px;
-  border: 1px solid rgba(186, 230, 253, 0.28);
-  background: linear-gradient(180deg, rgba(44, 62, 104, 0.56) 0%, rgba(16, 24, 48, 0.72) 100%);
-  box-shadow: 0 8px 20px rgba(2, 6, 18, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  backdrop-filter: blur(14px) saturate(145%);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  border: 1px solid rgba(186, 230, 253, 0.34);
+  background: linear-gradient(180deg, rgba(38, 55, 96, 0.84) 0%, rgba(13, 21, 44, 0.90) 100%);
+  box-shadow: 0 6px 16px rgba(2, 6, 18, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
-  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.12s ease;
   touch-action: manipulation;
 }
 
@@ -128,7 +127,7 @@ body {
 }
 
 #btnMute.muted {
-  background: linear-gradient(180deg, rgba(30, 41, 59, 0.52) 0%, rgba(15, 23, 42, 0.72) 100%);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.78) 0%, rgba(15, 23, 42, 0.86) 100%);
   opacity: 0.78;
 }
 
@@ -140,11 +139,9 @@ body {
   height: 46px;
   padding: 0 14px;
   border-radius: 14px;
-  border: 1px solid rgba(186, 230, 253, 0.28);
-  background: linear-gradient(180deg, rgba(44, 62, 104, 0.54) 0%, rgba(16, 24, 48, 0.72) 100%);
-  box-shadow: 0 8px 20px rgba(2, 6, 18, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  backdrop-filter: blur(14px) saturate(145%);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  border: 1px solid rgba(186, 230, 253, 0.34);
+  background: linear-gradient(180deg, rgba(38, 55, 96, 0.84) 0%, rgba(13, 21, 44, 0.90) 100%);
+  box-shadow: 0 6px 16px rgba(2, 6, 18, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   pointer-events: none;
 }
 
@@ -158,7 +155,6 @@ body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 2px 1.5px rgba(4, 7, 16, 0.92));
   white-space: nowrap;
   padding-right: 2px;
 }
@@ -167,8 +163,8 @@ body {
   width: 62px;
   height: 7px;
   border-radius: 999px;
-  background: rgba(6, 10, 22, 0.56);
-  border: 1px solid rgba(186, 230, 253, 0.16);
+  background: rgba(6, 10, 22, 0.62);
+  border: 1px solid rgba(186, 230, 253, 0.18);
   overflow: hidden;
 }
 
@@ -177,13 +173,11 @@ body {
   width: 0%;
   border-radius: 999px;
   background: linear-gradient(90deg, #fef08a 0%, #fb923c 55%, #ec4899 100%);
-  transition: width 0.2s ease-out;
 }
 
 .level-flag-icon {
   font-size: 1rem;
   line-height: 1;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
 }
 
 /* Birthday Party Charge Meter — Frosted Glass Pill + Yellow->Orange->Magenta Fill */
@@ -196,20 +190,18 @@ body {
   max-width: 360px;
   min-width: 150px;
   height: 46px;
-  background: linear-gradient(180deg, rgba(44, 62, 104, 0.52) 0%, rgba(15, 23, 44, 0.68) 100%);
-  border: 1px solid rgba(186, 230, 253, 0.3);
+  background: linear-gradient(180deg, rgba(38, 55, 96, 0.82) 0%, rgba(13, 21, 44, 0.88) 100%);
+  border: 1px solid rgba(186, 230, 253, 0.34);
   border-radius: 999px;
   padding: 6px 14px 6px 8px;
-  box-shadow: 0 8px 22px rgba(2, 6, 18, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  backdrop-filter: blur(14px) saturate(145%);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  box-shadow: 0 6px 16px rgba(2, 6, 18, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   pointer-events: none;
 }
 
 .party-meter-wrap.party-active {
-  background: linear-gradient(90deg, rgba(190, 24, 93, 0.85) 0%, rgba(217, 119, 6, 0.85) 100%);
+  background: linear-gradient(90deg, rgba(190, 24, 93, 0.88) 0%, rgba(217, 119, 6, 0.88) 100%);
   border-color: rgba(254, 240, 138, 0.72);
-  box-shadow: 0 0 20px rgba(236, 72, 153, 0.52), 0 8px 22px rgba(2, 6, 18, 0.5);
+  box-shadow: 0 0 18px rgba(236, 72, 153, 0.48), 0 6px 16px rgba(2, 6, 18, 0.48);
   animation: partyPulse 0.45s ease-in-out infinite alternate;
 }
 
@@ -223,8 +215,8 @@ body {
   height: 32px;
   flex: 0 0 32px;
   border-radius: 50%;
-  background: rgba(15, 23, 42, 0.42);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -234,8 +226,8 @@ body {
   position: relative;
   flex: 1;
   height: 11px;
-  background: rgba(8, 13, 28, 0.64);
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(8, 13, 28, 0.68);
+  border: 1px solid rgba(148, 163, 184, 0.22);
   border-radius: 999px;
   overflow: visible;
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
@@ -247,10 +239,7 @@ body {
   width: 0%;
   border-radius: 999px;
   background: linear-gradient(90deg, #fef08a 0%, #facc15 24%, #fb923c 58%, #ec4899 100%);
-  box-shadow:
-    0 0 12px rgba(236, 72, 153, 0.55),
-    0 0 6px rgba(250, 204, 21, 0.45);
-  transition: width 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 0 10px rgba(236, 72, 153, 0.48);
 }
 
 /* Bright Glowing Leading-Edge Spark Orb on Progress Fill */
@@ -262,13 +251,9 @@ body {
   height: 13px;
   transform: translateY(-50%);
   border-radius: 50%;
-  background: radial-gradient(circle, #ffffff 0%, #fef08a 42%, rgba(251, 146, 60, 0.72) 72%, rgba(236, 72, 153, 0) 100%);
-  box-shadow:
-    0 0 10px #ffffff,
-    0 0 16px #fde047,
-    0 0 24px rgba(236, 72, 153, 0.85);
+  background: radial-gradient(circle, #ffffff 0%, #fef08a 45%, rgba(251, 146, 60, 0.72) 74%, rgba(236, 72, 153, 0) 100%);
+  box-shadow: 0 0 10px #fde047;
   pointer-events: none;
-  transition: opacity 0.15s ease;
 }
 
 #partyBarFill[style*="width: 0%"] .party-bar-spark,
@@ -362,11 +347,9 @@ body {
   height: 46px;
   padding: 0 12px;
   border-radius: 14px;
-  border: 1px solid rgba(186, 230, 253, 0.28);
-  background: linear-gradient(180deg, rgba(44, 62, 104, 0.54) 0%, rgba(16, 24, 48, 0.72) 100%);
-  box-shadow: 0 8px 20px rgba(2, 6, 18, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  backdrop-filter: blur(14px) saturate(145%);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  border: 1px solid rgba(186, 230, 253, 0.34);
+  background: linear-gradient(180deg, rgba(38, 55, 96, 0.84) 0%, rgba(13, 21, 44, 0.90) 100%);
+  box-shadow: 0 6px 16px rgba(2, 6, 18, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   pointer-events: none;
 }
 
@@ -375,8 +358,7 @@ body {
   align-items: center;
   justify-content: center;
   line-height: 1;
-  filter: drop-shadow(0 2px 4px rgba(244, 63, 94, 0.48));
-  transition: transform 0.22s ease, opacity 0.22s ease, filter 0.22s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
 .heart-icon svg {
@@ -384,9 +366,8 @@ body {
 }
 
 .heart-icon.lost {
-  opacity: 0.36;
-  filter: saturate(0.18) brightness(0.38);
-  transform: scale(0.86);
+  opacity: 0.26;
+  transform: scale(0.84);
 }
 
 /* Circular Hero Status Badge with Glowing Cyan -> Pink Neon Ring Accent */
@@ -396,30 +377,26 @@ body {
   border-radius: 50%;
   border: 2.2px solid transparent;
   background:
-    linear-gradient(180deg, rgba(22, 33, 62, 0.86) 0%, rgba(9, 14, 28, 0.92) 100%) padding-box,
+    linear-gradient(180deg, rgba(22, 33, 62, 0.92) 0%, rgba(9, 14, 28, 0.95) 100%) padding-box,
     linear-gradient(135deg, #22d3ee 0%, #38bdf8 42%, #ec4899 100%) border-box;
   box-shadow:
-    0 0 14px rgba(56, 189, 248, 0.45),
-    0 0 18px rgba(236, 72, 153, 0.34),
-    0 8px 18px rgba(2, 6, 18, 0.52),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+    0 0 12px rgba(56, 189, 248, 0.42),
+    0 0 16px rgba(236, 72, 153, 0.30),
+    0 6px 16px rgba(2, 6, 18, 0.50);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .hero-status-badge.powered {
   background:
-    linear-gradient(135deg, rgba(245, 158, 11, 0.88) 0%, rgba(180, 83, 9, 0.94) 100%) padding-box,
+    linear-gradient(135deg, rgba(245, 158, 11, 0.92) 0%, rgba(180, 83, 9, 0.96) 100%) padding-box,
     linear-gradient(135deg, #fef08a 0%, #38bdf8 50%, #f472b6 100%) border-box;
   box-shadow:
-    0 0 18px rgba(250, 204, 21, 0.65),
-    0 0 24px rgba(236, 72, 153, 0.45),
-    0 8px 20px rgba(2, 6, 18, 0.52);
+    0 0 16px rgba(250, 204, 21, 0.62),
+    0 6px 16px rgba(2, 6, 18, 0.50);
   transform: scale(1.07);
 }
 
@@ -430,15 +407,9 @@ body {
   height: 46px;
   padding: 0 14px 0 11px;
   border-radius: 14px;
-  border: 1px solid rgba(186, 230, 253, 0.28);
-  background: linear-gradient(180deg, rgba(44, 62, 104, 0.56) 0%, rgba(16, 24, 48, 0.74) 100%);
-  box-shadow: 0 8px 20px rgba(2, 6, 18, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
-  backdrop-filter: blur(14px) saturate(145%);
-  -webkit-backdrop-filter: blur(14px) saturate(145%);
-}
-
-.score-star {
-  filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.55));
+  border: 1px solid rgba(186, 230, 253, 0.34);
+  background: linear-gradient(180deg, rgba(38, 55, 96, 0.84) 0%, rgba(13, 21, 44, 0.90) 100%);
+  box-shadow: 0 6px 16px rgba(2, 6, 18, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .score-value {
@@ -448,11 +419,8 @@ body {
   font-size: 1.9rem;
   line-height: 1;
   letter-spacing: 0.04em;
-  background: linear-gradient(180deg, #e0f2fe 0%, #7dd3fc 42%, #38bdf8 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 2px 5px rgba(56, 189, 248, 0.42)) drop-shadow(0 1.5px 1px rgba(4, 7, 16, 0.92));
+  color: #7dd3fc;
+  text-shadow: 0 2px 6px rgba(56, 189, 248, 0.45), 0 1.5px 1px rgba(4, 7, 16, 0.92);
   min-width: 2ch;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -1213,7 +1181,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  background: linear-gradient(180deg, rgba(44, 62, 102, 0.52) 0%, rgba(18, 28, 56, 0.68) 100%);
+  background: linear-gradient(180deg, rgba(38, 55, 96, 0.84) 0%, rgba(15, 24, 50, 0.90) 100%);
   color: #f1f5f9;
   font-family: var(--font-ui);
   font-size: 0.88rem;
@@ -1221,12 +1189,10 @@ body {
   letter-spacing: 0.01em;
   padding: 9px 16px 9px 14px;
   border-radius: 999px;
-  border: 1px solid rgba(224, 242, 254, 0.34);
+  border: 1px solid rgba(224, 242, 254, 0.36);
   box-shadow:
-    0 10px 26px rgba(2, 6, 18, 0.5),
+    0 8px 20px rgba(2, 6, 18, 0.48),
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  backdrop-filter: blur(16px) saturate(145%);
-  -webkit-backdrop-filter: blur(16px) saturate(145%);
   pointer-events: auto;
   white-space: nowrap;
 }

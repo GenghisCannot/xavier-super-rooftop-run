@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=21';
+import { soundEngine } from './audio.js?v=25';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,13 +22,13 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=19';
+} from './entities.js?v=25';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=24';
+} from './renderer.js?v=25';
 import {
   loadLeaderboard,
   recordHighScore,
@@ -202,7 +202,8 @@ class SuperRooftopGame {
     const vv = window.visualViewport;
     this.cssWidth = Math.max(320, Math.floor(vv ? vv.width : window.innerWidth));
     this.cssHeight = Math.max(320, Math.floor(vv ? vv.height : window.innerHeight));
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = this.cssWidth < 768 ? 1.5 : 2;
+    this.dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
 
     this.canvas.width = Math.floor(this.cssWidth * this.dpr);
     this.canvas.height = Math.floor(this.cssHeight * this.dpr);
@@ -1472,29 +1473,56 @@ class SuperRooftopGame {
     );
     this.goals = this.goals.filter((g) => g.x > -180);
     this.particles = this.particles.filter((p) => p.life > 0);
+    if (this.particles.length > 90) {
+      this.particles.splice(0, this.particles.length - 90);
+    }
     this.tapRipples = this.tapRipples.filter((r) => r.life > 0);
     this.popups = this.popups.filter((pop) => pop.life > 0);
+    if (this.popups.length > 6) {
+      this.popups.splice(0, this.popups.length - 6);
+    }
 
     this._updateHUD(false);
   }
 
   _updateHUD(forceBadgeRedraw = false) {
-    this.scoreValueEl.textContent = String(this.score);
-    this.levelBadgeText.textContent = `LVL ${this.level}`;
+    const cache = this._hudCache || (this._hudCache = {});
+
+    if (forceBadgeRedraw || cache.score !== this.score) {
+      cache.score = this.score;
+      this.scoreValueEl.textContent = String(this.score);
+    }
+
+    if (forceBadgeRedraw || cache.level !== this.level) {
+      cache.level = this.level;
+      this.levelBadgeText.textContent = `LVL ${this.level}`;
+    }
+
     const lvlPct = Math.max(
       0,
       Math.min(100, Math.round((this.levelDistance / this.levelConfig.targetDistance) * 100))
     );
-    this.levelFillBar.style.width = `${lvlPct}%`;
+    if (forceBadgeRedraw || cache.lvlPct !== lvlPct) {
+      cache.lvlPct = lvlPct;
+      this.levelFillBar.style.width = `${lvlPct}%`;
+    }
 
     const pct = Math.max(0, Math.min(100, Math.round(this.partyMeter)));
-    this.partyBarFill.style.width = `${pct}%`;
-    this.partyMeterWrap.setAttribute('aria-valuenow', String(pct));
-    this.partyMeterWrap.classList.toggle('party-active', this.partyActive);
-    this.partyBlastPill.classList.toggle('hidden', !this.partyActive);
+    if (forceBadgeRedraw || cache.pct !== pct) {
+      cache.pct = pct;
+      this.partyBarFill.style.width = `${pct}%`;
+      this.partyMeterWrap.setAttribute('aria-valuenow', String(pct));
+    }
+
+    if (forceBadgeRedraw || cache.partyActive !== this.partyActive) {
+      cache.partyActive = this.partyActive;
+      this.partyMeterWrap.classList.toggle('party-active', this.partyActive);
+      this.partyBlastPill.classList.toggle('hidden', !this.partyActive);
+    }
 
     if (this.player) {
-      if (this.heartsPill) {
+      if (this.heartsPill && (forceBadgeRedraw || cache.hearts !== this.player.hearts)) {
+        cache.hearts = this.player.hearts;
         this.heartsPill.dataset.hearts = String(this.player.hearts);
         this.heartIcons.forEach((icon, idx) => {
           icon.classList.toggle('lost', idx >= this.player.hearts);
@@ -1502,25 +1530,45 @@ class SuperRooftopGame {
       }
 
       const riding = this.player.ridingDaisy && this.player.daisyRideTimer > 0;
-      this.daisyRidePill.classList.toggle('hidden', !riding);
-      if (riding) {
-        if (this.daisyRideLabel) {
+      if (forceBadgeRedraw || cache.riding !== riding) {
+        cache.riding = riding;
+        this.daisyRidePill.classList.toggle('hidden', !riding);
+        if (riding && this.daisyRideLabel) {
           this.daisyRideLabel.textContent = `SUPER ${this._getDogName(true)}`;
         }
+      }
+      if (riding) {
         const secs = Math.max(1, Math.ceil(this.player.daisyRideTimer));
-        this.daisyRideTimeEl.textContent = `${secs}s`;
-        this.daisyRidePill.classList.toggle('ending', this.player.daisyRideTimer <= 4.0);
+        if (forceBadgeRedraw || cache.rideSecs !== secs) {
+          cache.rideSecs = secs;
+          this.daisyRideTimeEl.textContent = `${secs}s`;
+        }
+        const ending = this.player.daisyRideTimer <= 4.0;
+        if (forceBadgeRedraw || cache.rideEnding !== ending) {
+          cache.rideEnding = ending;
+          this.daisyRidePill.classList.toggle('ending', ending);
+        }
+      } else {
+        cache.rideSecs = -1;
+        cache.rideEnding = false;
       }
 
-      this.heroStatusBadge.classList.toggle('powered', this.player.hasSuit);
-      if (forceBadgeRedraw || this.player.hasSuit) {
-        const badgeType = this.player.hasSuit
-          ? this.player.character === 'xavier'
-            ? 'venom'
-            : this.player.character === 'kaia'
-              ? 'ghost'
-              : 'spider'
-          : this.player.character;
+      if (forceBadgeRedraw || cache.hasSuit !== this.player.hasSuit) {
+        cache.hasSuit = this.player.hasSuit;
+        this.heroStatusBadge.classList.toggle('powered', this.player.hasSuit);
+      }
+
+      const badgeType = this.player.hasSuit
+        ? this.player.character === 'xavier'
+          ? 'venom'
+          : this.player.character === 'kaia'
+            ? 'ghost'
+            : 'spider'
+        : this.player.character;
+      const shouldRedrawVenom = badgeType === 'venom' && this.time - (cache.lastBadgeDraw || 0) >= 0.12;
+      if (forceBadgeRedraw || cache.badgeType !== badgeType || shouldRedrawVenom) {
+        cache.badgeType = badgeType;
+        cache.lastBadgeDraw = this.time;
         drawBadgeCanvas(this.heroStatusCanvas, badgeType, this.time);
       }
     }

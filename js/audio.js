@@ -427,6 +427,12 @@ class SoundEngine {
   }
 
   playCollect(type, combo = 1) {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (this._lastCollectSfxMs && nowMs - this._lastCollectSfxMs < 45 && type !== 'gift' && type !== 'cupcake') {
+      return;
+    }
+    this._lastCollectSfxMs = nowMs;
+
     if (type === 'gift' || type === 'cupcake') {
       // Extra festive birthday present / cupcake sparkle chord!
       this._tone('triangle', 587.33, 880, 0.13, 0.24, 0);
