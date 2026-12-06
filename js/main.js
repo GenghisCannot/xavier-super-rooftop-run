@@ -1341,9 +1341,10 @@ class SuperRooftopGame {
         hz.type === 'grandpa' &&
         !hz.isHulk &&
         !hz.knockedAway &&
-        (hz.x - this.player.x < 470 || hz.x < this.worldWidth * 0.78)
+        hz.x < this.worldWidth - 65 &&
+        hz.x - this.player.x < Math.min(285, Math.max(195, (this.worldWidth - this.player.x) * 0.44))
       ) {
-        // BOOM! Grandpa / Pa Kim transforms live into Green Hulk yelling "GEMINI!"
+        // BOOM! Grandpa / Pa Kim marches in clearly as human first, then transforms into Green Hulk yelling "GEMINI!"
         hz.isHulk = true;
         hz.announced = true;
         hz.transformTimer = 0.6;
