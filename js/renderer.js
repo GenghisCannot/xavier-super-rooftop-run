@@ -1806,37 +1806,95 @@ export class GameRenderer {
       const sx = hz.knockedAway ? 1 : 1 + Math.cos(hz.phase * 2.8) * 0.035 + tPop * 0.14;
       const sy = hz.knockedAway ? 1 : 1 - Math.cos(hz.phase * 2.8) * 0.035 + tPop * 0.08;
 
-      // Rooftop contact shadow
+      // Grounded metallic-deck contact shadow + subtle emerald deck light reflection
       if (!hz.knockedAway) {
         ctx.save();
-        ctx.fillStyle = isHulk ? 'rgba(16, 185, 129, 0.34)' : 'rgba(6, 9, 18, 0.36)';
+        ctx.fillStyle = 'rgba(4, 7, 16, 0.56)';
         ctx.beginPath();
-        ctx.ellipse(0, 1, isHulk ? 38 : 30, 7.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 1.5, isHulk ? 40 : 30, 7.2, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
-      }
-
-      // Pulsing emerald gamma aura behind Hulk Grandpa / Pa Kim + bright shockwave starburst during transform
-      if (isHulk && !hz.knockedAway) {
-        ctx.save();
-        const aura = ctx.createRadialGradient(0, -targetH * 0.5, 12, 0, -targetH * 0.5, 84);
-        aura.addColorStop(0, 'rgba(34, 197, 94, 0.38)');
-        aura.addColorStop(1, 'rgba(34, 197, 94, 0)');
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(0, -targetH * 0.5, 84, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (hz.transformTimer > 0) {
-          ctx.globalAlpha = Math.min(1, hz.transformTimer * 1.8);
-          ctx.fillStyle = '#4ade80';
-          drawStarShape(ctx, 0, -targetH * 0.52, 10, 96 * (1 - hz.transformTimer * 0.45), 52);
+        if (isHulk) {
+          ctx.globalCompositeOperation = 'lighter';
+          const footGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 52);
+          footGlow.addColorStop(0, 'rgba(74, 222, 128, 0.48)');
+          footGlow.addColorStop(1, 'rgba(34, 197, 94, 0)');
+          ctx.fillStyle = footGlow;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 52, 12, 0, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
       }
 
-      // Draw Human/Hulk Grandpa OR Human/Hulk Pa Kim sprite!
+      // Non-destructive lighting halo + streaming emerald gamma energy ribbons behind Hulk Grandpa / Pa Kim
+      if (!hz.knockedAway) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        if (isHulk) {
+          // Layered emerald neon aura behind Hulk sprite
+          const auraR = 92 + Math.sin(time * 8 + hz.phase) * 6;
+          const aura = ctx.createRadialGradient(0, -targetH * 0.5, 10, 0, -targetH * 0.5, auraR);
+          aura.addColorStop(0, 'rgba(74, 222, 128, 0.46)');
+          aura.addColorStop(0.55, 'rgba(34, 197, 94, 0.22)');
+          aura.addColorStop(1, 'rgba(34, 197, 94, 0)');
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(0, -targetH * 0.5, auraR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Streaming wavy emerald gamma speed trails behind Hulk Pa Kim / Hulk Grandpa
+          const dirSign = 1; // Enemies march left across rooftops -> energy trails stream behind to the right
+          for (let i = 0; i < 3; i++) {
+            const ty = -targetH * (0.28 + i * 0.22);
+            const len = 54 + i * 12;
+            const wave = Math.sin(time * 10 + i * 2.1 + hz.phase) * 8;
+            const trailGrad = ctx.createLinearGradient(8 * dirSign, ty, (10 + len) * dirSign, ty);
+            trailGrad.addColorStop(0, 'rgba(134, 239, 172, 0.56)');
+            trailGrad.addColorStop(0.5, 'rgba(34, 197, 94, 0.28)');
+            trailGrad.addColorStop(1, 'rgba(34, 197, 94, 0)');
+            ctx.strokeStyle = trailGrad;
+            ctx.lineWidth = 10 - i * 2;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(8 * dirSign, ty);
+            ctx.quadraticCurveTo((8 + len * 0.5) * dirSign, ty + wave, (10 + len) * dirSign, ty - wave * 0.5);
+            ctx.stroke();
+          }
+
+          // Rising emerald gamma spark flecks
+          for (let k = 0; k < 4; k++) {
+            const pT = (time * 1.6 + k * 0.25 + hz.phase * 0.2) % 1;
+            const px = Math.sin(k * 2.7 + hz.phase) * 34 + pT * 18;
+            const py = -18 - pT * (targetH * 0.88);
+            ctx.globalAlpha = (1 - pT) * 0.85;
+            ctx.fillStyle = k % 2 === 0 ? '#bbf7d0' : '#4ade80';
+            ctx.beginPath();
+            ctx.arc(px, py, (1 - pT) * 2.4 + 0.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+
+          if (hz.transformTimer > 0) {
+            ctx.globalAlpha = Math.min(1, hz.transformTimer * 1.8);
+            ctx.fillStyle = '#4ade80';
+            drawStarShape(ctx, 0, -targetH * 0.52, 10, 96 * (1 - hz.transformTimer * 0.45), 52);
+            ctx.fill();
+          }
+        } else {
+          // Subtle cool-warm rim halo so human Grandpa / Pa Kim pop cleanly against night skyline
+          const rim = ctx.createRadialGradient(0, -targetH * 0.52, 8, 0, -targetH * 0.52, 68);
+          rim.addColorStop(0, 'rgba(186, 230, 253, 0.24)');
+          rim.addColorStop(0.6, 'rgba(56, 189, 248, 0.10)');
+          rim.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = rim;
+          ctx.beginPath();
+          ctx.arc(0, -targetH * 0.52, 68, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Draw Human/Hulk Grandpa OR Human/Hulk Pa Kim sprite (100% untouched PNG likeness!)
       const spriteKey = isPaKim
         ? isHulk
           ? 'paKimHulk'
@@ -1863,7 +1921,7 @@ export class GameRenderer {
       }
       ctx.restore();
 
-      // Comic Shout Bubble above head: "GEMINI!!" once Hulked out
+      // Upgraded Arcade Speech Bubble above head: "+ GEMINI!!" once Hulked out
       const bubbleY = -targetH - 26 + bobY * 0.45 + Math.sin(time * 6 + hz.phase) * 2.5;
       const bubbleText = hz.knockedAway
         ? 'WHOA GEMINI!'
@@ -1879,24 +1937,48 @@ export class GameRenderer {
         ? 'italic 900 22px "Barlow Condensed", Impact, sans-serif'
         : 'italic 800 17px "Barlow Condensed", Impact, sans-serif';
       const labelW = ctx.measureText(bubbleText).width;
-      const bw = Math.max(isHulk ? 112 : 96, labelW + 34);
-      const bh = isHulk ? 33 : 27;
+      const bw = Math.max(isHulk ? 118 : 98, labelW + 38);
+      const bh = isHulk ? 34 : 28;
 
-      // Drop shadow
-      ctx.fillStyle = 'rgba(4, 7, 14, 0.6)';
-      roundRect(ctx, -bw * 0.5 + 3, -bh * 0.5 + 3, bw, bh, 9);
+      // Soft neon halo behind Hulk speech bubble
+      if (isHulk) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.30)';
+        roundRect(ctx, -bw * 0.5 - 5, -bh * 0.5 - 5, bw + 10, bh + 10, 14);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Crisp drop shadow
+      ctx.fillStyle = 'rgba(4, 7, 14, 0.65)';
+      roundRect(ctx, -bw * 0.5 + 3, -bh * 0.5 + 3, bw, bh, 11);
       ctx.fill();
 
-      // Bubble fill (bright gamma green when Hulk roars "GEMINI!!", crisp cream when human)
-      ctx.fillStyle = isHulk ? '#22c55e' : '#ecfeff';
-      ctx.strokeStyle = '#090d16';
+      // Glossy vibrant bubble fill
+      const bubGrad = ctx.createLinearGradient(0, -bh * 0.5, 0, bh * 0.5);
+      if (isHulk) {
+        bubGrad.addColorStop(0, '#4ade80');
+        bubGrad.addColorStop(0.5, '#22c55e');
+        bubGrad.addColorStop(1, '#16a34a');
+      } else {
+        bubGrad.addColorStop(0, '#ffffff');
+        bubGrad.addColorStop(1, '#cffafe');
+      }
+      ctx.fillStyle = bubGrad;
+      ctx.strokeStyle = '#050812';
       ctx.lineWidth = 2.8;
-      roundRect(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 9);
+      roundRect(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 11);
       ctx.fill();
       ctx.stroke();
 
+      // Subtle glossy upper pill highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      roundRect(ctx, -bw * 0.5 + 5, -bh * 0.5 + 2.5, bw - 10, 5, 3);
+      ctx.fill();
+
       // Pointer tail aimed down
-      ctx.fillStyle = isHulk ? '#22c55e' : '#ecfeff';
+      ctx.fillStyle = isHulk ? '#16a34a' : '#cffafe';
       ctx.beginPath();
       ctx.moveTo(-7, bh * 0.5 - 2);
       ctx.lineTo(-14, bh * 0.5 + 10);
@@ -1909,32 +1991,32 @@ export class GameRenderer {
       ctx.lineTo(5, bh * 0.5 - 1);
       ctx.stroke();
 
-      // Sparkle star icon inside bubble
-      const sxIcon = -bw * 0.5 + 14;
-      ctx.fillStyle = isHulk ? '#fef08a' : '#0ea5e9';
-      drawStarShape(ctx, sxIcon, 0, 4, 7, 3);
+      // Crisp luminous 4-point Gemini star sparkle on left of bubble
+      const sxIcon = -bw * 0.5 + 16;
+      ctx.fillStyle = isHulk ? '#fef9c3' : '#0284c7';
+      drawStarShape(ctx, sxIcon, 0, 4, 7.5, 2.8);
       ctx.fill();
 
       ctx.fillStyle = isHulk ? '#052e16' : '#0f172a';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(bubbleText, 8, 1);
+      ctx.fillText(bubbleText, 9, 1);
 
-      // Sleek dark-modern PA KIM nameplate tag tucked above bubble for Kaia's Pa Kim!
+      // Sleek dark-glass nameplate pill tucked above bubble
       if (isPaKim) {
         const tagText = isHulk ? 'HULK PA KIM' : 'PA KIM';
         ctx.font = '800 11px "Space Grotesk", system-ui, sans-serif';
-        const tw = ctx.measureText(tagText).width + 14;
-        const th = 16;
-        const ty = -bh * 0.5 - th - 4;
-        ctx.fillStyle = '#090e1a';
-        ctx.strokeStyle = isHulk ? '#4ade80' : '#fbbf24';
+        const tw = ctx.measureText(tagText).width + 18;
+        const th = 18;
+        const ty = -bh * 0.5 - th - 5;
+        ctx.fillStyle = 'rgba(9, 14, 28, 0.92)';
+        ctx.strokeStyle = isHulk ? 'rgba(74, 222, 128, 0.85)' : 'rgba(251, 191, 36, 0.85)';
         ctx.lineWidth = 1.6;
-        roundRect(ctx, -tw * 0.5, ty, tw, th, 5);
+        roundRect(ctx, -tw * 0.5, ty, tw, th, 9);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = isHulk ? '#bbf7d0' : '#fde68a';
-        ctx.fillText(tagText, 0, ty + th * 0.52);
+        ctx.fillStyle = isHulk ? '#dcfce7' : '#fef08a';
+        ctx.fillText(tagText, 0, ty + th * 0.53);
       }
 
       ctx.restore();
@@ -1952,17 +2034,30 @@ export class GameRenderer {
       const sx = hz.knockedAway ? 1 : 1 + Math.cos(hz.phase * 2.9) * 0.03;
       const sy = hz.knockedAway ? 1 : 1 - Math.cos(hz.phase * 2.9) * 0.03;
 
-      // Rooftop contact shadow
+      // Grounded metallic-deck contact shadow
       if (!hz.knockedAway) {
         ctx.save();
-        ctx.fillStyle = 'rgba(6, 9, 18, 0.36)';
+        ctx.fillStyle = 'rgba(4, 7, 16, 0.54)';
         ctx.beginPath();
-        ctx.ellipse(0, 1, 30, 6.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 1.5, 31, 6.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Soft sky-cyan / rose rim-light halo so sprite embeds naturally in the neon skyline
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const rim = ctx.createRadialGradient(0, -64, 8, 0, -64, 68);
+        rim.addColorStop(0, isMaLinda ? 'rgba(125, 211, 252, 0.26)' : 'rgba(244, 114, 182, 0.24)');
+        rim.addColorStop(0.6, isMaLinda ? 'rgba(56, 189, 248, 0.10)' : 'rgba(244, 114, 182, 0.08)');
+        rim.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.fillStyle = rim;
+        ctx.beginPath();
+        ctx.arc(0, -64, 68, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
 
-      // Draw Grandma or Ma Linda sprite
+      // Draw Grandma or Ma Linda sprite (100% untouched PNG likeness!)
       const grandmaImg = isMaLinda
         ? getReadySprite('maLinda') || getReadySprite('grandma')
         : getReadySprite('grandma');
@@ -1985,7 +2080,7 @@ export class GameRenderer {
       }
       ctx.restore();
 
-      // Comic Speech Bubble above head: "TIME FOR BED!"
+      // Upgraded Arcade Speech Bubble above head: "TIME FOR BED!"
       const bubbleY = -targetH - 26 + bobY * 0.5 + Math.sin(time * 5 + hz.phase) * 2.5;
       const bubbleText = hz.knockedAway ? '5 MORE MINS!' : 'TIME FOR BED!';
       ctx.save();
@@ -1993,24 +2088,35 @@ export class GameRenderer {
 
       ctx.font = 'italic 900 18px "Barlow Condensed", Impact, sans-serif';
       const labelW = ctx.measureText(bubbleText).width;
-      const bw = Math.max(106, labelW + 34);
-      const bh = 29;
+      const bw = Math.max(112, labelW + 38);
+      const bh = 30;
+
+      // Soft warm outer glow
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+      roundRect(ctx, -bw * 0.5 - 4, -bh * 0.5 - 4, bw + 8, bh + 8, 13);
+      ctx.fill();
+      ctx.restore();
 
       // Crisp drop shadow
-      ctx.fillStyle = 'rgba(4, 7, 14, 0.55)';
-      roundRect(ctx, -bw * 0.5 + 3, -bh * 0.5 + 3, bw, bh, 9);
+      ctx.fillStyle = 'rgba(4, 7, 14, 0.62)';
+      roundRect(ctx, -bw * 0.5 + 3, -bh * 0.5 + 3, bw, bh, 11);
       ctx.fill();
 
-      // Speech bubble body
-      ctx.fillStyle = '#fffbeb';
-      ctx.strokeStyle = '#090d16';
+      // Glossy speech bubble body
+      const gBub = ctx.createLinearGradient(0, -bh * 0.5, 0, bh * 0.5);
+      gBub.addColorStop(0, '#ffffff');
+      gBub.addColorStop(1, '#fef3c7');
+      ctx.fillStyle = gBub;
+      ctx.strokeStyle = '#050812';
       ctx.lineWidth = 2.6;
-      roundRect(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 9);
+      roundRect(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 11);
       ctx.fill();
       ctx.stroke();
 
       // Speech bubble pointer tail aimed down
-      ctx.fillStyle = '#fffbeb';
+      ctx.fillStyle = '#fef3c7';
       ctx.beginPath();
       ctx.moveTo(-7, bh * 0.5 - 2);
       ctx.lineTo(-14, bh * 0.5 + 10);
@@ -2024,7 +2130,7 @@ export class GameRenderer {
       ctx.stroke();
 
       // Cute crescent moon icon on left of bubble
-      const mx = -bw * 0.5 + 14;
+      const mx = -bw * 0.5 + 15;
       ctx.fillStyle = '#f59e0b';
       ctx.beginPath();
       ctx.arc(mx, 0, 6.2, 0.35, Math.PI * 1.65);
@@ -2036,23 +2142,23 @@ export class GameRenderer {
       ctx.fillStyle = '#be123c';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(bubbleText, 8, 1);
+      ctx.fillText(bubbleText, 9, 1);
 
-      // Sleek dark-modern MA LINDA nameplate tag tucked above bubble!
+      // Sleek dark-glass MA LINDA nameplate pill tucked above bubble!
       if (isMaLinda) {
         const tagText = 'MA LINDA';
         ctx.font = '800 11px "Space Grotesk", system-ui, sans-serif';
-        const tw = ctx.measureText(tagText).width + 14;
-        const th = 16;
-        const ty = -bh * 0.5 - th - 4;
-        ctx.fillStyle = '#090e1a';
-        ctx.strokeStyle = '#38bdf8';
+        const tw = ctx.measureText(tagText).width + 18;
+        const th = 18;
+        const ty = -bh * 0.5 - th - 5;
+        ctx.fillStyle = 'rgba(9, 14, 28, 0.92)';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
         ctx.lineWidth = 1.6;
-        roundRect(ctx, -tw * 0.5, ty, tw, th, 5);
+        roundRect(ctx, -tw * 0.5, ty, tw, th, 9);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#bae6fd';
-        ctx.fillText(tagText, 0, ty + th * 0.52);
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillText(tagText, 0, ty + th * 0.53);
       }
 
       ctx.restore();
@@ -2845,33 +2951,119 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(player.x, player.y);
 
-    // Subtle rooftop contact shadow when running on a rooftop
+    // 1. Grounded metallic-deck contact shadow + subtle cyan deck bounce
     if (player.grounded) {
       ctx.save();
-      ctx.fillStyle = 'rgba(26, 26, 46, 0.22)';
+      ctx.fillStyle = 'rgba(4, 7, 16, 0.52)';
       ctx.beginPath();
-      ctx.ellipse(0, 1, player.width * 0.44, 6, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 1.5, player.width * 0.48, 6.2, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
+
+    // 2. Non-destructive colored rim-light / glow halo behind untouched character sprite!
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const auraY = -player.height * 0.52;
+    const auraR = Math.max(54, player.height * 0.64);
+    const heroAura = ctx.createRadialGradient(0, auraY, 6, 0, auraY, auraR);
+    if (partyActive) {
+      const hue = Math.floor((time * 320) % 360);
+      heroAura.addColorStop(0, `hsla(${hue}, 95%, 65%, 0.44)`);
+      heroAura.addColorStop(0.55, `hsla(${(hue + 50) % 360}, 95%, 60%, 0.18)`);
+      heroAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else if (player.hasSuit) {
+      if (player.character === 'kaia') {
+        heroAura.addColorStop(0, 'rgba(192, 132, 252, 0.44)');
+        heroAura.addColorStop(0.52, 'rgba(56, 189, 248, 0.22)');
+        heroAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      } else if (player.character === 'xavier') {
+        heroAura.addColorStop(0, 'rgba(56, 189, 248, 0.42)');
+        heroAura.addColorStop(0.55, 'rgba(148, 163, 184, 0.18)');
+        heroAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      } else {
+        heroAura.addColorStop(0, 'rgba(244, 63, 94, 0.36)');
+        heroAura.addColorStop(0.52, 'rgba(56, 189, 248, 0.20)');
+        heroAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      }
+    } else {
+      // Soft moonlight sky-cyan halo so regular child likeness pops cleanly off the dark skyline
+      heroAura.addColorStop(0, 'rgba(186, 230, 253, 0.34)');
+      heroAura.addColorStop(0.55, 'rgba(56, 189, 248, 0.14)');
+      heroAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    }
+    ctx.fillStyle = heroAura;
+    ctx.beginPath();
+    ctx.arc(0, auraY, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. Kinetic speed lines / airborne boost sparks (matches neon-arcade energy!)
+    if (!player.grounded || player.swingTimer > 0) {
+      // Crisp airborne boost sparks + angled jet-streak lines behind/below hero
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        const sy = -player.height * (0.24 + i * 0.22);
+        const len = 22 + ((i * 9 + Math.floor(time * 24)) % 16);
+        const sg = ctx.createLinearGradient(-12, sy, -12 - len, sy + 9);
+        sg.addColorStop(0, player.vy < 0 ? 'rgba(253, 224, 71, 0.72)' : 'rgba(125, 211, 252, 0.62)');
+        sg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        ctx.strokeStyle = sg;
+        ctx.lineWidth = i === 1 ? 2.6 : 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-12, sy);
+        ctx.lineTo(-12 - len, sy + (player.vy < 0 ? 11 : 4));
+        ctx.stroke();
+      }
+
+      // Warm golden-orange thruster spark embers during upward jump boost
+      if (player.vy < 40) {
+        for (let k = 0; k < 3; k++) {
+          const tSp = (time * 3.4 + k * 0.33) % 1;
+          const spX = -14 - tSp * 26 + Math.sin(k * 2.5) * 4;
+          const spY = -10 + tSp * 24;
+          ctx.globalAlpha = (1 - tSp) * 0.88;
+          ctx.fillStyle = k === 0 ? '#fef08a' : '#fb923c';
+          ctx.beginPath();
+          ctx.arc(spX, spY, (1 - tSp) * 2.8 + 0.7, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      // Subtle cyan sprint motion lines trailing heels on rooftop deck
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.32)';
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 2; i++) {
+        const ly = -12 - i * 16;
+        const offset = (time * 160 + i * 18) % 18;
+        ctx.beginPath();
+        ctx.moveTo(-18 - offset * 0.3, ly);
+        ctx.lineTo(-34 - offset, ly);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
 
     // Transform glow pop!
     if (player.transformTimer > 0) {
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = Math.min(1, player.transformTimer * 1.4);
-      ctx.fillStyle = player.character === 'xavier' ? '#38bdf8' : '#facc15';
-      drawStarShape(ctx, 0, -player.height * 0.5, 10, 74, 46);
+      ctx.fillStyle = player.character === 'xavier' ? '#38bdf8' : player.character === 'kaia' ? '#c084fc' : '#facc15';
+      drawStarShape(ctx, 0, -player.height * 0.5, 10, 78, 48);
       ctx.fill();
       ctx.restore();
     }
 
-    // Party rainbow aura
+    // Party rainbow aura ring
     if (partyActive) {
       ctx.save();
-      ctx.strokeStyle = `hsl(${(time * 320) % 360}, 95%, 60%)`;
-      ctx.lineWidth = 5;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `hsl(${(time * 320) % 360}, 95%, 65%)`;
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
-      ctx.ellipse(0, -player.height * 0.5, player.width * 0.72, player.height * 0.56, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -player.height * 0.5, player.width * 0.74, player.height * 0.58, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -2922,26 +3114,38 @@ export class GameRenderer {
     ctx.translate(0, hoverBob);
     ctx.rotate(pitch);
 
-    // Radiant golden flight aura & wind speed streaks behind Super Daisy
+    // Radiant golden-cyan additive flight aura & crisp wind speed streaks behind Super Daisy / Winston
     ctx.save();
-    const auraColor = partyActive
-      ? `hsla(${(time * 320) % 360}, 95%, 65%, 0.42)`
-      : 'rgba(250, 204, 21, 0.34)';
-    ctx.fillStyle = auraColor;
+    ctx.globalCompositeOperation = 'lighter';
+    const flightAura = ctx.createRadialGradient(0, -48, 10, 0, -48, 86);
+    if (partyActive) {
+      const hue = Math.floor((time * 320) % 360);
+      flightAura.addColorStop(0, `hsla(${hue}, 95%, 65%, 0.48)`);
+      flightAura.addColorStop(0.55, `hsla(${(hue + 60) % 360}, 95%, 60%, 0.22)`);
+      flightAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else {
+      flightAura.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
+      flightAura.addColorStop(0.55, 'rgba(56, 189, 248, 0.20)');
+      flightAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    }
+    ctx.fillStyle = flightAura;
     ctx.beginPath();
-    ctx.ellipse(0, -48, 66, 46, 0, 0, Math.PI * 2);
+    ctx.arc(0, -48, 86, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crisp cartoon air-stream wind lines
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
-    ctx.lineWidth = 3;
+    // Crisp luminous air-stream wind lines + golden flight sparks
+    ctx.lineWidth = 2.8;
     ctx.lineCap = 'round';
     for (let i = 0; i < 3; i++) {
       const ly = -22 - i * 24;
-      const lx = -58 - ((time * 180 + i * 26) % 32);
+      const lx = -54 - ((time * 180 + i * 26) % 32);
+      const wg = ctx.createLinearGradient(lx, ly, lx - 34, ly);
+      wg.addColorStop(0, 'rgba(254, 240, 138, 0.85)');
+      wg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.strokeStyle = wg;
       ctx.beginPath();
       ctx.moveTo(lx, ly);
-      ctx.lineTo(lx - 26, ly);
+      ctx.lineTo(lx - 34, ly);
       ctx.stroke();
     }
     ctx.restore();
@@ -3091,17 +3295,27 @@ export class GameRenderer {
     ctx.rotate(p.rot);
 
     if (p.shape === 'star') {
+      // Soft additive neon spark glow behind pickup stars (zero shadowBlur!)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha * 0.42;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.size * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
       ctx.fillStyle = p.color;
       drawStarShape(ctx, 0, 0, 5, p.size, p.size * 0.48);
       ctx.fill();
-      ctx.lineWidth = 1.6;
-      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#050812';
       ctx.stroke();
     } else if (p.shape === 'confetti') {
       ctx.fillStyle = p.color;
       ctx.fillRect(-p.size * 0.65, -p.size * 0.35, p.size * 1.3, p.size * 0.7);
       ctx.lineWidth = 1.2;
-      ctx.strokeStyle = INK;
+      ctx.strokeStyle = '#050812';
       ctx.strokeRect(-p.size * 0.65, -p.size * 0.35, p.size * 1.3, p.size * 0.7);
     } else if (p.shape === 'goo') {
       ctx.fillStyle = p.color;
@@ -3109,7 +3323,7 @@ export class GameRenderer {
       ctx.ellipse(0, 0, p.size, p.size * 0.65, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.lineWidth = 1.6;
-      ctx.strokeStyle = p.color === '#ffffff' ? INK : '#3f3f46';
+      ctx.strokeStyle = p.color === '#ffffff' ? '#050812' : '#3f3f46';
       ctx.stroke();
     } else if (p.shape === 'web') {
       ctx.strokeStyle = p.color;
@@ -3121,6 +3335,16 @@ export class GameRenderer {
       ctx.lineTo(0, p.size);
       ctx.stroke();
     } else {
+      // Crisp glowing spark dot with bright core
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = alpha * 0.45;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.size * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
       ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(0, 0, p.size * 0.6, 0, Math.PI * 2);
@@ -3136,15 +3360,16 @@ export class GameRenderer {
     const alpha = Math.max(0, 1 - progress);
 
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = alpha * 0.85;
     ctx.strokeStyle = r.color;
-    ctx.lineWidth = 5 * (1 - progress * 0.5);
+    ctx.lineWidth = 4.5 * (1 - progress * 0.5);
     ctx.beginPath();
     ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(r.x, r.y, radius * 0.62, 0, Math.PI * 2);
     ctx.stroke();
@@ -3161,28 +3386,39 @@ export class GameRenderer {
     ctx.translate(pop.x, pop.y);
     ctx.scale(scale, scale);
     // Sharp kinetic comic skew
-    ctx.transform(1, 0, -0.15, 1, 0, 0);
+    ctx.transform(1, 0, -0.14, 1, 0, 0);
 
     ctx.font = 'italic 900 22px "Barlow Condensed", Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const textW = Math.max(66, ctx.measureText(pop.text).width + 24);
+    const textW = Math.max(70, ctx.measureText(pop.text).width + 26);
+    const pillH = 29;
 
-    // Offset hard shadow
-    ctx.fillStyle = 'rgba(4, 7, 14, 0.72)';
-    roundRect(ctx, -textW * 0.5 + 3, -12, textW, 28, 5);
+    // Offset hard dark comic shadow
+    ctx.fillStyle = 'rgba(4, 7, 14, 0.78)';
+    roundRect(ctx, -textW * 0.5 + 3, -12, textW, pillH, 9);
     ctx.fill();
 
-    // Main plaque fill
+    // Main arcade pill fill with crisp dark comic outline
     ctx.fillStyle = pop.bgColor;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-    ctx.lineWidth = 1.8;
-    roundRect(ctx, -textW * 0.5, -15, textW, 28, 5);
+    ctx.strokeStyle = '#050812';
+    ctx.lineWidth = 2.6;
+    roundRect(ctx, -textW * 0.5, -15, textW, pillH, 9);
     ctx.fill();
     ctx.stroke();
 
+    // Luminous inner top sheen + rim accent
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+    roundRect(ctx, -textW * 0.5 + 4, -13, textW - 8, 5, 3);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+    ctx.lineWidth = 1.1;
+    roundRect(ctx, -textW * 0.5 + 1.5, -13.5, textW - 3, pillH - 3, 7.5);
+    ctx.stroke();
+
     ctx.fillStyle = pop.textColor;
-    ctx.fillText(pop.text, 0, -1);
+    ctx.fillText(pop.text, 0, -0.5);
     ctx.restore();
   }
 }
@@ -4186,13 +4422,26 @@ export function drawDaisySprite(ctx, x, y, runCycle, tailPhase, barking, inAir, 
     ctx.save();
     ctx.translate(x, y);
 
-    // Rooftop contact shadow when grounded
+    // Grounded metallic-deck contact shadow
     if (!inAir) {
-      ctx.fillStyle = 'rgba(26, 26, 46, 0.2)';
+      ctx.fillStyle = 'rgba(4, 7, 16, 0.48)';
       ctx.beginPath();
-      ctx.ellipse(0, 1, targetW * 0.38, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 1.5, targetW * 0.42, 5.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+
+    // Soft warm-cyan rim-light halo so Daisy / Winston embed naturally into the neon night world
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const dogAura = ctx.createRadialGradient(0, -targetH * 0.48, 5, 0, -targetH * 0.48, targetH * 0.72);
+    dogAura.addColorStop(0, isWinston ? 'rgba(253, 224, 71, 0.28)' : 'rgba(125, 211, 252, 0.30)');
+    dogAura.addColorStop(0.6, 'rgba(56, 189, 248, 0.10)');
+    dogAura.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = dogAura;
+    ctx.beginPath();
+    ctx.arc(0, -targetH * 0.48, targetH * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     const DEG = Math.PI / 180;
     const phase = runCycle * 1.1;
