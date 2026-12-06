@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=20';
+import { soundEngine } from './audio.js?v=21';
 import {
   WORLD_HEIGHT,
   Player,
@@ -1336,18 +1336,18 @@ class SuperRooftopGame {
       hz.update(dt, this.speed);
       if (hz.type === 'grandma' && !hz.announced && !hz.knockedAway && hz.x < this.worldWidth - 20) {
         hz.announced = true;
-        soundEngine.playGrandmaBedtime();
+        soundEngine.playGrandmaBedtime(hz.variant);
       } else if (
         hz.type === 'grandpa' &&
         !hz.isHulk &&
         !hz.knockedAway &&
         (hz.x - this.player.x < 470 || hz.x < this.worldWidth * 0.78)
       ) {
-        // BOOM! Grandpa transforms live into Green Hulk Grandpa yelling "GEMINI!"
+        // BOOM! Grandpa / Pa Kim transforms live into Green Hulk yelling "GEMINI!"
         hz.isHulk = true;
         hz.announced = true;
         hz.transformTimer = 0.6;
-        soundEngine.playGrandpaGemini();
+        soundEngine.playGrandpaGemini(hz.variant);
         spawnStarBurst(this.particles, hz.x, hz.y - 74, 24, '#22c55e');
       }
     }

@@ -65,21 +65,31 @@ export const VOICE_CONFIG = {
   grandmaBedtime: {
     file: 'grandma_bedtime.mp3',
     enabled: true,
-    description: 'Real human voice for Grandma saying "Time for bed!"',
+    description: 'Gemini 2.5 Flash TTS voice for Grandma saying "Time for bed!"',
   },
   grandpaGemini: {
     file: 'grandpa_gemini.mp3',
     enabled: true,
-    description: 'Real human voice for Hulk Grandpa yelling "Gemini!"',
+    description: 'Gemini 2.5 Flash TTS voice for Hulk Grandpa yelling "Gemini!"',
+  },
+  maLindaBedtime: {
+    file: 'ma_linda_bedtime.mp3',
+    enabled: true,
+    description: 'Gemini 2.5 Flash TTS voice for Ma Linda saying "Time for bed!"',
+  },
+  paKimGemini: {
+    file: 'pa_kim_gemini.mp3',
+    enabled: true,
+    description: 'Gemini 2.5 Flash TTS voice for Hulk Pa Kim yelling "Gemini!"',
   },
   happyBirthdayXavier: {
     file: 'happy_birthday_xavier.mp3',
     enabled: true,
-    description: 'Human duet singing Happy Birthday to Xavier with warm acoustic piano',
+    description: 'CC0 orchestral superhero Happy Birthday winning music for Xavier',
   },
   xavierBlowCandles: {
     file: 'xavier_blow_candles.mp3',
     enabled: true,
-    description: 'Warm human birthday cheer when Xavier blows out the 4 birthday cake candles',
+    description: 'Gemini 2.5 Flash TTS cheer when Xavier blows out the 4 birthday cake candles',
   },
 };

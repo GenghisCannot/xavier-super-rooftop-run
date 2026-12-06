@@ -13,7 +13,7 @@ import {
   VOICE_COOLDOWN_MS,
   VOICE_EVENT_COOLDOWN_MS,
   VOICE_CONFIG,
-} from './voiceConfig.js?v=18';
+} from './voiceConfig.js?v=21';
 
 class SoundEngine {
   constructor() {
@@ -147,7 +147,7 @@ class SoundEngine {
         if (!cfg || !cfg.file) continue;
         if (!cfg.enabled && !availableFiles.has(cfg.file)) continue;
 
-        const url = `${VOICE_BASE_PATH}${cfg.file}?v=20`;
+        const url = `${VOICE_BASE_PATH}${cfg.file}?v=21`;
         loadTasks.push(
           fetch(url)
             .then((r) => (r.ok ? r.arrayBuffer() : null))
@@ -539,33 +539,35 @@ class SoundEngine {
     this._tone('sine', 261.63, 261.63, 0.35, 0.16, 0.52);
   }
 
-  playGrandmaBedtime() {
+  playGrandmaBedtime(variant = 'default') {
     if (!this._ready()) return;
-    // Soft twinkling lullaby accent + real human Australian Grandma voice ("Time for bed!")
+    const clipKey = variant === 'linda_kim' ? 'maLindaBedtime' : 'grandmaBedtime';
+    // Soft twinkling lullaby accent + Gemini 2.5 Flash TTS voice ("Time for bed!")
     this._tone('sine', 783.99, 783.99, 0.12, 0.1, 0);
     this._tone('sine', 659.25, 659.25, 0.14, 0.1, 0.09);
-    const played = this._playPreloadedClip('grandmaBedtime', { volume: 1.18, slot: 'enemy' });
+    const played = this._playPreloadedClip(clipKey, { volume: 1.18, slot: 'enemy' });
     if (!played) {
       this._tone('triangle', 523.25, 523.25, 0.18, 0.16, 0.18);
       this._tone('sine', 587.33, 587.33, 0.22, 0.14, 0.3);
       if (this._preloadPromise) {
         this._preloadPromise.then(() => {
-          if (!this.muted) this._playPreloadedClip('grandmaBedtime', { volume: 1.18, slot: 'enemy' });
+          if (!this.muted) this._playPreloadedClip(clipKey, { volume: 1.18, slot: 'enemy' });
         });
       }
     }
   }
 
-  playGrandpaGemini() {
+  playGrandpaGemini(variant = 'default') {
     if (!this._ready()) return;
-    // Heroic green-giant gamma surge rumble + real booming human Grandpa voice ("Gemini!")
+    const clipKey = variant === 'linda_kim' ? 'paKimGemini' : 'grandpaGemini';
+    // Heroic green-giant gamma surge rumble + Gemini 2.5 Flash TTS shout ("Gemini!")
     this._tone('sawtooth', 95, 190, 0.22, 0.16, 0);
     this._tone('triangle', 140, 280, 0.2, 0.17, 0.06);
     this._noise('lowpass', 720, 220, 2.2, 0.24, 0.16, 0.03);
-    const played = this._playPreloadedClip('grandpaGemini', { volume: 1.24, slot: 'enemy' });
+    const played = this._playPreloadedClip(clipKey, { volume: 1.24, slot: 'enemy' });
     if (!played && this._preloadPromise) {
       this._preloadPromise.then(() => {
-        if (!this.muted) this._playPreloadedClip('grandpaGemini', { volume: 1.24, slot: 'enemy' });
+        if (!this.muted) this._playPreloadedClip(clipKey, { volume: 1.24, slot: 'enemy' });
       });
     }
   }
