@@ -317,7 +317,7 @@ export class GameRenderer {
 
     // 2. Glowing Crescent Moon, Layered Night Clouds, 3-Layer Parallax Neon Skyline & Volumetric Blimp
     const isXavierBirthday = Boolean(player && player.character === 'xavier');
-    this._drawSunAndClouds(ctx, worldWidth, time, scrollDistance);
+    this._drawSunAndClouds(ctx, worldWidth, worldHeight, time, scrollDistance);
     this._drawParallaxSkyline(ctx, worldWidth, worldHeight, scrollDistance, time, partyActive);
     this._drawBirthdayBlimp(ctx, worldWidth, worldHeight, time, isXavierBirthday);
 
@@ -551,17 +551,54 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawSunAndClouds(ctx, w, time, scrollDistance) {
-    // Glowing Crescent Moon in upper right (matching neon-arcade night sky)
-    const moonX = w - Math.min(118, Math.max(76, w * 0.14));
-    const moonY = 104;
-    const moonR = 36;
+  _getMoonCanvas() {
+    if (this._moonCanvas) return this._moonCanvas;
+    if (typeof document === 'undefined') return null;
+    const size = 112;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const mctx = c.getContext('2d');
+    const cx = size * 0.5;
+    const cy = size * 0.5;
+    const r = 36;
+
+    mctx.save();
+    mctx.translate(cx, cy);
+    mctx.rotate(-0.38);
+
+    // Full glowing lunar disc
+    const moonGrad = mctx.createLinearGradient(-r, -r, r, r);
+    moonGrad.addColorStop(0, '#ffffff');
+    moonGrad.addColorStop(0.58, '#e0f2fe');
+    moonGrad.addColorStop(1, '#bfdbfe');
+    mctx.fillStyle = moonGrad;
+    mctx.beginPath();
+    mctx.arc(0, 0, r, 0, Math.PI * 2);
+    mctx.fill();
+
+    // Carve mathematically smooth crescent silhouette with destination-out on offscreen buffer
+    mctx.globalCompositeOperation = 'destination-out';
+    mctx.beginPath();
+    mctx.arc(r * 0.44, -r * 0.16, r * 0.86, 0, Math.PI * 2);
+    mctx.fill();
+    mctx.restore();
+
+    this._moonCanvas = c;
+    return c;
+  }
+
+  _drawSunAndClouds(ctx, w, h, time, scrollDistance) {
+    const isPortrait = h > w * 1.1;
+    // Glowing Crescent Moon in upper right (clears 2-row HUD cleanly in portrait!)
+    const moonX = w - Math.min(118, Math.max(76, w * 0.16));
+    const moonY = isPortrait ? 196 : 112;
 
     ctx.save();
     // Soft luminous atmospheric moon halo (layered radial glow, zero shadowBlur)
     const aura = ctx.createRadialGradient(moonX - 4, moonY + 2, 12, moonX, moonY, 132);
-    aura.addColorStop(0, 'rgba(224, 242, 254, 0.42)');
-    aura.addColorStop(0.32, 'rgba(147, 197, 253, 0.2)');
+    aura.addColorStop(0, 'rgba(224, 242, 254, 0.44)');
+    aura.addColorStop(0.32, 'rgba(147, 197, 253, 0.22)');
     aura.addColorStop(0.68, 'rgba(99, 132, 212, 0.07)');
     aura.addColorStop(1, 'rgba(99, 132, 212, 0)');
     ctx.fillStyle = aura;
@@ -569,30 +606,19 @@ export class GameRenderer {
     ctx.arc(moonX, moonY, 132, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crisp Glowing Crescent Moon carved cleanly via geometric evenodd/two-arc silhouette
-    ctx.save();
-    ctx.translate(moonX, moonY);
-    ctx.rotate(-0.42);
-    const moonGrad = ctx.createLinearGradient(-moonR, -moonR, moonR, moonR);
-    moonGrad.addColorStop(0, '#ffffff');
-    moonGrad.addColorStop(0.6, '#e0f2fe');
-    moonGrad.addColorStop(1, '#bfdbfe');
-    ctx.fillStyle = moonGrad;
-    ctx.beginPath();
-    // Outer lit limb
-    ctx.arc(0, 0, moonR, 0.42, Math.PI * 2 - 0.42, false);
-    // Inner shadowed crescent cutout curving smoothly inward
-    ctx.arc(moonR * 0.46, -moonR * 0.16, moonR * 0.84, Math.PI * 2 - 0.88, 0.88, true);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
+    // Draw cached mathematically seamless crescent moon
+    const moonCanvas = this._getMoonCanvas();
+    if (moonCanvas) {
+      ctx.drawImage(moonCanvas, moonX - moonCanvas.width * 0.5, moonY - moonCanvas.height * 0.5);
+    }
     ctx.restore();
 
     // Soft layered nocturnal clouds with cool moonlight rim highlights
     const span = w + 340;
+    const cloudOffsetY = isPortrait ? 84 : 0;
     for (const c of this.clouds) {
       const cx = ((c.x - scrollDistance * 0.045 - time * c.speed) % span + span) % span - 150;
-      const cy = c.y;
+      const cy = c.y + cloudOffsetY;
       const s = c.scale;
       ctx.save();
       ctx.translate(cx, cy);
@@ -639,9 +665,10 @@ export class GameRenderer {
   }
 
   _drawBirthdayBlimp(ctx, w, h, time, isXavierBirthday = false) {
+    const isPortrait = h > w * 1.1;
     const span = w + (isXavierBirthday ? 580 : 360);
     const bx = ((this.blimpX - time * 24) % span + span) % span - 180;
-    const by = 148 + Math.sin(time * 1.6) * 8;
+    const by = (isPortrait ? 216 : 148) + Math.sin(time * 1.6) * 8;
 
     ctx.save();
     ctx.translate(bx, by);
