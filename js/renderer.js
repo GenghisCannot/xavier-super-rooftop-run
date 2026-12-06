@@ -25,6 +25,9 @@ const SPRITE_PATHS = {
   grandma: 'assets/sprites/grandma.png?v=15',
   grandpa: 'assets/sprites/grandpa.png?v=16',
   grandpaHulk: 'assets/sprites/grandpa_hulk.png?v=16',
+  maLinda: 'assets/sprites/ma_linda.png?v=19',
+  paKim: 'assets/sprites/pa_kim.png?v=19',
+  paKimHulk: 'assets/sprites/pa_kim_hulk.png?v=19',
   birthdayCake: 'assets/sprites/birthday_cake.png?v=18',
 };
 
@@ -45,6 +48,9 @@ export const SPRITES = {
   grandma: { img: null, loaded: false, failed: false },
   grandpa: { img: null, loaded: false, failed: false },
   grandpaHulk: { img: null, loaded: false, failed: false },
+  maLinda: { img: null, loaded: false, failed: false },
+  paKim: { img: null, loaded: false, failed: false },
+  paKimHulk: { img: null, loaded: false, failed: false },
   birthdayCake: { img: null, loaded: false, failed: false },
 };
 
@@ -1133,7 +1139,8 @@ export class GameRenderer {
     }
 
     if (hz.type === 'grandpa') {
-      // Grandpa starts as Human Grandpa, then transforms into Green Hulk Grandpa yelling "GEMINI!"
+      // Grandpa (or Kaia's Pa Kim!) starts human, then transforms into Green Hulk yelling "GEMINI!"
+      const isPaKim = hz.variant === 'linda_kim';
       const isHulk = hz.isHulk;
       const stride = Math.sin(hz.phase * (isHulk ? 1.85 : 1.4));
       const bobY = hz.knockedAway ? 0 : -Math.abs(stride) * (isHulk ? 8.5 : 6);
@@ -1156,7 +1163,7 @@ export class GameRenderer {
         ctx.restore();
       }
 
-      // Pulsing emerald gamma aura behind Hulk Grandpa + bright shockwave starburst during transform
+      // Pulsing emerald gamma aura behind Hulk Grandpa / Pa Kim + bright shockwave starburst during transform
       if (isHulk && !hz.knockedAway) {
         ctx.save();
         const aura = ctx.createRadialGradient(0, -targetH * 0.5, 12, 0, -targetH * 0.5, 84);
@@ -1176,9 +1183,16 @@ export class GameRenderer {
         ctx.restore();
       }
 
-      // Draw Human Grandpa or Green Hulk Grandpa sprite!
-      const spriteKey = isHulk ? 'grandpaHulk' : 'grandpa';
-      const grandpaImg = getReadySprite(spriteKey) || getReadySprite('grandpa');
+      // Draw Human/Hulk Grandpa OR Human/Hulk Pa Kim sprite!
+      const spriteKey = isPaKim
+        ? isHulk
+          ? 'paKimHulk'
+          : 'paKim'
+        : isHulk
+        ? 'grandpaHulk'
+        : 'grandpa';
+      const fallbackKey = isPaKim ? 'paKim' : 'grandpa';
+      const grandpaImg = getReadySprite(spriteKey) || getReadySprite(fallbackKey);
       ctx.save();
       ctx.translate(0, bobY + 2);
       ctx.rotate(tilt);
@@ -1196,9 +1210,15 @@ export class GameRenderer {
       }
       ctx.restore();
 
-      // Comic Shout Bubble above Grandpa's head: "GEMINI!!" once Hulked out (or "WAIT FOR IT..." before!)
+      // Comic Shout Bubble above head: "GEMINI!!" once Hulked out
       const bubbleY = -targetH - 26 + bobY * 0.45 + Math.sin(time * 6 + hz.phase) * 2.5;
-      const bubbleText = hz.knockedAway ? 'WHOA GEMINI!' : isHulk ? 'GEMINI!!' : 'HEY KIDS...';
+      const bubbleText = hz.knockedAway
+        ? 'WHOA GEMINI!'
+        : isHulk
+        ? 'GEMINI!!'
+        : isPaKim
+        ? 'HEY KAIA...'
+        : 'HEY KIDS...';
       ctx.save();
       ctx.translate(0, bubbleY);
 
@@ -1214,7 +1234,7 @@ export class GameRenderer {
       roundRect(ctx, -bw * 0.5 + 3, -bh * 0.5 + 3, bw, bh, 9);
       ctx.fill();
 
-      // Bubble fill (bright gamma green when Hulk Grandpa roars "GEMINI!!", crisp cream when human)
+      // Bubble fill (bright gamma green when Hulk roars "GEMINI!!", crisp cream when human)
       ctx.fillStyle = isHulk ? '#22c55e' : '#ecfeff';
       ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 2.8;
@@ -1222,7 +1242,7 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Pointer tail aimed down at Grandpa
+      // Pointer tail aimed down
       ctx.fillStyle = isHulk ? '#22c55e' : '#ecfeff';
       ctx.beginPath();
       ctx.moveTo(-7, bh * 0.5 - 2);
@@ -1246,6 +1266,24 @@ export class GameRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(bubbleText, 8, 1);
+
+      // Sleek dark-modern PA KIM nameplate tag tucked above bubble for Kaia's Pa Kim!
+      if (isPaKim) {
+        const tagText = isHulk ? 'HULK PA KIM' : 'PA KIM';
+        ctx.font = '800 11px "Space Grotesk", system-ui, sans-serif';
+        const tw = ctx.measureText(tagText).width + 14;
+        const th = 16;
+        const ty = -bh * 0.5 - th - 4;
+        ctx.fillStyle = '#090e1a';
+        ctx.strokeStyle = isHulk ? '#4ade80' : '#fbbf24';
+        ctx.lineWidth = 1.6;
+        roundRect(ctx, -tw * 0.5, ty, tw, th, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isHulk ? '#bbf7d0' : '#fde68a';
+        ctx.fillText(tagText, 0, ty + th * 0.52);
+      }
+
       ctx.restore();
 
       ctx.restore();
@@ -1253,7 +1291,8 @@ export class GameRenderer {
     }
 
     if (hz.type === 'grandma') {
-      // Playful Grandma enemy marching across the rooftop telling the heroes "TIME FOR BED!"
+      // Playful Grandma (or Kaia's Ma Linda!) marching across the rooftop saying "TIME FOR BED!"
+      const isMaLinda = hz.variant === 'linda_kim';
       const stride = Math.sin(hz.phase * 1.45);
       const bobY = hz.knockedAway ? 0 : -Math.abs(stride) * 6.5;
       const tilt = hz.knockedAway ? 0 : stride * 0.055;
@@ -1270,8 +1309,10 @@ export class GameRenderer {
         ctx.restore();
       }
 
-      // Draw Grandma sprite
-      const grandmaImg = getReadySprite('grandma');
+      // Draw Grandma or Ma Linda sprite
+      const grandmaImg = isMaLinda
+        ? getReadySprite('maLinda') || getReadySprite('grandma')
+        : getReadySprite('grandma');
       const targetH = 122;
       ctx.save();
       ctx.translate(0, bobY + 2);
@@ -1282,7 +1323,7 @@ export class GameRenderer {
         ctx.drawImage(grandmaImg, -targetW * 0.5, -targetH, targetW, targetH);
       } else {
         // Fallback silhouette while PNG finishes loading
-        ctx.fillStyle = '#f9a8d4';
+        ctx.fillStyle = isMaLinda ? '#7dd3fc' : '#f9a8d4';
         ctx.strokeStyle = INK;
         ctx.lineWidth = 3;
         roundRect(ctx, -20, -104, 40, 104, 14);
@@ -1291,7 +1332,7 @@ export class GameRenderer {
       }
       ctx.restore();
 
-      // Comic Speech Bubble above Grandma's head: "TIME FOR BED!"
+      // Comic Speech Bubble above head: "TIME FOR BED!"
       const bubbleY = -targetH - 26 + bobY * 0.5 + Math.sin(time * 5 + hz.phase) * 2.5;
       const bubbleText = hz.knockedAway ? '5 MORE MINS!' : 'TIME FOR BED!';
       ctx.save();
@@ -1315,7 +1356,7 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Speech bubble pointer tail aimed down at Grandma
+      // Speech bubble pointer tail aimed down
       ctx.fillStyle = '#fffbeb';
       ctx.beginPath();
       ctx.moveTo(-7, bh * 0.5 - 2);
@@ -1343,6 +1384,24 @@ export class GameRenderer {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(bubbleText, 8, 1);
+
+      // Sleek dark-modern MA LINDA nameplate tag tucked above bubble!
+      if (isMaLinda) {
+        const tagText = 'MA LINDA';
+        ctx.font = '800 11px "Space Grotesk", system-ui, sans-serif';
+        const tw = ctx.measureText(tagText).width + 14;
+        const th = 16;
+        const ty = -bh * 0.5 - th - 4;
+        ctx.fillStyle = '#090e1a';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.6;
+        roundRect(ctx, -tw * 0.5, ty, tw, th, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#bae6fd';
+        ctx.fillText(tagText, 0, ty + th * 0.52);
+      }
+
       ctx.restore();
 
       ctx.restore();

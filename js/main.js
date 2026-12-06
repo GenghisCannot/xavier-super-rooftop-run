@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=18';
+import { soundEngine } from './audio.js?v=19';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,18 +22,18 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=18';
+} from './entities.js?v=19';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=18';
+} from './renderer.js?v=19';
 import {
   loadLeaderboard,
   recordHighScore,
   saveLeaderboardEntry,
-} from './leaderboard.js?v=18';
+} from './leaderboard.js?v=19';
 
 const BASE_SPEED = 335;
 const PARTY_DURATION = 6.0;
@@ -138,6 +138,7 @@ class SuperRooftopGame {
     this.mode = 'START'; // 'START' | 'PLAYING' | 'LEVEL_COMPLETE'
     this.completeModalAction = 'next'; // 'next' | 'retry'
     this.selectedCharacter = 'xavier';
+    this.grandparentVariant = 'default'; // 'default' (Grandma & Grandpa) | 'linda_kim' (Kaia-only Ma Linda & Pa Kim)
     this.level = 1;
     this.levelConfig = getLevelConfig(1);
     this.levelDistance = 0;
@@ -588,6 +589,15 @@ class SuperRooftopGame {
       this.score = 0;
       this.combo = 0;
       this.partyMeter = 0;
+      // When starting a new game as Kaia ONLY, randomly pick between Ma Linda & Pa Kim vs Grandma & Grandpa!
+      this.grandparentVariant =
+        this.selectedCharacter === 'kaia'
+          ? Math.random() < 0.5
+            ? 'linda_kim'
+            : 'default'
+          : 'default';
+    } else if (this.selectedCharacter !== 'kaia') {
+      this.grandparentVariant = 'default';
     }
     this.partyActive = false;
     this.partyTimer = 0;
@@ -604,7 +614,8 @@ class SuperRooftopGame {
       this.groundBaseY,
       this.selectedCharacter,
       true,
-      this.levelConfig
+      this.levelConfig,
+      this.grandparentVariant
     );
     this.rooftops = rooftops;
     this.collectibles = collectibles;
@@ -738,8 +749,12 @@ class SuperRooftopGame {
     this.completeSubtitle.textContent =
       reason === 'fall'
         ? `${heroName} FELL BETWEEN BUILDINGS — LVL ${this.level}`
+        : reason === 'ma_linda'
+        ? `MA LINDA SENT ${heroName} TO BED! — LVL ${this.level}`
         : reason === 'grandma'
         ? `GRANDMA SENT ${heroName} TO BED! — LVL ${this.level}`
+        : reason === 'pa_kim'
+        ? `HULK PA KIM SMASHED ${heroName}! — LVL ${this.level}`
         : reason === 'grandpa'
         ? `HULK GRANDPA SMASHED ${heroName}! — LVL ${this.level}`
         : `${heroName} RAN OUT OF HEARTS — LVL ${this.level}`;
@@ -977,6 +992,7 @@ class SuperRooftopGame {
   _handleHazardHit(hazard) {
     const isGrandma = hazard.type === 'grandma';
     const isGrandpa = hazard.type === 'grandpa';
+    const isLindaKim = hazard.variant === 'linda_kim';
 
     // During Birthday Blast or Super Dog Flight, playfully bonk hazards away into stars!
     if (this.partyActive || this.player.ridingDaisy) {
@@ -988,9 +1004,13 @@ class SuperRooftopGame {
         hazard.x + 56,
         hazard.y - 112,
         isGrandpa
-          ? 'GEMINI BONK! +5'
+          ? isLindaKim
+            ? 'PA KIM BONK! +5'
+            : 'GEMINI BONK! +5'
           : isGrandma
-          ? '5 MORE MINS! +5'
+          ? isLindaKim
+            ? 'MA LINDA +5'
+            : '5 MORE MINS! +5'
           : this.player.ridingDaisy
           ? 'WOOF! BONK!'
           : 'BAM!',
@@ -1058,7 +1078,16 @@ class SuperRooftopGame {
           32,
           -98
         );
-        this._triggerRunOver(isGrandpa ? 'grandpa' : isGrandma ? 'grandma' : 'hearts');
+        const reason = isGrandpa
+          ? isLindaKim
+            ? 'pa_kim'
+            : 'grandpa'
+          : isGrandma
+          ? isLindaKim
+            ? 'ma_linda'
+            : 'grandma'
+          : 'hearts';
+        this._triggerRunOver(reason);
         return;
       }
 
@@ -1293,7 +1322,9 @@ class SuperRooftopGame {
           this.player.hasSuit,
           this.partyActive,
           this.player.ridingDaisy,
-          this.levelConfig
+          this.levelConfig,
+          true,
+          this.grandparentVariant
         );
       }
     }

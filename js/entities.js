@@ -733,11 +733,12 @@ export class PowerUp {
 }
 
 export class Hazard {
-  constructor(x, y, type, roof = null) {
+  constructor(x, y, type, roof = null, variant = 'default') {
     this.x = x;
     this.y = y;
     this.baseY = y;
     this.type = type; // 'cone' | 'robot' | 'puddle' | 'barrel' | 'drone' | 'barrier' | 'grandma' | 'grandpa'
+    this.variant = variant; // 'default' | 'linda_kim' (Kaia-only random grandparent set!)
     this.roof = roof;
     this.localOffset = roof ? x - roof.x : 0;
     this.announced = false;
@@ -1105,7 +1106,8 @@ export class WorldSpawner {
     groundBaseY,
     character = 'xavier',
     includeGameplayObjects = true,
-    levelConfig = getLevelConfig(1)
+    levelConfig = getLevelConfig(1),
+    grandparentVariant = 'default'
   ) {
     this.reset();
     const isXavier = includeGameplayObjects && character === 'xavier';
@@ -1158,7 +1160,8 @@ export class WorldSpawner {
         false,
         false,
         levelConfig,
-        includeGameplayObjects
+        includeGameplayObjects,
+        grandparentVariant
       );
     }
     return { rooftops, collectibles, powerUps, hazards, goals };
@@ -1196,9 +1199,11 @@ export class WorldSpawner {
     partyActive,
     ridingDaisy = false,
     levelConfig = getLevelConfig(1),
-    isActiveGameplay = true
+    isActiveGameplay = true,
+    grandparentVariant = 'default'
   ) {
     const isXavier = isActiveGameplay && character === 'xavier';
+    const gpVariant = character === 'kaia' && grandparentVariant === 'linda_kim' ? 'linda_kim' : 'default';
     const prev = rooftops[rooftops.length - 1];
     const prevRight = prev ? prev.x + prev.w : 0;
 
@@ -1272,7 +1277,7 @@ export class WorldSpawner {
       collectibles.push(new Collectible(gx, roof.y - 148, gType === 'afl' ? 'footy' : 'basketball'));
     }
 
-    // Spawn lively varied cartoon obstacles — plus occasional Grandpa ("GEMINI!" Hulk!) & Grandma ("TIME FOR BED!")!
+    // Spawn lively varied cartoon obstacles — plus occasional Grandpa/Pa Kim ("GEMINI!" Hulk!) & Grandma/Ma Linda ("TIME FOR BED!")!
     const hazardSafeStart = spawnedPowerUp ? roof.x + 215 : roof.x + 110;
     const hazardSafeEnd = spawnedGoal ? roof.x + roof.w - 205 : roof.x + roof.w - 85;
     const hazardSpan = hazardSafeEnd - hazardSafeStart;
@@ -1284,23 +1289,23 @@ export class WorldSpawner {
     this.grandpaCooldown--;
     this.grandmaCooldown--;
     if (this.grandpaCooldown <= 0 && roof.w >= 350 && hazardSpan >= 80) {
-      // Grandpa marches out as human, then Hulks out green yelling "GEMINI!" as you approach!
+      // Grandpa (or Kaia's Pa Kim!) marches out as human, then Hulks out green yelling "GEMINI!" as you approach!
       const gx = hazardSafeStart + hazardSpan * 0.72;
-      hazards.push(new Hazard(gx, roof.y, 'grandpa', roof));
+      hazards.push(new Hazard(gx, roof.y, 'grandpa', roof, gpVariant));
       this.grandpaCooldown = 5 + Math.floor(Math.random() * 2);
       if (this.grandmaCooldown <= 0) this.grandmaCooldown = 2;
 
-      // High reward collectibles arching cleanly above Hulk Grandpa!
+      // High reward collectibles arching cleanly above Hulk Grandpa / Pa Kim!
       collectibles.push(new Collectible(gx - 30, roof.y - 208, this._randomCollectible(partyActive, isXavier)));
       collectibles.push(new Collectible(gx + 26, roof.y - 224, isXavier ? 'gift' : 'pizza'));
     } else if (this.grandmaCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
-      // Grandma marches out on her rooftop telling the kids "TIME FOR BED!"
+      // Grandma (or Kaia's Ma Linda!) marches out on her rooftop telling the kids "TIME FOR BED!"
       const gx = hazardSafeStart + hazardSpan * 0.68;
-      hazards.push(new Hazard(gx, roof.y, 'grandma', roof));
+      hazards.push(new Hazard(gx, roof.y, 'grandma', roof, gpVariant));
       this.grandmaCooldown = 5 + Math.floor(Math.random() * 2);
       if (this.grandpaCooldown <= 0) this.grandpaCooldown = 2;
 
-      // High reward collectibles arching cleanly above Grandma to encourage jumping over her!
+      // High reward collectibles arching cleanly above Grandma / Ma Linda to encourage jumping over her!
       collectibles.push(new Collectible(gx - 28, roof.y - 188, this._randomCollectible(partyActive, isXavier)));
       collectibles.push(new Collectible(gx + 26, roof.y - 204, isXavier ? 'cupcake' : 'pizza'));
     } else if (hazardSpan >= 50) {
