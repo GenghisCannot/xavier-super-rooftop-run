@@ -230,26 +230,60 @@ function drawArticulatedRig(ctx, characterKey, targetH, anglesRad, partFilter = 
 export class GameRenderer {
   constructor() {
     preloadSprites();
-    this.clouds = Array.from({ length: 7 }, (_, i) => ({
-      x: i * 240 + Math.random() * 90,
-      y: 65 + (i % 3) * 58,
-      scale: 0.72 + (i % 4) * 0.16,
-      speed: 14 + (i % 3) * 8,
+    this.clouds = Array.from({ length: 8 }, (_, i) => ({
+      x: i * 210 + (i * 53) % 95,
+      y: 72 + (i % 3) * 44,
+      scale: 0.72 + (i % 4) * 0.17,
+      speed: 10 + (i % 3) * 6,
+      alpha: 0.42 + (i % 3) * 0.12,
     }));
 
-    this.farBuildings = Array.from({ length: 18 }, (_, i) => ({
-      x: i * 115,
-      w: 75 + ((i * 37) % 55),
-      h: 165 + ((i * 73) % 210),
-      color: i % 3 === 0 ? '#0b1224' : i % 3 === 1 ? '#0e172c' : '#121e38',
-      hasSpire: i % 4 === 0,
+    // Layer 1: Distant hazy metropolis silhouettes (tall art-deco spires & stepped skyscrapers)
+    this.farBuildings = Array.from({ length: 16 }, (_, i) => ({
+      x: i * 126,
+      w: 78 + ((i * 37) % 58),
+      h: 225 + ((i * 89) % 245),
+      stepped: i % 3 === 0,
+      hasSpire: i % 3 === 0 || i % 5 === 1,
+      spireH: 48 + ((i * 29) % 54),
+      color: i % 2 === 0 ? '#162146' : '#1b2854',
     }));
 
+    // Layer 2: Midground city towers with subtle beacons, soft windows & glowing neon roof signs
+    const neonPalettes = [
+      { core: '#22d3ee', glow: 'rgba(34, 211, 238, 0.32)', accent: '#a5f3fc', kind: 'cyan' },
+      { core: '#f472b6', glow: 'rgba(236, 72, 153, 0.32)', accent: '#fbcfe8', kind: 'magenta' },
+      { core: '#fbbf24', glow: 'rgba(245, 158, 11, 0.30)', accent: '#fef08a', kind: 'amber' },
+      { core: '#a855f7', glow: 'rgba(168, 85, 247, 0.30)', accent: '#e9d5ff', kind: 'violet' },
+    ];
     this.midBuildings = Array.from({ length: 14 }, (_, i) => ({
-      x: i * 165,
-      w: 110 + ((i * 43) % 65),
-      h: 130 + ((i * 59) % 165),
-      color: i % 3 === 0 ? '#111b30' : i % 3 === 1 ? '#15223b' : '#182742',
+      x: i * 168,
+      w: 106 + ((i * 43) % 66),
+      h: 175 + ((i * 67) % 195),
+      color: i % 3 === 0 ? '#111936' : i % 3 === 1 ? '#152042' : '#18244a',
+      hasAntenna: i % 3 === 1,
+      roofSign: i % 4 === 2 ? neonPalettes[i % neonPalettes.length] : null,
+    }));
+
+    // Layer 3: Darker foreground skyline silhouettes with bold vertical glowing cyan/magenta/warm billboards!
+    this.nearBuildings = Array.from({ length: 11 }, (_, i) => ({
+      x: i * 245,
+      w: 118 + ((i * 51) % 72),
+      h: 145 + ((i * 83) % 210),
+      color: i % 2 === 0 ? '#0b1024' : '#0e152e',
+      billboard: i % 2 === 0 ? neonPalettes[(i * 3) % neonPalettes.length] : null,
+      sideSign: i % 3 === 1 ? neonPalettes[(i + 1) % neonPalettes.length] : null,
+      slantRoof: i % 4 === 3,
+    }));
+
+    // Subtle floating neon arcade dust/spark motes across the night atmosphere
+    this.ambientSparks = Array.from({ length: 24 }, (_, i) => ({
+      seed: i * 19.37 + 3.1,
+      xFrac: (i * 0.6180339) % 1,
+      yFrac: 0.18 + ((i * 0.381966) % 0.62),
+      size: 1.3 + (i % 3) * 0.75,
+      speed: 18 + (i % 5) * 9,
+      color: i % 3 === 0 ? '#67e8f9' : i % 3 === 1 ? '#f472b6' : '#fde68a',
     }));
 
     this.blimpX = 760;
@@ -278,16 +312,16 @@ export class GameRenderer {
 
     ctx.save();
 
-    // 1. Vibrant Level-Themed Sky (shifts into festive rainbow glow during Birthday Blast)
+    // 1. Deep Midnight-to-Indigo Neon Night Sky & Twinkling Stars
     this._drawSky(ctx, worldWidth, worldHeight, time, partyActive, levelTheme);
 
-    // 2. Parallax Sun, Clouds, Birthday Blimp & Comic City Skyline
+    // 2. Glowing Crescent Moon, Layered Night Clouds, 3-Layer Parallax Neon Skyline & Volumetric Blimp
     const isXavierBirthday = Boolean(player && player.character === 'xavier');
     this._drawSunAndClouds(ctx, worldWidth, time, scrollDistance);
-    this._drawBirthdayBlimp(ctx, worldWidth, time, isXavierBirthday);
-    this._drawParallaxSkyline(ctx, worldWidth, worldHeight, scrollDistance);
+    this._drawParallaxSkyline(ctx, worldWidth, worldHeight, scrollDistance, time, partyActive);
+    this._drawBirthdayBlimp(ctx, worldWidth, worldHeight, time, isXavierBirthday);
 
-    // 3. Rooftops (bright comic buildings)
+    // 3. Industrial Metallic Rooftops (with hanging inter-building cables)
     for (const roof of rooftops) {
       if (roof.x + roof.w < -120 || roof.x > worldWidth + 120) continue;
       this._drawRooftop(ctx, roof, worldHeight, time);
@@ -366,99 +400,82 @@ export class GameRenderer {
   _drawSky(ctx, w, h, time, partyActive, levelTheme = 'sunny') {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
     if (partyActive) {
-      grad.addColorStop(0, '#070a14');
-      grad.addColorStop(0.45, '#2b1024');
-      grad.addColorStop(0.82, '#7f1d1d');
-      grad.addColorStop(1, '#b45309');
+      grad.addColorStop(0, '#070a1c');
+      grad.addColorStop(0.38, '#231342');
+      grad.addColorStop(0.75, '#591c5c');
+      grad.addColorStop(1, '#9d2c5e');
     } else if (levelTheme === 'sunset') {
-      // CRIMSON DUSK — dramatic Spider-Man ember skyline
-      grad.addColorStop(0, '#070914');
-      grad.addColorStop(0.42, '#241126');
-      grad.addColorStop(0.76, '#6b182c');
-      grad.addColorStop(1, '#b43e21');
+      // CRIMSON DUSK — rich neon twilight plum & indigo
+      grad.addColorStop(0, '#060918');
+      grad.addColorStop(0.38, '#1a153a');
+      grad.addColorStop(0.74, '#461e47');
+      grad.addColorStop(1, '#7a2c48');
     } else if (levelTheme === 'twilight') {
-      // STORM SKYLINE — electric midnight steel
-      grad.addColorStop(0, '#040812');
-      grad.addColorStop(0.48, '#0b1c36');
-      grad.addColorStop(0.82, '#133a5c');
-      grad.addColorStop(1, '#1e4b6e');
+      // STORM SKYLINE — deep electric cobalt & midnight cyan
+      grad.addColorStop(0, '#040817');
+      grad.addColorStop(0.42, '#0c1c3e');
+      grad.addColorStop(0.78, '#183766');
+      grad.addColorStop(1, '#265282');
     } else if (levelTheme === 'starlight') {
-      // APEX NIGHTFALL — deep obsidian cosmos
-      grad.addColorStop(0, '#02040a');
-      grad.addColorStop(0.5, '#0a1228');
-      grad.addColorStop(0.84, '#14254a');
-      grad.addColorStop(1, '#1f3666');
+      // APEX NIGHTFALL — ultra-deep indigo cosmos
+      grad.addColorStop(0, '#030612');
+      grad.addColorStop(0.44, '#0c1534');
+      grad.addColorStop(0.8, '#1a2a5c');
+      grad.addColorStop(1, '#2a417e');
     } else {
-      // MIDNIGHT METRO — classic nocturnal superhero twilight
-      grad.addColorStop(0, '#050814');
-      grad.addColorStop(0.46, '#0d1a33');
-      grad.addColorStop(0.8, '#173052');
-      grad.addColorStop(1, '#2a344c');
+      // MIDNIGHT METRO — signature neon-arcade midnight-blue to indigo night sky
+      grad.addColorStop(0, '#050a1a');
+      grad.addColorStop(0.38, '#0f1b3d');
+      grad.addColorStop(0.74, '#1d2f63');
+      grad.addColorStop(1, '#334882');
     }
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle crisp night stars scattered organically across the upper sky
+    // Subtle crisp twinkling stars + tiny 4-point arcade star glints across the upper sky
     ctx.save();
-    const starCount = levelTheme === 'starlight' ? 42 : 28;
+    const starCount = levelTheme === 'starlight' ? 52 : 38;
     for (let i = 0; i < starCount; i++) {
       const hx = Math.abs(Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1;
       const hy = Math.abs(Math.sin(i * 269.5 + 183.3) * 43758.5453) % 1;
       const sx = hx * Math.max(640, w);
-      const sy = 18 + hy * 225;
-      const tw = 0.25 + 0.65 * Math.abs(Math.sin(time * 1.9 + i * 1.7));
+      const sy = 16 + hy * Math.min(280, h * 0.44);
+      const tw = 0.22 + 0.72 * Math.abs(Math.sin(time * (1.5 + (i % 4) * 0.4) + i * 1.7));
       ctx.globalAlpha = tw;
-      ctx.fillStyle = i % 4 === 0 ? '#fde68a' : '#e2e8f0';
-      const r = i % 5 === 0 ? 2.0 : 1.25;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+      ctx.fillStyle = i % 5 === 0 ? '#bae6fd' : i % 7 === 0 ? '#fef08a' : '#f1f5f9';
 
-    // Sweeping nocturnal city searchlights (signature modern superhero atmosphere)
-    ctx.save();
-    const beams = [
-      { x: w * 0.22, angle: -0.24 + Math.sin(time * 0.42) * 0.18, spread: 0.11 },
-      { x: w * 0.78, angle: 0.22 + Math.cos(time * 0.36) * 0.16, spread: 0.1 },
-    ];
-    for (const beam of beams) {
-      ctx.save();
-      ctx.translate(beam.x, h);
-      ctx.rotate(beam.angle);
-      const beamGrad = ctx.createLinearGradient(0, 0, 0, -h * 0.92);
-      if (partyActive) {
-        beamGrad.addColorStop(0, 'rgba(251, 191, 36, 0.24)');
-        beamGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+      if (i % 9 === 0) {
+        // Delicate 4-point star sparkle
+        drawStarShape(ctx, sx, sy, 4, 4.2, 1.1);
+        ctx.fill();
       } else {
-        beamGrad.addColorStop(0, 'rgba(148, 197, 255, 0.11)');
-        beamGrad.addColorStop(1, 'rgba(148, 197, 255, 0)');
+        const r = i % 4 === 0 ? 1.75 : 1.1;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.fillStyle = beamGrad;
-      ctx.beginPath();
-      ctx.moveTo(-16, 0);
-      ctx.lineTo(-h * beam.spread, -h * 0.96);
-      ctx.lineTo(h * beam.spread, -h * 0.96);
-      ctx.lineTo(16, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
     }
     ctx.restore();
 
-    // Warm city horizon glow at the base of the skyline
-    const horizonGrad = ctx.createLinearGradient(0, h * 0.65, 0, h);
-    horizonGrad.addColorStop(0, 'rgba(245, 158, 11, 0)');
+    // Soft atmospheric horizon mist glow behind the skyline
+    const horizonGrad = ctx.createLinearGradient(0, h * 0.46, 0, h);
+    horizonGrad.addColorStop(0, 'rgba(71, 98, 168, 0)');
+    horizonGrad.addColorStop(
+      0.6,
+      partyActive
+        ? 'rgba(236, 72, 153, 0.16)'
+        : levelTheme === 'sunset'
+        ? 'rgba(217, 70, 118, 0.14)'
+        : 'rgba(99, 132, 212, 0.16)'
+    );
     horizonGrad.addColorStop(
       1,
       partyActive
-        ? 'rgba(245, 158, 11, 0.28)'
-        : levelTheme === 'sunset'
-        ? 'rgba(234, 88, 12, 0.24)'
+        ? 'rgba(245, 158, 11, 0.24)'
         : 'rgba(56, 189, 248, 0.12)'
     );
     ctx.fillStyle = horizonGrad;
-    ctx.fillRect(0, h * 0.65, w, h * 0.35);
+    ctx.fillRect(0, h * 0.46, w, h * 0.54);
   }
 
   _drawFinishGate(ctx, gate, time) {
@@ -534,75 +551,153 @@ export class GameRenderer {
   }
 
   _drawSunAndClouds(ctx, w, time, scrollDistance) {
-    // Cinematic Luminous Hero Full Moon in upper right
-    const moonX = w - 120;
+    // Glowing Crescent Moon in upper right (matching neon-arcade night sky)
+    const moonX = w - Math.min(118, Math.max(76, w * 0.14));
     const moonY = 104;
+    const moonR = 36;
 
     ctx.save();
-    // Soft atmospheric moonlight aura
-    const aura = ctx.createRadialGradient(moonX, moonY, 22, moonX, moonY, 128);
-    aura.addColorStop(0, 'rgba(226, 232, 240, 0.34)');
-    aura.addColorStop(0.45, 'rgba(148, 197, 255, 0.14)');
-    aura.addColorStop(1, 'rgba(148, 197, 255, 0)');
+    // Soft luminous atmospheric moon halo (layered radial glow, zero shadowBlur)
+    const aura = ctx.createRadialGradient(moonX - 4, moonY + 2, 12, moonX, moonY, 132);
+    aura.addColorStop(0, 'rgba(224, 242, 254, 0.42)');
+    aura.addColorStop(0.32, 'rgba(147, 197, 253, 0.2)');
+    aura.addColorStop(0.68, 'rgba(99, 132, 212, 0.07)');
+    aura.addColorStop(1, 'rgba(99, 132, 212, 0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(moonX, moonY, 128, 0, Math.PI * 2);
+    ctx.arc(moonX, moonY, 132, 0, Math.PI * 2);
     ctx.fill();
 
-    // Moon disc
-    const moonGrad = ctx.createRadialGradient(moonX - 12, moonY - 12, 6, moonX, moonY, 44);
-    moonGrad.addColorStop(0, '#f8fafc');
-    moonGrad.addColorStop(0.7, '#e2e8f0');
-    moonGrad.addColorStop(1, '#94a3b8');
+    // Crisp Glowing Crescent Moon carved cleanly via geometric evenodd/two-arc silhouette
+    ctx.save();
+    ctx.translate(moonX, moonY);
+    ctx.rotate(-0.42);
+    const moonGrad = ctx.createLinearGradient(-moonR, -moonR, moonR, moonR);
+    moonGrad.addColorStop(0, '#ffffff');
+    moonGrad.addColorStop(0.6, '#e0f2fe');
+    moonGrad.addColorStop(1, '#bfdbfe');
     ctx.fillStyle = moonGrad;
     ctx.beginPath();
-    ctx.arc(moonX, moonY, 42, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Subtle moon craters
-    ctx.fillStyle = 'rgba(100, 116, 139, 0.26)';
-    ctx.beginPath();
-    ctx.arc(moonX - 12, moonY - 8, 9, 0, Math.PI * 2);
-    ctx.arc(moonX + 14, moonY + 6, 7, 0, Math.PI * 2);
-    ctx.arc(moonX - 3, moonY + 15, 5, 0, Math.PI * 2);
-    ctx.arc(moonX + 10, moonY - 16, 4.5, 0, Math.PI * 2);
+    // Outer lit limb
+    ctx.arc(0, 0, moonR, 0.42, Math.PI * 2 - 0.42, false);
+    // Inner shadowed crescent cutout curving smoothly inward
+    ctx.arc(moonR * 0.46, -moonR * 0.16, moonR * 0.84, Math.PI * 2 - 0.88, 0.88, true);
+    ctx.closePath();
     ctx.fill();
     ctx.restore();
+    ctx.restore();
 
-    // Sleek nocturnal rim-lit clouds
-    const span = w + 320;
+    // Soft layered nocturnal clouds with cool moonlight rim highlights
+    const span = w + 340;
     for (const c of this.clouds) {
-      const cx = ((c.x - scrollDistance * 0.05 - time * c.speed) % span + span) % span - 140;
+      const cx = ((c.x - scrollDistance * 0.045 - time * c.speed) % span + span) % span - 150;
       const cy = c.y;
       const s = c.scale;
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(s, s);
-      ctx.fillStyle = 'rgba(15, 25, 48, 0.62)';
+      ctx.globalAlpha = c.alpha;
+
+      // Soft lower indigo shadow puff
+      ctx.fillStyle = '#152247';
       ctx.beginPath();
-      ctx.arc(-28, 8, 22, 0, Math.PI * 2);
-      ctx.arc(0, -4, 30, 0, Math.PI * 2);
-      ctx.arc(32, 6, 24, 0, Math.PI * 2);
-      ctx.arc(54, 14, 17, 0, Math.PI * 2);
-      ctx.arc(-48, 16, 16, 0, Math.PI * 2);
+      ctx.arc(-34, 12, 20, 0, Math.PI * 2);
+      ctx.arc(-6, 4, 27, 0, Math.PI * 2);
+      ctx.arc(26, 8, 24, 0, Math.PI * 2);
+      ctx.arc(52, 16, 17, 0, Math.PI * 2);
+      ctx.arc(-54, 18, 15, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle moonlight top rim highlight
-      ctx.fillStyle = 'rgba(148, 197, 255, 0.1)';
+      // Mid translucent cloud body
+      const cloudGrad = ctx.createLinearGradient(0, -24, 0, 26);
+      cloudGrad.addColorStop(0, 'rgba(148, 184, 240, 0.36)');
+      cloudGrad.addColorStop(0.55, 'rgba(51, 76, 134, 0.42)');
+      cloudGrad.addColorStop(1, 'rgba(18, 28, 60, 0.12)');
+      ctx.fillStyle = cloudGrad;
       ctx.beginPath();
-      ctx.arc(0, -8, 24, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.arc(-26, 6, 20, 0, Math.PI * 2);
+      ctx.arc(2, -4, 28, 0, Math.PI * 2);
+      ctx.arc(32, 5, 22, 0, Math.PI * 2);
+      ctx.arc(50, 14, 14, 0, Math.PI * 2);
+      ctx.arc(-46, 14, 14, 0, Math.PI * 2);
       ctx.fill();
+
+      // Delicate silvery moonlight rim along top crests
+      ctx.strokeStyle = 'rgba(224, 242, 254, 0.32)';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(2, -4, 26, Math.PI * 1.15, Math.PI * 1.82);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(32, 5, 20, Math.PI * 1.18, Math.PI * 1.78);
+      ctx.stroke();
+
       ctx.restore();
     }
   }
 
-  _drawBirthdayBlimp(ctx, w, time, isXavierBirthday = false) {
+  _drawBirthdayBlimp(ctx, w, h, time, isXavierBirthday = false) {
     const span = w + (isXavierBirthday ? 580 : 360);
     const bx = ((this.blimpX - time * 24) % span + span) % span - 180;
     const by = 148 + Math.sin(time * 1.6) * 8;
 
     ctx.save();
     ctx.translate(bx, by);
+
+    // Smooth Volumetric Spotlight Cone using additive blending ('lighter') for cinematic depth!
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const sway = Math.sin(time * 0.85) * 18;
+    const beamH = Math.min(390, Math.max(250, h * 0.56));
+    const beamTiltX = -86 + sway;
+
+    // Outer wide volumetric beam
+    const outerCone = ctx.createLinearGradient(0, 22, beamTiltX, 22 + beamH);
+    if (isXavierBirthday) {
+      outerCone.addColorStop(0, 'rgba(254, 240, 138, 0.34)');
+      outerCone.addColorStop(0.28, 'rgba(186, 230, 253, 0.22)');
+      outerCone.addColorStop(0.7, 'rgba(125, 211, 252, 0.08)');
+      outerCone.addColorStop(1, 'rgba(125, 211, 252, 0)');
+    } else {
+      outerCone.addColorStop(0, 'rgba(224, 242, 254, 0.36)');
+      outerCone.addColorStop(0.3, 'rgba(147, 197, 253, 0.20)');
+      outerCone.addColorStop(0.72, 'rgba(96, 165, 250, 0.07)');
+      outerCone.addColorStop(1, 'rgba(96, 165, 250, 0)');
+    }
+    ctx.fillStyle = outerCone;
+    ctx.beginPath();
+    ctx.moveTo(-10, 22);
+    ctx.lineTo(beamTiltX - 88, 22 + beamH);
+    ctx.lineTo(beamTiltX + 76, 22 + beamH);
+    ctx.lineTo(10, 22);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner bright focused spotlight core
+    const innerCone = ctx.createLinearGradient(0, 22, beamTiltX * 0.92, 22 + beamH * 0.82);
+    innerCone.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
+    innerCone.addColorStop(0.35, 'rgba(224, 242, 254, 0.16)');
+    innerCone.addColorStop(1, 'rgba(224, 242, 254, 0)');
+    ctx.fillStyle = innerCone;
+    ctx.beginPath();
+    ctx.moveTo(-5, 22);
+    ctx.lineTo(beamTiltX * 0.92 - 42, 22 + beamH * 0.82);
+    ctx.lineTo(beamTiltX * 0.92 + 34, 22 + beamH * 0.82);
+    ctx.lineTo(5, 22);
+    ctx.closePath();
+    ctx.fill();
+
+    // Emitter lens hotspot right under gondola
+    const lensGlow = ctx.createRadialGradient(0, 24, 1, 0, 24, 22);
+    lensGlow.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+    lensGlow.addColorStop(0.45, 'rgba(125, 211, 252, 0.28)');
+    lensGlow.addColorStop(1, 'rgba(125, 211, 252, 0)');
+    ctx.fillStyle = lensGlow;
+    ctx.beginPath();
+    ctx.arc(0, 24, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
     // Xavier-Exclusive Trailing Illuminated Superhero Birthday Sky Banner!
     if (isXavierBirthday) {
@@ -612,8 +707,8 @@ export class GameRenderer {
       const bannerH = 30;
       const bannerY = -bannerH * 0.5 + wave * 0.5;
 
-      // Twin tow cables from dirigible tail
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+      // Twin glowing gold tow cables from dirigible tail
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.78)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(58, -5);
@@ -622,9 +717,9 @@ export class GameRenderer {
       ctx.lineTo(bannerX, bannerY + bannerH - 4);
       ctx.stroke();
 
-      // Dark modern obsidian & gold sky banner with swallowtail notch
+      // Dark neon obsidian & gold sky banner with swallowtail notch
       ctx.save();
-      ctx.fillStyle = 'rgba(9, 13, 22, 0.92)';
+      ctx.fillStyle = 'rgba(9, 13, 28, 0.92)';
       ctx.strokeStyle = '#fbbf24';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -637,8 +732,8 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Crimson top accent stripe
-      ctx.fillStyle = '#e11d48';
+      // Crimson-magenta top neon accent stripe
+      ctx.fillStyle = '#f43f5e';
       ctx.fillRect(bannerX + 2, bannerY + 2, bannerW - 18, 3.5);
 
       // Bold gold birthday text
@@ -650,21 +745,8 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Subtle downward patrol spotlight cone
-    const cone = ctx.createLinearGradient(0, 22, -24, 170);
-    cone.addColorStop(0, isXavierBirthday ? 'rgba(251, 191, 36, 0.3)' : 'rgba(251, 191, 36, 0.2)');
-    cone.addColorStop(1, 'rgba(251, 191, 36, 0)');
-    ctx.fillStyle = cone;
-    ctx.beginPath();
-    ctx.moveTo(-10, 24);
-    ctx.lineTo(-56, 170);
-    ctx.lineTo(14, 170);
-    ctx.lineTo(6, 24);
-    ctx.closePath();
-    ctx.fill();
-
-    // Sleek crimson tail fins
-    ctx.fillStyle = '#be123c';
+    // Sleek crimson tail fins with bright edge highlight
+    ctx.fillStyle = '#e11d48';
     ctx.strokeStyle = '#060912';
     ctx.lineWidth = 2.2;
     ctx.beginPath();
@@ -683,27 +765,41 @@ export class GameRenderer {
     ctx.fill();
     ctx.stroke();
 
-    // Armored gondola
+    // Armored gondola with subtle glowing status strip
     ctx.fillStyle = '#1e293b';
     roundRect(ctx, -16, 17, 32, 10, 3);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillRect(-10, 20, 20, 2.5);
 
-    // Main stealth metallic dirigible hull
+    // Main stealth metallic dirigible hull with moonlight cyan top specular
     const hullGrad = ctx.createLinearGradient(0, -22, 0, 22);
-    hullGrad.addColorStop(0, '#334155');
-    hullGrad.addColorStop(0.5, '#1e293b');
-    hullGrad.addColorStop(1, '#090d16');
+    hullGrad.addColorStop(0, '#475569');
+    hullGrad.addColorStop(0.28, '#26344d');
+    hullGrad.addColorStop(0.68, '#131c31');
+    hullGrad.addColorStop(1, '#080c18');
     ctx.fillStyle = hullGrad;
     ctx.beginPath();
     ctx.ellipse(0, 0, 56, 21, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Subtle tactical crimson hull stripe
-    ctx.fillStyle = '#e11d48';
+    // Subtle cool cyan top rim highlight along hull crest
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.48)';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 52, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -1, 51, 17, 0, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+
+    // Glowing crimson-pink neon hull stripe
+    ctx.fillStyle = '#f43f5e';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 53, 5.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(254, 205, 211, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 46, 1.8, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Illuminated Golden "4!" Beacon Emblem
@@ -711,6 +807,8 @@ export class GameRenderer {
     ctx.beginPath();
     ctx.arc(-6, 0, 12.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 2.2;
     ctx.stroke();
 
     ctx.fillStyle = '#090d16';
@@ -722,72 +820,239 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  _drawParallaxSkyline(ctx, w, h, scrollDistance) {
-    // Far nocturnal metropolis silhouettes with red aviation spire beacons
-    const farSpan = 18 * 115;
-    const farOffset = (scrollDistance * 0.12) % farSpan;
+  _drawNeonBillboard(ctx, x, y, w, h, pal, time, seed, vertical = true) {
+    const pulse = 0.84 + 0.16 * Math.sin(time * 3.2 + seed);
+    ctx.save();
+
+    // Soft additive outer neon halo (layered rects, zero ctx.shadowBlur cost!)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.45 * pulse;
+    ctx.fillStyle = pal.glow;
+    roundRect(ctx, x - 9, y - 9, w + 18, h + 18, 9);
+    ctx.fill();
+    ctx.globalAlpha = 0.65 * pulse;
+    roundRect(ctx, x - 4, y - 4, w + 8, h + 8, 6);
+    ctx.fill();
+    ctx.restore();
+
+    // Dark glass billboard frame
+    const bgGrad = ctx.createLinearGradient(x, y, x + w, y + h);
+    bgGrad.addColorStop(0, '#090e20');
+    bgGrad.addColorStop(0.5, pal.glow);
+    bgGrad.addColorStop(1, '#090e20');
+    ctx.fillStyle = bgGrad;
+    roundRect(ctx, x, y, w, h, 3);
+    ctx.fill();
+
+    // Crisp glowing neon tube frame
+    ctx.strokeStyle = pal.core;
+    ctx.lineWidth = 2.4;
+    roundRect(ctx, x, y, w, h, 3);
+    ctx.stroke();
+
+    // Inner bright neon core highlight + arcade geometric emblem inside billboard
+    ctx.strokeStyle = pal.accent;
+    ctx.lineWidth = 1.1;
+    ctx.globalAlpha = 0.85 * pulse;
+    if (vertical && h > 44) {
+      // Stylized geometric neon wave / ring graphic
+      ctx.beginPath();
+      ctx.arc(x + w * 0.5, y + h * 0.34, Math.min(w * 0.32, 12), 0, Math.PI * 2);
+      ctx.stroke();
+      for (let ly = y + h * 0.58; ly < y + h - 8; ly += 8) {
+        ctx.beginPath();
+        ctx.moveTo(x + 5, ly);
+        ctx.lineTo(x + w - 5, ly);
+        ctx.stroke();
+      }
+    } else {
+      // Diagonal glowing arcade bars
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + h * 0.5);
+      ctx.lineTo(x + w - 4, y + h * 0.5);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  _drawParallaxSkyline(ctx, w, h, scrollDistance, time = 0, partyActive = false) {
+    // =========================================================================
+    // LAYER 1: Distant Hazy Metropolis Silhouettes (Tall Art-Deco Spires)
+    // =========================================================================
+    const farSpan = this.farBuildings.length * 126;
+    const farOffset = (scrollDistance * 0.1) % farSpan;
     for (let repeat = 0; repeat < 2; repeat++) {
       for (let idx = 0; idx < this.farBuildings.length; idx++) {
         const b = this.farBuildings[idx];
         const bx = b.x - farOffset + repeat * farSpan;
-        if (bx + b.w < -20 || bx > w + 20) continue;
-        const by = h - b.h - 40;
+        if (bx + b.w < -30 || bx > w + 30) continue;
+        const by = h - b.h - 24;
         ctx.fillStyle = b.color;
-        ctx.fillRect(bx, by, b.w, b.h + 60);
+        ctx.fillRect(bx, by, b.w, b.h + 44);
 
-        // Subtle rim-lit edge
-        ctx.fillStyle = 'rgba(148, 197, 255, 0.08)';
-        ctx.fillRect(bx, by, b.w, 2);
+        // Stepped art-deco crown silhouette
+        if (b.stepped) {
+          const sw = b.w * 0.66;
+          const sx = bx + (b.w - sw) * 0.5;
+          ctx.fillRect(sx, by - 26, sw, 28);
+          const sw2 = b.w * 0.38;
+          ctx.fillRect(bx + (b.w - sw2) * 0.5, by - 46, sw2, 22);
+        }
 
+        // Tall needle spire + subtle blinking red aviation beacon
         if (b.hasSpire) {
+          const topY = b.stepped ? by - 46 : by;
+          const cx = bx + b.w * 0.5;
           ctx.fillStyle = b.color;
           ctx.beginPath();
-          ctx.moveTo(bx + b.w * 0.42, by);
-          ctx.lineTo(bx + b.w * 0.5, by - 44);
-          ctx.lineTo(bx + b.w * 0.58, by);
+          ctx.moveTo(cx - 4, topY);
+          ctx.lineTo(cx, topY - b.spireH);
+          ctx.lineTo(cx + 4, topY);
           ctx.closePath();
           ctx.fill();
 
-          // Red aviation warning beacon at spire tip
-          ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+          const blink = 0.45 + 0.55 * Math.abs(Math.sin(time * 2.4 + idx * 1.3));
+          ctx.fillStyle = `rgba(244, 63, 94, ${blink.toFixed(2)})`;
           ctx.beginPath();
-          ctx.arc(bx + b.w * 0.5, by - 44, 2.5, 0, Math.PI * 2);
+          ctx.arc(cx, topY - b.spireH, 2.3, 0, Math.PI * 2);
           ctx.fill();
         }
       }
     }
 
-    // Mid nocturnal skyscrapers with warm illuminated office window grids
-    const midSpan = 14 * 165;
-    const midOffset = (scrollDistance * 0.26) % midSpan;
+    // Atmospheric Mist Layer 1 (softly separates distant skyscrapers from midground)
+    const mist1 = ctx.createLinearGradient(0, h * 0.42, 0, h * 0.92);
+    mist1.addColorStop(0, 'rgba(42, 62, 118, 0)');
+    mist1.addColorStop(0.55, partyActive ? 'rgba(131, 44, 118, 0.22)' : 'rgba(54, 78, 146, 0.24)');
+    mist1.addColorStop(1, 'rgba(30, 46, 94, 0.14)');
+    ctx.fillStyle = mist1;
+    ctx.fillRect(0, h * 0.42, w, h * 0.52);
+
+    // =========================================================================
+    // LAYER 2: Midground City Towers (Windows, Rooftop Neon & Aviation Beacons)
+    // =========================================================================
+    const midSpan = this.midBuildings.length * 168;
+    const midOffset = (scrollDistance * 0.22) % midSpan;
     for (let repeat = 0; repeat < 2; repeat++) {
       for (let idx = 0; idx < this.midBuildings.length; idx++) {
         const b = this.midBuildings[idx];
         const bx = b.x - midOffset + repeat * midSpan;
-        if (bx + b.w < -20 || bx > w + 20) continue;
-        const by = h - b.h - 15;
+        if (bx + b.w < -30 || bx > w + 30) continue;
+        const by = h - b.h - 10;
         ctx.fillStyle = b.color;
-        ctx.fillRect(bx, by, b.w, b.h + 40);
+        ctx.fillRect(bx, by, b.w, b.h + 36);
 
-        // Top moonlight edge
-        ctx.fillStyle = 'rgba(148, 197, 255, 0.14)';
-        ctx.fillRect(bx, by, b.w, 2.5);
+        // Cool moonlight top roof rim
+        ctx.fillStyle = 'rgba(147, 197, 253, 0.18)';
+        ctx.fillRect(bx, by, b.w, 2);
 
+        // Optional antenna + beacon
+        if (b.hasAntenna) {
+          const ax = bx + b.w * 0.72;
+          ctx.fillStyle = '#1e294e';
+          ctx.fillRect(ax - 1.2, by - 32, 2.4, 32);
+          const blink = 0.4 + 0.6 * Math.abs(Math.sin(time * 3.1 + idx));
+          ctx.fillStyle = `rgba(251, 113, 133, ${blink.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(ax, by - 32, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Subtle varied midground tower windows (warm gold & cool cyan)
         let row = 0;
-        for (let wy = by + 16; wy < h - 30; wy += 24) {
+        for (let wy = by + 18; wy < h - 36; wy += 24) {
           let col = 0;
-          for (let wx = bx + 14; wx < bx + b.w - 20; wx += 22) {
-            const hash = (idx * 7 + row * 13 + col * 5) % 11;
+          for (let wx = bx + 14; wx < bx + b.w - 18; wx += 20) {
+            const hash = (idx * 7 + row * 13 + col * 5) % 13;
             if (hash < 4) {
-              ctx.fillStyle = hash === 0 ? 'rgba(251, 191, 36, 0.42)' : 'rgba(186, 230, 253, 0.26)';
-              ctx.fillRect(wx, wy, 10, 12);
+              ctx.fillStyle =
+                hash === 0
+                  ? 'rgba(253, 224, 71, 0.34)'
+                  : hash === 1
+                  ? 'rgba(125, 211, 252, 0.24)'
+                  : 'rgba(191, 219, 254, 0.16)';
+              ctx.fillRect(wx, wy, 9, 11);
             }
             col++;
           }
           row++;
         }
+
+        // Small glowing neon rooftop sign on select midground towers
+        if (b.roofSign) {
+          this._drawNeonBillboard(ctx, bx + 12, by - 22, 34, 16, b.roofSign, time, idx * 1.7, false);
+        }
       }
     }
+
+    // Atmospheric Mist Layer 2 (creates crisp depth separation before near silhouettes)
+    const mist2 = ctx.createLinearGradient(0, h * 0.56, 0, h);
+    mist2.addColorStop(0, 'rgba(46, 68, 128, 0)');
+    mist2.addColorStop(0.55, partyActive ? 'rgba(157, 44, 116, 0.18)' : 'rgba(62, 88, 158, 0.22)');
+    mist2.addColorStop(1, 'rgba(18, 28, 62, 0.26)');
+    ctx.fillStyle = mist2;
+    ctx.fillRect(0, h * 0.56, w, h * 0.44);
+
+    // =========================================================================
+    // LAYER 3: Darker Foreground Silhouette Towers + Glowing Neon Billboards!
+    // =========================================================================
+    const nearSpan = this.nearBuildings.length * 245;
+    const nearOffset = (scrollDistance * 0.38) % nearSpan;
+    for (let repeat = 0; repeat < 2; repeat++) {
+      for (let idx = 0; idx < this.nearBuildings.length; idx++) {
+        const b = this.nearBuildings[idx];
+        const bx = b.x - nearOffset + repeat * nearSpan;
+        if (bx + b.w < -40 || bx > w + 40) continue;
+        const by = h - b.h;
+
+        ctx.fillStyle = b.color;
+        if (b.slantRoof) {
+          ctx.beginPath();
+          ctx.moveTo(bx, by + 18);
+          ctx.lineTo(bx + b.w, by);
+          ctx.lineTo(bx + b.w, h + 20);
+          ctx.lineTo(bx, h + 20);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.fillRect(bx, by, b.w, b.h + 20);
+        }
+
+        // Subtle dark side shadow plane & crisp cyan rim along building corner
+        ctx.fillStyle = 'rgba(4, 7, 16, 0.48)';
+        ctx.fillRect(bx + b.w - 18, by + (b.slantRoof ? 0 : 0), 18, b.h + 20);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.fillRect(bx, by + (b.slantRoof ? 18 : 0), 2, b.h);
+
+        // Glowing cyan / magenta / amber neon vertical billboard mounted to tower facade
+        if (b.billboard) {
+          const bbw = Math.min(34, b.w * 0.28);
+          const bbh = Math.min(82, b.h * 0.44);
+          this._drawNeonBillboard(ctx, bx + b.w - bbw - 12, by + 22, bbw, bbh, b.billboard, time, idx * 2.1, true);
+        }
+
+        // Compact side neon sign hanging off tower edge
+        if (b.sideSign) {
+          this._drawNeonBillboard(ctx, bx - 10, by + 48, 20, 44, b.sideSign, time, idx * 3.3, true);
+        }
+      }
+    }
+
+    // Subtle floating ambient neon dust & sparkles drifting softly across the skyline
+    ctx.save();
+    for (const sp of this.ambientSparks) {
+      const sx = ((sp.xFrac * (w + 120) - scrollDistance * 0.18 - time * sp.speed) % (w + 120) + (w + 120)) % (w + 120) - 60;
+      const sy = sp.yFrac * h + Math.sin(time * 1.8 + sp.seed) * 14;
+      const alpha = 0.22 + 0.42 * Math.abs(Math.sin(time * 2.4 + sp.seed));
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = sp.color;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sp.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   _drawRooftop(ctx, roof, worldHeight, time) {
