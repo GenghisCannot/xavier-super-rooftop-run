@@ -959,6 +959,11 @@ export class GameRenderer {
     ctx.fillRect(0, h * 0.42, w, h * 0.52);
 
     // =========================================================================
+    // OCCASIONAL BACKGROUND KAIJU / MECHA-GODZILLA (Purely Atmospheric, Zero Gameplay Interaction!)
+    // =========================================================================
+    this._drawBackgroundKaiju(ctx, w, h, scrollDistance, time);
+
+    // =========================================================================
     // LAYER 2: Midground City Towers (Windows, Rooftop Neon & Aviation Beacons)
     // =========================================================================
     const midSpan = this.midBuildings.length * 168;
@@ -1081,6 +1086,817 @@ export class GameRenderer {
       ctx.fill();
     }
     ctx.restore();
+  }
+
+  /**
+   * Purely background atmospheric Kaiju & Mecha-Godzilla silhouettes that occasionally
+   * rise up behind the midground skyline, look around / charge / roar, and sink back down.
+   * Zero gameplay collision or interaction.
+   */
+  _drawBackgroundKaiju(ctx, w, h, scrollDistance, time) {
+    const cycleDur = 14.0;
+    const cycleIdx = Math.floor(time / cycleDur);
+    const localT = time - cycleIdx * cycleDur;
+
+    // Gentle calm pause between appearances (first Mecha-Godzilla peeks early at t=1.6s!)
+    const riseStart = cycleIdx === 0 ? 1.4 : 2.2;
+    const riseEnd = riseStart + 1.8;
+    const holdEnd = riseEnd + 5.8;
+    const sinkEnd = holdEnd + 1.8;
+
+    if (localT < riseStart || localT > sinkEnd) return;
+
+    let emerge = 1;
+    if (localT < riseEnd) {
+      const u = (localT - riseStart) / (riseEnd - riseStart);
+      emerge = 1 - Math.pow(1 - u, 3); // smooth cubic ease-out rise
+    } else if (localT > holdEnd) {
+      const u = (localT - holdEnd) / (sinkEnd - holdEnd);
+      emerge = 1 - u * u * u; // smooth cubic ease-in descent
+    }
+
+    // Roar / energy-charge wave peaking while fully emerged
+    let roarPhase = 0;
+    if (localT > riseEnd + 0.6 && localT < holdEnd - 0.6) {
+      const u = (localT - (riseEnd + 0.6)) / (holdEnd - riseEnd - 1.2);
+      roarPhase = Math.sin(u * Math.PI);
+    }
+
+    const roster = ['mechagodzilla', 'kong', 'hydra', 'mechagodzilla', 'kraken'];
+    const kind = roster[cycleIdx % roster.length];
+
+    // Varied skyline anchor X (clamped cleanly inside viewport for both portrait & landscape)
+    const xFracs = [0.64, 0.34, 0.56, 0.28, 0.68];
+    const baseFrac = xFracs[cycleIdx % xFracs.length];
+    const drift = (localT - riseStart) * -4.5;
+    const kx = Math.max(92, Math.min(w - 92, w * baseFrac + drift));
+
+    // Anchor cleanly behind Layer 2 midground towers so shoulders/neck hide behind buildings
+    const isPortrait = h > w * 1.1;
+    const scale = isPortrait ? 0.96 : 1.06;
+    const peakBaseY = isPortrait ? h - 370 : h - 228;
+    const hideDropY = (isPortrait ? 310 : 265) * scale;
+    const breathBob = Math.sin(time * 2.1 + cycleIdx) * 4.5 * emerge;
+    const ky = peakBaseY + (1 - emerge) * hideDropY + breathBob;
+
+    // Facing direction: look toward center of skyline
+    const flipX = baseFrac < 0.45 ? -1 : 1;
+
+    ctx.save();
+    ctx.translate(kx, ky);
+    ctx.scale(scale * flipX, scale);
+
+    // Subtle atmospheric silhouette backlight glow (fast additive radial gradient, zero shadowBlur)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.55 * emerge;
+    const halo = ctx.createRadialGradient(0, -125, 16, 0, -125, 175);
+    if (kind === 'mechagodzilla') {
+      halo.addColorStop(0, 'rgba(34, 211, 238, 0.26)');
+      halo.addColorStop(0.45, 'rgba(236, 72, 153, 0.14)');
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else if (kind === 'kong') {
+      halo.addColorStop(0, 'rgba(251, 191, 36, 0.22)');
+      halo.addColorStop(0.5, 'rgba(249, 115, 22, 0.10)');
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else if (kind === 'hydra') {
+      halo.addColorStop(0, 'rgba(250, 204, 21, 0.28)');
+      halo.addColorStop(0.5, 'rgba(56, 189, 248, 0.12)');
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else {
+      halo.addColorStop(0, 'rgba(168, 85, 247, 0.26)');
+      halo.addColorStop(0.5, 'rgba(34, 211, 238, 0.14)');
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    }
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, -125, 175, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (kind === 'mechagodzilla') {
+      this._drawMechaGodzilla(ctx, time, roarPhase);
+    } else if (kind === 'kong') {
+      this._drawCyberKong(ctx, time, roarPhase);
+    } else if (kind === 'hydra') {
+      this._drawNeonHydra(ctx, time, roarPhase);
+    } else {
+      this._drawColossalKraken(ctx, time, roarPhase);
+    }
+
+    ctx.restore();
+  }
+
+  _drawMechaGodzilla(ctx, time, roarPhase) {
+    const headTilt = Math.sin(time * 1.35) * 0.045 - roarPhase * 0.08;
+    const jawOpen = roarPhase * 15;
+    const chargePulse = 0.55 + 0.45 * Math.sin(time * 11);
+
+    // 1. Serrated Neon-Cyan Glowing Dorsal Fin Spikes rising behind neck
+    const spines = [
+      { x: 34, y: -152, w: 38, h: 28, rot: -0.22 },
+      { x: 46, y: -116, w: 46, h: 32, rot: -0.08 },
+      { x: 54, y: -76, w: 50, h: 34, rot: 0.06 },
+    ];
+    for (let i = 0; i < spines.length; i++) {
+      const sp = spines[i];
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      ctx.rotate(sp.rot);
+
+      // Additive cyan fin energy glow
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(34, 211, 238, ${(0.28 + roarPhase * 0.36 * chargePulse).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(-6, -sp.h * 0.6);
+      ctx.lineTo(sp.w + 10, -4);
+      ctx.lineTo(-6, sp.h * 0.6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Armored jagged dorsal plate
+      ctx.fillStyle = '#182548';
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -sp.h * 0.48);
+      ctx.lineTo(sp.w, -6);
+      ctx.lineTo(sp.w * 0.68, 4);
+      ctx.lineTo(sp.w * 0.82, 12);
+      ctx.lineTo(0, sp.h * 0.45);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright inner cyan plasma vein
+      ctx.fillStyle = `rgba(165, 243, 252, ${(0.45 + roarPhase * 0.5 * chargePulse).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.moveTo(4, -4);
+      ctx.lineTo(sp.w * 0.82, -4);
+      ctx.lineTo(4, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Massive Armored Cyber Shoulders, Torso & Shoulder Missile Pods
+    const bodyGrad = ctx.createLinearGradient(-72, -135, 76, 40);
+    bodyGrad.addColorStop(0, '#23325c');
+    bodyGrad.addColorStop(0.5, '#162040');
+    bodyGrad.addColorStop(1, '#0d142c');
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.25)';
+    ctx.lineWidth = 1.5;
+
+    ctx.beginPath();
+    ctx.moveTo(-68, 120);
+    ctx.lineTo(-76, -34);
+    ctx.lineTo(-56, -78);
+    ctx.lineTo(-22, -118);
+    ctx.lineTo(36, -118);
+    ctx.lineTo(68, -74);
+    ctx.lineTo(84, -24);
+    ctx.lineTo(78, 120);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Shoulder armor pauldrons + subtle red warning lights
+    ctx.fillStyle = '#1e2c52';
+    ctx.beginPath();
+    ctx.moveTo(-78, -42);
+    ctx.lineTo(-52, -92);
+    ctx.lineTo(-24, -76);
+    ctx.lineTo(-42, -32);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(78, -36);
+    ctx.lineTo(62, -88);
+    ctx.lineTo(28, -74);
+    ctx.lineTo(44, -26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing chest reactor core & metallic rib vents
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const coreGlow = ctx.createRadialGradient(-2, -32, 3, -2, -32, 30);
+    coreGlow.addColorStop(0, `rgba(244, 63, 94, ${(0.52 + roarPhase * 0.35).toFixed(2)})`);
+    coreGlow.addColorStop(0.55, 'rgba(34, 211, 238, 0.22)');
+    coreGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = coreGlow;
+    ctx.beginPath();
+    ctx.arc(-2, -32, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.moveTo(-14, -40);
+    ctx.lineTo(10, -40);
+    ctx.lineTo(4, -24);
+    ctx.lineTo(-8, -24);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Articulated Angular Mecha-Godzilla Head & Hinged Jaw
+    ctx.save();
+    ctx.translate(4, -142);
+    ctx.rotate(headTilt);
+
+    // Charging cyan-magenta atomic plasma glow inside mouth when jaw opens!
+    if (roarPhase > 0.08) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const mouthGlow = ctx.createRadialGradient(-34, 14 + jawOpen * 0.35, 3, -34, 14 + jawOpen * 0.35, 42 * roarPhase + 10);
+      mouthGlow.addColorStop(0, `rgba(255, 255, 255, ${(0.85 * roarPhase).toFixed(2)})`);
+      mouthGlow.addColorStop(0.35, `rgba(34, 211, 238, ${(0.65 * roarPhase).toFixed(2)})`);
+      mouthGlow.addColorStop(0.7, `rgba(236, 72, 153, ${(0.38 * roarPhase).toFixed(2)})`);
+      mouthGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = mouthGlow;
+      ctx.beginPath();
+      ctx.arc(-34, 14 + jawOpen * 0.35, 42 * roarPhase + 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Lower armored metallic jaw (rotates open during roar!)
+    ctx.save();
+    ctx.translate(6, 12);
+    ctx.rotate(-jawOpen * 0.028);
+    ctx.fillStyle = '#182447';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-64, 4);
+    ctx.lineTo(-56, 17);
+    ctx.lineTo(8, 22);
+    ctx.lineTo(16, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Gleaming triangular lower steel fangs
+    ctx.fillStyle = '#e2e8f0';
+    for (let tx = -54; tx <= -16; tx += 12) {
+      ctx.beginPath();
+      ctx.moveTo(tx, 4);
+      ctx.lineTo(tx + 4, -5);
+      ctx.lineTo(tx + 8, 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Upper armored mecha skull + angled snout + crest fin
+    const skullGrad = ctx.createLinearGradient(-70, -48, 34, 20);
+    skullGrad.addColorStop(0, '#33487a');
+    skullGrad.addColorStop(0.45, '#1e2c54');
+    skullGrad.addColorStop(1, '#111a36');
+    ctx.fillStyle = skullGrad;
+    ctx.strokeStyle = 'rgba(147, 197, 253, 0.42)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-72, 8);
+    ctx.lineTo(-68, -14);
+    ctx.lineTo(-36, -24);
+    ctx.lineTo(-14, -44); // heavy mecha brow ridge
+    ctx.lineTo(26, -42);
+    ctx.lineTo(38, -22);
+    ctx.lineTo(34, 14);
+    ctx.lineTo(-72, 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Upper steel fangs
+    ctx.fillStyle = '#f1f5f9';
+    for (let tx = -62; tx <= -20; tx += 12) {
+      ctx.beginPath();
+      ctx.moveTo(tx, 11);
+      ctx.lineTo(tx + 4, 20);
+      ctx.lineTo(tx + 8, 11);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Angular ear/sensor fin on back of head
+    ctx.fillStyle = '#253663';
+    ctx.beginPath();
+    ctx.moveTo(14, -36);
+    ctx.lineTo(42, -52);
+    ctx.lineTo(32, -18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Armor panel seam lines + glowing cyan cheek vent
+    ctx.strokeStyle = 'rgba(103, 232, 249, 0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-46, -12);
+    ctx.lineTo(-12, -12);
+    ctx.lineTo(8, 2);
+    ctx.stroke();
+
+    // Iconic Glowing Crimson-Magenta Cyber Visor Eye + Laser Glint Flare!
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const eyeGlow = ctx.createRadialGradient(-22, -20, 2, -22, -20, 26);
+    eyeGlow.addColorStop(0, 'rgba(255, 228, 230, 0.95)');
+    eyeGlow.addColorStop(0.35, 'rgba(244, 63, 94, 0.78)');
+    eyeGlow.addColorStop(1, 'rgba(244, 63, 94, 0)');
+    ctx.fillStyle = eyeGlow;
+    ctx.beginPath();
+    ctx.arc(-22, -20, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp horizontal neon visor glint streak
+    const streak = ctx.createLinearGradient(-56, -20, 10, -20);
+    streak.addColorStop(0, 'rgba(244, 63, 94, 0)');
+    streak.addColorStop(0.5, 'rgba(255, 241, 242, 0.85)');
+    streak.addColorStop(1, 'rgba(244, 63, 94, 0)');
+    ctx.strokeStyle = streak;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-54, -20);
+    ctx.lineTo(8, -20);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = '#ffe4e6';
+    ctx.beginPath();
+    ctx.moveTo(-34, -22);
+    ctx.lineTo(-12, -26);
+    ctx.lineTo(-14, -15);
+    ctx.lineTo(-32, -16);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  _drawCyberKong(ctx, time, roarPhase) {
+    const sway = Math.sin(time * 1.4) * 0.04;
+    const pound = Math.sin(time * 6.5) * 6 * roarPhase;
+
+    ctx.save();
+    ctx.rotate(sway);
+
+    // Massive hulking gorilla silhouette (furred broad shoulders + muscular trapezius)
+    const furGrad = ctx.createLinearGradient(0, -198, 0, 110);
+    furGrad.addColorStop(0, '#27365e');
+    furGrad.addColorStop(0.42, '#162040');
+    furGrad.addColorStop(1, '#0b1024');
+    ctx.fillStyle = furGrad;
+    ctx.strokeStyle = 'rgba(147, 197, 253, 0.28)';
+    ctx.lineWidth = 1.6;
+
+    // Rugged furred shoulders + towering trapezius
+    ctx.beginPath();
+    ctx.moveTo(-108, 120);
+    ctx.lineTo(-114, -18);
+    ctx.lineTo(-98, -68);
+    ctx.lineTo(-76, -86);
+    ctx.lineTo(-64, -108);
+    ctx.lineTo(-36, -124);
+    ctx.lineTo(36, -124);
+    ctx.lineTo(64, -108);
+    ctx.lineTo(76, -86);
+    ctx.lineTo(98, -68);
+    ctx.lineTo(114, -18);
+    ctx.lineTo(108, 120);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sculpted pectoral armor/chest contour lines
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-58, -56);
+    ctx.quadraticCurveTo(-24, -34, 0, -48);
+    ctx.quadraticCurveTo(24, -34, 58, -56);
+    ctx.stroke();
+
+    // Giant clenched gorilla fists gripping neighboring skyline ledges!
+    for (const side of [-1, 1]) {
+      ctx.save();
+      ctx.translate(side * 96, -30 + (side === -1 ? pound : -pound));
+      ctx.fillStyle = '#1b274b';
+      ctx.strokeStyle = 'rgba(147, 197, 253, 0.3)';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, -24, -22, 48, 40, 11);
+      ctx.fill();
+      ctx.stroke();
+      // Knuckle ridges
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+      ctx.lineWidth = 1.4;
+      for (let kx = -11; kx <= 11; kx += 11) {
+        ctx.beginPath();
+        ctx.moveTo(kx, -18);
+        ctx.lineTo(kx, 4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Sculpted Gorilla Ears on sides of head
+    ctx.fillStyle = '#192445';
+    ctx.strokeStyle = 'rgba(147, 197, 253, 0.28)';
+    ctx.lineWidth = 1.5;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(side * 46, -150, 9, 13, side * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Fierce Angular King Kong Skull (sagittal crest, flared cheekbones, heavy jaw!)
+    ctx.fillStyle = furGrad;
+    ctx.beginPath();
+    ctx.moveTo(-44, -124);
+    ctx.lineTo(-48, -146);
+    ctx.lineTo(-42, -168);
+    ctx.lineTo(-26, -186);
+    ctx.lineTo(-10, -196); // iconic gorilla crown crest
+    ctx.lineTo(0, -202);
+    ctx.lineTo(10, -196);
+    ctx.lineTo(26, -186);
+    ctx.lineTo(42, -168);
+    ctx.lineTo(48, -146);
+    ctx.lineTo(44, -124);
+    ctx.lineTo(34, -92);
+    ctx.lineTo(16, -80);
+    ctx.lineTo(-16, -80);
+    ctx.lineTo(-34, -92);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sculpted inner gorilla face mask (brow, snout bridge, flared nostrils)
+    ctx.fillStyle = '#111933';
+    ctx.beginPath();
+    ctx.moveTo(-36, -154);
+    ctx.quadraticCurveTo(0, -166, 36, -154);
+    ctx.lineTo(32, -110);
+    ctx.quadraticCurveTo(0, -88, -32, -110);
+    ctx.closePath();
+    ctx.fill();
+
+    // Heavy furrowed brow ridge overhanging eyes
+    ctx.fillStyle = '#253560';
+    ctx.beginPath();
+    ctx.moveTo(-39, -158);
+    ctx.lineTo(-8, -152);
+    ctx.lineTo(0, -147);
+    ctx.lineTo(8, -152);
+    ctx.lineTo(39, -158);
+    ctx.lineTo(36, -167);
+    ctx.quadraticCurveTo(0, -163, -36, -167);
+    ctx.closePath();
+    ctx.fill();
+
+    // Fierce Glowing Golden-Amber Eyes!
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const ex of [-16, 16]) {
+      const eg = ctx.createRadialGradient(ex, -146, 1, ex, -146, 17);
+      eg.addColorStop(0, 'rgba(254, 249, 195, 0.96)');
+      eg.addColorStop(0.4, 'rgba(251, 191, 36, 0.76)');
+      eg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.arc(ex, -146, 17, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.moveTo(-25, -150);
+    ctx.lineTo(-8, -146);
+    ctx.lineTo(-12, -141);
+    ctx.lineTo(-24, -143);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(25, -150);
+    ctx.lineTo(8, -146);
+    ctx.lineTo(12, -141);
+    ctx.lineTo(24, -143);
+    ctx.closePath();
+    ctx.fill();
+
+    // Wide flared gorilla nostrils
+    ctx.fillStyle = '#070b16';
+    ctx.beginPath();
+    ctx.ellipse(-7, -131, 4.5, 2.8, 0.35, 0, Math.PI * 2);
+    ctx.ellipse(7, -131, 4.5, 2.8, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Roaring open gorilla jaws with upper & lower fangs!
+    const mouthH = 9 + roarPhase * 18;
+    ctx.fillStyle = '#070b16';
+    roundRect(ctx, -23, -121, 46, mouthH, 8);
+    ctx.fill();
+    if (roarPhase > 0.15) {
+      ctx.fillStyle = 'rgba(244, 63, 94, 0.52)';
+      roundRect(ctx, -16, -116, 32, Math.max(4, mouthH - 9), 5);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#f8fafc';
+    // Upper canines & teeth
+    ctx.beginPath();
+    ctx.moveTo(-18, -121);
+    ctx.lineTo(-14, -111);
+    ctx.lineTo(-9, -121);
+    ctx.moveTo(9, -121);
+    ctx.lineTo(14, -111);
+    ctx.lineTo(18, -121);
+    ctx.fill();
+    // Lower canines when roaring wide
+    if (roarPhase > 0.25) {
+      const botY = -121 + mouthH;
+      ctx.beginPath();
+      ctx.moveTo(-15, botY);
+      ctx.lineTo(-11, botY - 8);
+      ctx.lineTo(-7, botY);
+      ctx.moveTo(7, botY);
+      ctx.lineTo(11, botY - 8);
+      ctx.lineTo(15, botY);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _drawNeonHydra(ctx, time, roarPhase) {
+    // Sweeping scalloped Kaiju dragon wing silhouettes fanning wide behind the skyline!
+    ctx.save();
+    const wingBeat = Math.sin(time * 2.2) * 11;
+    for (const side of [-1, 1]) {
+      const wg = ctx.createLinearGradient(0, -165, side * 155, 10);
+      wg.addColorStop(0, 'rgba(30, 42, 82, 0.9)');
+      wg.addColorStop(1, 'rgba(12, 18, 42, 0.85)');
+      ctx.fillStyle = wg;
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.42)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(side * 16, -24);
+      ctx.quadraticCurveTo(side * 76, -128 + wingBeat * 0.6, side * 138, -158 + wingBeat);
+      ctx.quadraticCurveTo(side * 144, -108 + wingBeat * 0.5, side * 154, -76 + wingBeat * 0.4);
+      ctx.quadraticCurveTo(side * 124, -78, side * 118, -50);
+      ctx.quadraticCurveTo(side * 96, -54, side * 92, -16);
+      ctx.lineTo(side * 24, 80);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle glowing wing bone ribs
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(side * 18, -22);
+      ctx.lineTo(side * 150, -76 + wingBeat * 0.4);
+      ctx.moveTo(side * 18, -22);
+      ctx.lineTo(side * 116, -50);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Three organically curved S-shaped serpentine Kaiju dragon necks & fierce horned heads!
+    const heads = [
+      { cx: -72, cy: -146, cp1x: -36, cp2x: -96, scale: 0.82, tilt: -0.2 + Math.sin(time * 2.4 + 1.2) * 0.1, dir: -1 },
+      { cx: 72, cy: -144, cp1x: 36, cp2x: 96, scale: 0.82, tilt: 0.2 + Math.sin(time * 2.2 + 2.5) * 0.1, dir: 1 },
+      { cx: 0, cy: -196, cp1x: -22, cp2x: 24, scale: 0.98, tilt: Math.sin(time * 1.8) * 0.08, dir: -1 },
+    ];
+
+    for (let i = 0; i < heads.length; i++) {
+      const hd = heads[i];
+      const swayX = Math.sin(time * 2.0 + i * 1.8) * 10;
+      const hx = hd.cx + swayX;
+      const hy = hd.cy + Math.cos(time * 2.1 + i) * 5;
+
+      // Muscular S-curved scaled neck
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#172346';
+      ctx.lineWidth = 22 * hd.scale;
+      ctx.beginPath();
+      ctx.moveTo(hd.cx * 0.22, 110);
+      ctx.bezierCurveTo(hd.cp1x, -12, hd.cp2x + swayX * 0.5, -94, hx, hy + 10);
+      ctx.stroke();
+
+      // Golden dorsal scale crest running along neck curve
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.36)';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Fierce Sculpted Dragon Head (tapered snout + hinged lower jaw + swept curved horns!)
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(hd.tilt);
+      ctx.scale(hd.scale * (hd.dir < 0 ? 1 : -1), hd.scale);
+
+      // Curved sweeping Ghidorah crown horns
+      ctx.fillStyle = '#233466';
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(4, -12);
+      ctx.quadraticCurveTo(26, -24, 42, -46);
+      ctx.quadraticCurveTo(28, -16, 16, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-4, -14);
+      ctx.quadraticCurveTo(10, -32, 24, -48);
+      ctx.quadraticCurveTo(14, -22, 6, -10);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Articulated lower roaring dragon jaw
+      const jawDrop = roarPhase * 12;
+      ctx.save();
+      ctx.translate(6, 5);
+      ctx.rotate(-jawDrop * 0.032);
+      ctx.fillStyle = '#182447';
+      ctx.beginPath();
+      ctx.moveTo(-42, 2);
+      ctx.lineTo(-34, 10);
+      ctx.lineTo(10, 12);
+      ctx.lineTo(12, 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Tapered fierce upper dragon skull & snout
+      const headGrad = ctx.createLinearGradient(-46, -18, 22, 10);
+      headGrad.addColorStop(0, '#324882');
+      headGrad.addColorStop(1, '#182447');
+      ctx.fillStyle = headGrad;
+      ctx.beginPath();
+      ctx.moveTo(-48, 4); // sharp snout tip
+      ctx.lineTo(-42, -7);
+      ctx.lineTo(-16, -14); // brow peak
+      ctx.lineTo(14, -18);
+      ctx.lineTo(24, -2);
+      ctx.lineTo(12, 8);
+      ctx.lineTo(-44, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Sharp white dragon fangs along snout
+      ctx.fillStyle = '#fef9c3';
+      for (let tx = -38; tx <= -14; tx += 10) {
+        ctx.beginPath();
+        ctx.moveTo(tx, 6);
+        ctx.lineTo(tx + 3, 13);
+        ctx.lineTo(tx + 6, 6);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Glowing electric-gold dragon eye
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const eg = ctx.createRadialGradient(-12, -6, 1, -12, -6, 16);
+      eg.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+      eg.addColorStop(0.4, 'rgba(250, 204, 21, 0.85)');
+      eg.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.arc(-12, -6, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.moveTo(-21, -7);
+      ctx.lineTo(-6, -10);
+      ctx.lineTo(-8, -2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Crackling electric-gold gravity lightning arcing between the 3 dragon heads during roar!
+    if (roarPhase > 0.3) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const tick = Math.floor(time * 14);
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.78)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-64, -162);
+      ctx.lineTo(-32, -182 + Math.sin(tick * 3.1) * 11);
+      ctx.lineTo(0, -206);
+      ctx.lineTo(32, -180 + Math.cos(tick * 2.7) * 11);
+      ctx.lineTo(64, -160);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _drawColossalKraken(ctx, time, roarPhase) {
+    // 4 Giant undulating neon-ringed tentacles curling up behind the skyline!
+    const tentacles = [
+      { bx: -76, tipX: -124, tipY: -168, phase: 0.0, w: 22 },
+      { bx: -42, tipX: -88, tipY: -136, phase: 1.4, w: 18 },
+      { bx: 42, tipX: 90, tipY: -140, phase: 2.6, w: 18 },
+      { bx: 76, tipX: 126, tipY: -172, phase: 4.0, w: 22 },
+    ];
+    for (const tn of tentacles) {
+      const wave1 = Math.sin(time * 2.3 + tn.phase) * 16;
+      const wave2 = Math.cos(time * 2.8 + tn.phase) * 14;
+      ctx.save();
+      ctx.strokeStyle = '#182246';
+      ctx.lineWidth = tn.w;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(tn.bx, 48);
+      ctx.bezierCurveTo(tn.bx + wave1, -30, tn.tipX - wave2, -96, tn.tipX + wave1 * 0.7, tn.tipY);
+      ctx.stroke();
+
+      // Luminous cyan edge highlight along tentacle curve
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.34)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Bioluminescent neon cyan/violet suction dots along tentacle
+      ctx.fillStyle = 'rgba(103, 232, 249, 0.65)';
+      for (let t = 0.28; t <= 0.85; t += 0.2) {
+        const px = tn.bx * (1 - t) + (tn.tipX + wave1 * 0.5) * t;
+        const py = 48 * (1 - t) + tn.tipY * t;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Towering Domed Abyssal Kraken Mantle Head
+    const domeGrad = ctx.createLinearGradient(0, -210, 0, 20);
+    domeGrad.addColorStop(0, '#2a225c');
+    domeGrad.addColorStop(0.55, '#171c42');
+    domeGrad.addColorStop(1, '#0c1129');
+    ctx.fillStyle = domeGrad;
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.36)';
+    ctx.lineWidth = 1.8;
+
+    ctx.beginPath();
+    ctx.moveTo(-54, 48);
+    ctx.quadraticCurveTo(-68, -48, -56, -124);
+    ctx.quadraticCurveTo(-52, -206, 0, -212);
+    ctx.quadraticCurveTo(52, -206, 56, -124);
+    ctx.quadraticCurveTo(68, -48, 54, 48);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing bioluminescent crown chevron stripes
+    ctx.strokeStyle = `rgba(34, 211, 238, ${(0.35 + roarPhase * 0.45).toFixed(2)})`;
+    ctx.lineWidth = 2.4;
+    for (let cy = -182; cy <= -146; cy += 18) {
+      ctx.beginPath();
+      ctx.moveTo(-26, cy + 8);
+      ctx.lineTo(0, cy);
+      ctx.lineTo(26, cy + 8);
+      ctx.stroke();
+    }
+
+    // Twin Huge Hypnotic Glowing Cyan-Magenta Kraken Eyes!
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const ex of [-24, 24]) {
+      const eg = ctx.createRadialGradient(ex, -104, 2, ex, -104, 26);
+      eg.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      eg.addColorStop(0.4, 'rgba(236, 72, 153, 0.78)');
+      eg.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.fillStyle = eg;
+      ctx.beginPath();
+      ctx.arc(ex, -104, 26, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = '#fbcfe8';
+    ctx.beginPath();
+    ctx.ellipse(-24, -104, 12, 7, 0.25, 0, Math.PI * 2);
+    ctx.ellipse(24, -104, 12, 7, -0.25, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   _drawRooftop(ctx, roof, worldHeight, time) {
