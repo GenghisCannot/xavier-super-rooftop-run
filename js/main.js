@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=19';
+import { soundEngine } from './audio.js?v=20';
 import {
   WORLD_HEIGHT,
   Player,

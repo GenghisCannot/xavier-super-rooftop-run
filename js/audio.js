@@ -147,7 +147,7 @@ class SoundEngine {
         if (!cfg || !cfg.file) continue;
         if (!cfg.enabled && !availableFiles.has(cfg.file)) continue;
 
-        const url = `${VOICE_BASE_PATH}${cfg.file}?v=18`;
+        const url = `${VOICE_BASE_PATH}${cfg.file}?v=20`;
         loadTasks.push(
           fetch(url)
             .then((r) => (r.ok ? r.arrayBuffer() : null))
