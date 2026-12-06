@@ -32,7 +32,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/style.css?v=18" />
+  <link rel="stylesheet" href="css/style.css?v=23" />
 </head>
 <body>
   <main id="gameRoot" class="game-root">
@@ -49,7 +49,7 @@
           aria-label="Choose Character"
           title="Character Select"
         >
-          <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
             <path
               d="M4 15L16 5l12 10v12a2 2 0 0 1-2 2h-6v-8h-8v8H6a2 2 0 0 1-2-2V15z"
               fill="#f8fafc"
@@ -68,7 +68,7 @@
           title="Sound On/Off"
         >
           <!-- Sound ON icon -->
-          <svg id="iconSoundOn" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+          <svg id="iconSoundOn" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
             <path
               d="M5 12h6l8-6v20l-8-6H5z"
               fill="#f8fafc"
@@ -79,13 +79,13 @@
             <path
               d="M23 11a7 7 0 0 1 0 10M26 7a12 12 0 0 1 0 18"
               fill="none"
-              stroke="#f59e0b"
+              stroke="#7dd3fc"
               stroke-width="2.6"
               stroke-linecap="round"
             />
           </svg>
           <!-- Sound OFF icon -->
-          <svg id="iconSoundOff" class="hidden" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+          <svg id="iconSoundOff" class="hidden" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
             <path
               d="M5 12h6l8-6v20l-8-6H5z"
               fill="#94a3b8"
@@ -95,7 +95,7 @@
             />
             <path
               d="M22 12l7 8M29 12l-7 8"
-              stroke="#ef4444"
+              stroke="#fb7185"
               stroke-width="3"
               stroke-linecap="round"
             />
@@ -115,16 +115,18 @@
       <!-- Birthday Party Meter (Visual, Zero-Reading) -->
       <div id="partyMeterWrap" class="party-meter-wrap" role="progressbar" aria-label="Birthday Party Meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div class="party-cake-badge" aria-hidden="true">
-          <svg viewBox="0 0 40 40" width="28" height="28">
+          <svg viewBox="0 0 40 40" width="26" height="26">
             <rect x="18" y="6" width="4" height="10" rx="1.5" fill="#38bdf8" stroke="#090d16" stroke-width="1.8"/>
-            <path d="M20 1 C23 4 23 7 20 8 C17 7 17 4 20 1 Z" fill="#fbbf24" stroke="#ea580c" stroke-width="1.2"/>
-            <rect x="7" y="16" width="26" height="18" rx="4" fill="#e11d48" stroke="#090d16" stroke-width="2"/>
+            <path d="M20 1 C23 4 23 7 20 8 C17 7 17 4 20 1 Z" fill="#fef08a" stroke="#f59e0b" stroke-width="1.2"/>
+            <rect x="7" y="16" width="26" height="18" rx="4" fill="#f43f5e" stroke="#090d16" stroke-width="2"/>
             <path d="M7 20 Q11 25 15 20 Q19 25 23 20 Q27 25 33 20 L33 17 Q33 15 30 15 L10 15 Q7 15 7 17 Z" fill="#fde047" stroke="#090d16" stroke-width="1.8"/>
             <text x="20" y="31" text-anchor="middle" font-family="Barlow Condensed, sans-serif" font-weight="800" font-size="12" fill="#ffffff">4</text>
           </svg>
         </div>
         <div class="party-bar-track">
-          <div id="partyBarFill" class="party-bar-fill"></div>
+          <div id="partyBarFill" class="party-bar-fill">
+            <span class="party-bar-spark" aria-hidden="true"></span>
+          </div>
           <div class="party-bar-shine"></div>
         </div>
         <div id="partyBlastPill" class="party-blast-pill hidden">BIRTHDAY BLAST!</div>
@@ -141,9 +143,34 @@
       <!-- Hearts, Hero Status & Score -->
       <div class="hud-right">
         <div id="heartsPill" class="hearts-pill" aria-label="Hearts remaining" data-hearts="3">
-          <span class="heart-icon" aria-hidden="true">❤️</span>
-          <span class="heart-icon" aria-hidden="true">❤️</span>
-          <span class="heart-icon" aria-hidden="true">❤️</span>
+          <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+            <defs>
+              <radialGradient id="glossyHeartGrad" cx="34%" cy="28%" r="72%">
+                <stop offset="0%" stop-color="#ff8fa3" />
+                <stop offset="35%" stop-color="#f43f5e" />
+                <stop offset="80%" stop-color="#dc2626" />
+                <stop offset="100%" stop-color="#881337" />
+              </radialGradient>
+            </defs>
+          </svg>
+          <span class="heart-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 26" width="22" height="20">
+              <path d="M14 23.6C12.8 22.6 2.2 15.2 2.2 8.4 2.2 4.6 5.2 1.8 8.9 1.8c2.2 0 4.1 1.1 5.1 2.8 1-1.7 2.9-2.8 5.1-2.8 3.7 0 6.7 2.8 6.7 6.6 0 6.8-10.6 14.2-11.8 15.2z" fill="url(#glossyHeartGrad)" stroke="#1e0610" stroke-width="1.8" stroke-linejoin="round"/>
+              <ellipse cx="8.6" cy="7.2" rx="2.7" ry="1.5" transform="rotate(-28 8.6 7.2)" fill="rgba(255,255,255,0.68)"/>
+            </svg>
+          </span>
+          <span class="heart-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 26" width="22" height="20">
+              <path d="M14 23.6C12.8 22.6 2.2 15.2 2.2 8.4 2.2 4.6 5.2 1.8 8.9 1.8c2.2 0 4.1 1.1 5.1 2.8 1-1.7 2.9-2.8 5.1-2.8 3.7 0 6.7 2.8 6.7 6.6 0 6.8-10.6 14.2-11.8 15.2z" fill="url(#glossyHeartGrad)" stroke="#1e0610" stroke-width="1.8" stroke-linejoin="round"/>
+              <ellipse cx="8.6" cy="7.2" rx="2.7" ry="1.5" transform="rotate(-28 8.6 7.2)" fill="rgba(255,255,255,0.68)"/>
+            </svg>
+          </span>
+          <span class="heart-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 26" width="22" height="20">
+              <path d="M14 23.6C12.8 22.6 2.2 15.2 2.2 8.4 2.2 4.6 5.2 1.8 8.9 1.8c2.2 0 4.1 1.1 5.1 2.8 1-1.7 2.9-2.8 5.1-2.8 3.7 0 6.7 2.8 6.7 6.6 0 6.8-10.6 14.2-11.8 15.2z" fill="url(#glossyHeartGrad)" stroke="#1e0610" stroke-width="1.8" stroke-linejoin="round"/>
+              <ellipse cx="8.6" cy="7.2" rx="2.7" ry="1.5" transform="rotate(-28 8.6 7.2)" fill="rgba(255,255,255,0.68)"/>
+            </svg>
+          </span>
         </div>
         <div id="heroStatusBadge" class="hero-status-badge" aria-label="Hero status">
           <canvas id="heroStatusCanvas" width="44" height="44"></canvas>
@@ -152,7 +179,7 @@
           <svg class="score-star" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
             <path
               d="M16 2l4.3 8.8 9.7 1.4-7 6.8 1.7 9.6L16 24l-8.7 4.6L9 19l-7-6.8 9.7-1.4z"
-              fill="#fbbf24"
+              fill="#facc15"
               stroke="#090d16"
               stroke-width="2"
               stroke-linejoin="round"
@@ -427,6 +454,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/main.js?v=22"></script>
+  <script type="module" src="js/main.js?v=23"></script>
 </body>
 </html>

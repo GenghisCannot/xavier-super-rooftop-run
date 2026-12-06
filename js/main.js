@@ -28,7 +28,7 @@ import {
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=19';
+} from './renderer.js?v=23';
 import {
   loadLeaderboard,
   recordHighScore,

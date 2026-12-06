@@ -4971,17 +4971,54 @@ export function drawBadgeCanvas(canvas, type, time = 0) {
   } else if (type === 'ghost') {
     drawGhostSpiderIcon(ctx, w * 0.5, h * 0.5, r);
   } else {
-    // Child badge (hero color + sharp initial)
-    ctx.fillStyle = type === 'xavier' ? '#10b981' : type === 'kaia' ? '#e11d48' : '#2563eb';
+    // Sleek neon arcade initial inside circular frosted-glass hero ring!
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const initial = type === 'xavier' ? 'X' : type === 'kaia' ? 'K' : 'I';
+
+    // Soft inner radial neon glow
+    const glowGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, w * 0.44);
+    if (type === 'kaia') {
+      glowGrad.addColorStop(0, 'rgba(244, 114, 182, 0.42)');
+      glowGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.16)');
+      glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else if (type === 'xavier') {
+      glowGrad.addColorStop(0, 'rgba(52, 211, 153, 0.42)');
+      glowGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.16)');
+      glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    } else {
+      glowGrad.addColorStop(0, 'rgba(96, 165, 250, 0.42)');
+      glowGrad.addColorStop(0.6, 'rgba(56, 189, 248, 0.16)');
+      glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    }
+    ctx.fillStyle = glowGrad;
     ctx.beginPath();
-    ctx.arc(w * 0.5, h * 0.5, r * 1.15, 0, Math.PI * 2);
+    ctx.arc(cx, cy, w * 0.44, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'italic 900 22px "Barlow Condensed", Impact, sans-serif';
+
+    // Crisp neon-gradient arcade initial
+    ctx.font = '900 25px "Barlow Condensed", Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const initial = type === 'xavier' ? 'X' : type === 'kaia' ? 'K' : 'I';
-    ctx.fillText(initial, w * 0.5, h * 0.52);
+    const textGrad = ctx.createLinearGradient(0, cy - 13, 0, cy + 13);
+    if (type === 'kaia') {
+      textGrad.addColorStop(0, '#fbcfe8');
+      textGrad.addColorStop(0.5, '#f472b6');
+      textGrad.addColorStop(1, '#ec4899');
+    } else if (type === 'xavier') {
+      textGrad.addColorStop(0, '#d1fae5');
+      textGrad.addColorStop(0.5, '#34d399');
+      textGrad.addColorStop(1, '#10b981');
+    } else {
+      textGrad.addColorStop(0, '#dbeafe');
+      textGrad.addColorStop(0.5, '#60a5fa');
+      textGrad.addColorStop(1, '#3b82f6');
+    }
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = 'rgba(5, 8, 18, 0.88)';
+    ctx.strokeText(initial, cx, cy + 1.2);
+    ctx.fillStyle = textGrad;
+    ctx.fillText(initial, cx, cy + 1.2);
   }
 }
 
