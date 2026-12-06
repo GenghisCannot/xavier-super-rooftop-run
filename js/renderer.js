@@ -321,11 +321,12 @@ export class GameRenderer {
     this._drawParallaxSkyline(ctx, worldWidth, worldHeight, scrollDistance, time, partyActive);
     this._drawBirthdayBlimp(ctx, worldWidth, worldHeight, time, isXavierBirthday);
 
-    // 3. Industrial Metallic Rooftops (with hanging inter-building cables)
+    // 3. Industrial Metallic Rooftops + Inter-Building Hanging Cables
     for (const roof of rooftops) {
       if (roof.x + roof.w < -120 || roof.x > worldWidth + 120) continue;
       this._drawRooftop(ctx, roof, worldHeight, time);
     }
+    this._drawRooftopCables(ctx, rooftops, worldWidth, time);
 
     // 4. Rooftop Sports Goals & Level Finish Gate (back layer behind player)
     for (const goal of goals) {
@@ -1189,60 +1190,231 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Main dark architectural building facade
+    // Main industrial midnight-steel building facade
     ctx.save();
-    ctx.fillStyle = p.wall;
+    const wallGrad = ctx.createLinearGradient(roof.x, roof.y, roof.x, worldHeight + 40);
+    wallGrad.addColorStop(0, '#14203d');
+    wallGrad.addColorStop(0.45, '#0d162d');
+    wallGrad.addColorStop(1, '#070c1b');
+    ctx.fillStyle = wallGrad;
     ctx.fillRect(roof.x, roof.y, roof.w, buildingHeight);
 
-    // Architectural side shadow depth strip
-    ctx.fillStyle = p.shade;
-    ctx.fillRect(roof.x + roof.w - 24, roof.y, 24, buildingHeight);
+    // Subtle palette tint wash to preserve building variety
+    ctx.globalAlpha = 0.24;
+    ctx.fillStyle = p.wall;
+    ctx.fillRect(roof.x, roof.y, roof.w, buildingHeight);
+    ctx.globalAlpha = 1;
 
-    // Subtle vertical glass/concrete mullion ribs
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+    // Deep architectural side shadow depth strip + recessed steel frame edges
+    ctx.fillStyle = 'rgba(4, 7, 16, 0.56)';
+    ctx.fillRect(roof.x + roof.w - 22, roof.y, 22, buildingHeight);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.fillRect(roof.x + 2, roof.y + 18, 2.5, buildingHeight);
+
+    // Subtle vertical steel mullion ribs between window columns
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.06)';
     for (let rx = roof.x + 18; rx < roof.x + roof.w - 26; rx += 52) {
-      ctx.fillRect(rx, roof.y + 18, 4, buildingHeight);
+      ctx.fillRect(rx, roof.y + 18, 3, buildingHeight);
     }
 
-    // Illuminated nocturnal skyscraper windows
+    // Warm Glowing Architectural Building Windows with Realistic Brightness Variation
     const padX = 28;
     const stepX = 52;
     const stepY = 46;
-    for (let wy = roof.y + 40; wy < worldHeight + 20; wy += stepY) {
+    const winW = 26;
+    const winH = 27;
+    let row = 0;
+    for (let wy = roof.y + 42; wy < worldHeight + 20; wy += stepY) {
       let col = 0;
-      for (let wx = roof.x + padX; wx < roof.x + roof.w - 46; wx += stepX) {
-        const lit = (col * 3 + Math.floor(wy / stepY) * 2 + roof.decorSeed) % 5 < 3;
-        ctx.fillStyle = lit ? p.windowLit : p.windowDark;
-        roundRect(ctx, wx, wy, 26, 26, 3);
+      for (let wx = roof.x + padX; wx < roof.x + roof.w - 44; wx += stepX) {
+        const hash = Math.abs(col * 7 + row * 13 + roof.decorSeed * 5) % 11;
+        const winState = hash < 4 ? 'off' : hash < 7 ? 'dim' : 'bright';
+
+        // Recessed dark architectural window well
+        ctx.fillStyle = '#060a16';
+        roundRect(ctx, wx - 2, wy - 2, winW + 4, winH + 4, 3);
         ctx.fill();
-        if (lit) {
-          // Subtle inner window reflection bar
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-          ctx.fillRect(wx + 2, wy + 2, 22, 5);
+
+        if (winState === 'bright') {
+          // Soft warm amber light spill directly around bright window (zero shadowBlur!)
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.14)';
+          roundRect(ctx, wx - 5, wy - 4, winW + 10, winH + 8, 5);
+          ctx.fill();
+
+          // Warm glowing amber-to-gold gradient glass
+          const wg = ctx.createLinearGradient(wx, wy, wx, wy + winH);
+          wg.addColorStop(0, '#fef9c3');
+          wg.addColorStop(0.42, '#fde047');
+          wg.addColorStop(1, '#d97706');
+          ctx.fillStyle = wg;
+          roundRect(ctx, wx, wy, winW, winH, 2.5);
+          ctx.fill();
+
+          // Subtle top-left glass reflection glint
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+          ctx.fillRect(wx + 2, wy + 2, winW - 4, 4.5);
+        } else if (winState === 'dim') {
+          // Warm low-intensity dim interior room glow
+          const dg = ctx.createLinearGradient(wx, wy, wx, wy + winH);
+          dg.addColorStop(0, '#926728');
+          dg.addColorStop(0.55, '#593e1b');
+          dg.addColorStop(1, '#2d2114');
+          ctx.fillStyle = dg;
+          roundRect(ctx, wx, wy, winW, winH, 2.5);
+          ctx.fill();
+        } else {
+          // Unlit midnight reflective glass
+          const og = ctx.createLinearGradient(wx, wy, wx, wy + winH);
+          og.addColorStop(0, '#13203d');
+          og.addColorStop(1, '#091022');
+          ctx.fillStyle = og;
+          roundRect(ctx, wx, wy, winW, winH, 2.5);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.08)';
+          ctx.fillRect(wx + 2, wy + 2, winW - 4, 3);
         }
-        ctx.lineWidth = 1.8;
-        ctx.strokeStyle = 'rgba(6, 9, 18, 0.72)';
+
+        // Crisp dark steel window casing & subtle bottom sill
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#050812';
+        roundRect(ctx, wx, wy, winW, winH, 2.5);
         ctx.stroke();
+        ctx.fillStyle = 'rgba(100, 116, 139, 0.25)';
+        ctx.fillRect(wx - 2, wy + winH + 1, winW + 4, 2);
         col++;
       }
+      row++;
     }
 
-    // Crisp architectural silhouette outline
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = '#060912';
+    // Crisp outer silhouette outline
+    ctx.lineWidth = 2.8;
+    ctx.strokeStyle = '#050812';
     ctx.strokeRect(roof.x, roof.y, roof.w, buildingHeight);
 
-    // Unmistakable High-Contrast Steel Concrete Rooftop Ledge
-    ctx.fillStyle = p.ledge;
-    roundRect(ctx, roof.x - 5, roof.y - 3, roof.w + 10, 18, 4);
-    ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = '#060912';
+    // =========================================================================
+    // Under-Ledge Industrial Pipes, Conduits & Draped Utility Cables
+    // =========================================================================
+    // Horizontal steel conduit pipe hugging beneath rooftop deck
+    const pipeY = roof.y + 20;
+    const pipeGrad = ctx.createLinearGradient(0, pipeY - 3, 0, pipeY + 5);
+    pipeGrad.addColorStop(0, '#64748b');
+    pipeGrad.addColorStop(0.4, '#334155');
+    pipeGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = pipeGrad;
+    ctx.fillRect(roof.x + 2, pipeY - 2, roof.w - 4, 6);
+    ctx.strokeStyle = '#050812';
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(roof.x + 2, pipeY - 2, roof.w - 4, 6);
+
+    // Vertical industrial conduit pipe dropping down the left side with 90° elbow
+    const vPipeX = roof.x + 16;
+    const vPipeGrad = ctx.createLinearGradient(vPipeX, 0, vPipeX + 9, 0);
+    vPipeGrad.addColorStop(0, '#1e293b');
+    vPipeGrad.addColorStop(0.38, '#64748b');
+    vPipeGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = vPipeGrad;
+    ctx.fillRect(vPipeX, pipeY, 8, Math.min(buildingHeight - 22, 165));
+    ctx.strokeRect(vPipeX, pipeY, 8, Math.min(buildingHeight - 22, 165));
+
+    // Pipe mounting collars / brackets along horizontal & vertical conduits
+    ctx.fillStyle = '#0b1120';
+    for (let bx = roof.x + 48; bx < roof.x + roof.w - 28; bx += 76) {
+      ctx.fillRect(bx, pipeY - 3.5, 5, 9);
+    }
+    ctx.fillRect(vPipeX - 1.5, pipeY + 34, 11, 4.5);
+    ctx.fillRect(vPipeX - 1.5, pipeY + 86, 11, 4.5);
+
+    // Subtle draped cables hanging underneath the steel ledge
+    ctx.save();
+    ctx.lineCap = 'round';
+    const cableSpan = Math.min(180, roof.w * 0.45);
+    const cStartX = roof.x + 12;
+    const cEndX = Math.min(roof.x + roof.w - 14, cStartX + cableSpan);
+    ctx.strokeStyle = '#050812';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(cStartX, roof.y + 18);
+    ctx.quadraticCurveTo((cStartX + cEndX) * 0.5, roof.y + 42, cEndX, roof.y + 18);
     ctx.stroke();
 
-    // Signature colored architectural under-trim strip (makes gaps pop clearly!)
-    ctx.fillStyle = p.trim || '#f59e0b';
-    ctx.fillRect(roof.x - 2, roof.y + 12, roof.w + 4, 4);
+    // Accent copper/crimson insulated power loop near right side of ledge
+    if (roof.w > 190) {
+      const rEnd = roof.x + roof.w - 14;
+      const rStart = Math.max(roof.x + 80, rEnd - 115);
+      ctx.strokeStyle = 'rgba(225, 29, 72, 0.72)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(rStart, roof.y + 18);
+      ctx.quadraticCurveTo((rStart + rEnd) * 0.5, roof.y + 39, rEnd, roof.y + 18);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // =========================================================================
+    // Industrial Metallic Grate Deck Running Surface (Preserves Exact roof.y!)
+    // =========================================================================
+    const deckX = roof.x - 5;
+    const deckY = roof.y - 3;
+    const deckW = roof.w + 10;
+    const deckH = 20;
+
+    // Beveled metallic steel frame gradient
+    const deckGrad = ctx.createLinearGradient(0, deckY, 0, deckY + deckH);
+    deckGrad.addColorStop(0, '#64748b');
+    deckGrad.addColorStop(0.22, '#334155');
+    deckGrad.addColorStop(0.75, '#1e293b');
+    deckGrad.addColorStop(1, '#0b1120');
+    ctx.fillStyle = deckGrad;
+    roundRect(ctx, deckX, deckY, deckW, deckH, 3.5);
+    ctx.fill();
+
+    // Recessed industrial metal mesh grate panels inset along the top running surface
+    const bayW = 92;
+    const bayGap = 10;
+    const bayStep = bayW + bayGap;
+    for (let gx = roof.x + 8; gx < roof.x + roof.w - 28; gx += bayStep) {
+      const bw = Math.min(bayW, roof.x + roof.w - 8 - gx);
+      if (bw < 22) break;
+      const gy = roof.y + 1;
+      const gh = 11.5;
+
+      // Dark recessed grate cavity
+      ctx.fillStyle = '#090f1e';
+      ctx.fillRect(gx, gy, bw, gh);
+
+      // Crisp metallic mesh grid bars
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.34)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      // Horizontal wire bars
+      ctx.moveTo(gx, gy + 4);
+      ctx.lineTo(gx + bw, gy + 4);
+      ctx.moveTo(gx, gy + 8);
+      ctx.lineTo(gx + bw, gy + 8);
+      // Vertical grate slats
+      for (let mx = gx + 7; mx < gx + bw; mx += 7) {
+        ctx.moveTo(mx, gy);
+        ctx.lineTo(mx, gy + gh);
+      }
+      ctx.stroke();
+
+      // Subtle beveled grate border
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.28)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(gx, gy, bw, gh);
+    }
+
+    // Crisp outer steel beam border
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#050812';
+    roundRect(ctx, deckX, deckY, deckW, deckH, 3.5);
+    ctx.stroke();
+
+    // Subtle industrial bolt rivets along lower steel flange
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+    for (let rx = roof.x + 6; rx < roof.x + roof.w - 6; rx += 34) {
+      ctx.fillRect(rx, roof.y + 13.5, 2.5, 2.2);
+    }
 
     // Xavier-Exclusive Superhero Birthday Party Bunting draped beneath the ledge!
     if (roof.hasPartyBunting) {
@@ -1254,8 +1426,8 @@ export class GameRenderer {
       ctx.strokeStyle = 'rgba(248, 250, 252, 0.55)';
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(startX, roof.y + 17);
-      ctx.lineTo(endX, roof.y + 17);
+      ctx.moveTo(startX, roof.y + 18);
+      ctx.lineTo(endX, roof.y + 18);
       ctx.stroke();
 
       let fi = 0;
@@ -1266,9 +1438,9 @@ export class GameRenderer {
         ctx.strokeStyle = '#060912';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(fx, roof.y + 17 + sag * 0.35);
-        ctx.lineTo(fx + flagW, roof.y + 17 + sag * 0.35);
-        ctx.lineTo(fx + flagW * 0.5 + flutter, roof.y + 34 + sag);
+        ctx.moveTo(fx, roof.y + 18 + sag * 0.35);
+        ctx.lineTo(fx + flagW, roof.y + 18 + sag * 0.35);
+        ctx.lineTo(fx + flagW * 0.5 + flutter, roof.y + 35 + sag);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
@@ -1277,10 +1449,58 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Crisp moonlight top edge highlight on running ledge
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.fillRect(roof.x + 2, roof.y - 1, roof.w - 4, 3.5);
+    // Crisp Luminous Cyan-Tinted Highlight along the Running Edge!
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.36)';
+    ctx.fillRect(deckX + 2, roof.y - 3.5, deckW - 4, 4.5);
+    ctx.restore();
+    ctx.fillStyle = '#bae6fd';
+    ctx.fillRect(deckX + 3, roof.y - 2, deckW - 6, 2.4);
 
+    ctx.restore();
+  }
+
+  _drawRooftopCables(ctx, rooftops, worldWidth, time) {
+    if (!rooftops || rooftops.length < 2) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < rooftops.length - 1; i++) {
+      const r1 = rooftops[i];
+      const r2 = rooftops[i + 1];
+      const x1 = r1.x + r1.w - 1;
+      const x2 = r2.x + 1;
+      const gap = x2 - x1;
+      if (gap < 10 || gap > 440) continue;
+      if (x2 < -60 || x1 > worldWidth + 60) continue;
+
+      const sway = Math.sin(time * 2.1 + i * 1.7) * 2.6;
+      const midX = (x1 + x2) * 0.5;
+      const baseMidY = (r1.y + r2.y) * 0.5;
+
+      // Primary sagging dark utility cables spanning building gap
+      const cables = [
+        { yOff1: 24, yOff2: 26, sag: Math.min(54, gap * 0.24 + 16), width: 2.6, color: '#060a14' },
+        { yOff1: 36, yOff2: 40, sag: Math.min(68, gap * 0.3 + 22), width: 2.0, color: '#0b1224' },
+        { yOff1: 50, yOff2: 52, sag: Math.min(82, gap * 0.34 + 26), width: 1.5, color: 'rgba(15, 23, 42, 0.85)' },
+      ];
+      for (const c of cables) {
+        ctx.strokeStyle = c.color;
+        ctx.lineWidth = c.width;
+        ctx.beginPath();
+        ctx.moveTo(x1, r1.y + c.yOff1);
+        ctx.quadraticCurveTo(midX, baseMidY + c.yOff1 + c.sag + sway, x2, r2.y + c.yOff2);
+        ctx.stroke();
+      }
+
+      // Subtle cool cyan moonlight sheen along the top cable
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x1, r1.y + 23.2);
+      ctx.quadraticCurveTo(midX, baseMidY + 23.2 + Math.min(54, gap * 0.24 + 16) + sway, x2, r2.y + 25.2);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -1290,29 +1510,56 @@ export class GameRenderer {
     const y = goal.y;
 
     if (goal.type === 'hoop') {
-      // Rooftop Basketball Hoop
+      // Rooftop Basketball Hoop (exact dimensions/position preserved, upgraded neon-glass finish!)
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 3.6;
 
-      // Support pole
-      ctx.fillStyle = '#475569';
+      // Brushed steel support pole
+      const poleGrad = ctx.createLinearGradient(x + 22, 0, x + 34, 0);
+      poleGrad.addColorStop(0, '#334155');
+      poleGrad.addColorStop(0.45, '#94a3b8');
+      poleGrad.addColorStop(1, '#1e293b');
+      ctx.fillStyle = poleGrad;
       ctx.fillRect(x + 22, y - 160, 12, 160);
       ctx.strokeRect(x + 22, y - 160, 12, 160);
 
-      // Backboard
-      ctx.fillStyle = '#ffffff';
-      roundRect(ctx, x + 8, y - 182, 28, 66, 6);
+      // Metallic bolted deck base collar
+      ctx.fillStyle = '#475569';
+      roundRect(ctx, x + 17, y - 16, 22, 16, 3);
       ctx.fill();
       ctx.stroke();
 
-      // Red inner square on backboard
-      ctx.strokeStyle = '#ef4444';
+      // Translucent smoked-acrylic backboard with luminous cyan neon frame
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      roundRect(ctx, x + 4, y - 186, 36, 74, 8);
+      ctx.fill();
+      ctx.restore();
+
+      const bbGrad = ctx.createLinearGradient(x + 8, y - 182, x + 36, y - 116);
+      bbGrad.addColorStop(0, 'rgba(224, 242, 254, 0.92)');
+      bbGrad.addColorStop(0.5, 'rgba(186, 230, 253, 0.78)');
+      bbGrad.addColorStop(1, 'rgba(148, 163, 184, 0.88)');
+      ctx.fillStyle = bbGrad;
+      roundRect(ctx, x + 8, y - 182, 28, 66, 6);
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      roundRect(ctx, x + 7, y - 183, 30, 68, 6.5);
+      ctx.stroke();
+
+      // Glowing crimson inner shooter's square on backboard
+      ctx.strokeStyle = '#f43f5e';
       ctx.lineWidth = 3;
       ctx.strokeRect(x + 12, y - 162, 16, 28);
 
-      // Swishing net
+      // Swishing luminous nylon net
       const swish = goal.celebrateTimer > 0 ? Math.sin(time * 28) * 9 : Math.sin(time * 3) * 1.5;
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.92)';
       ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(x - 42, y - 132);
@@ -1326,7 +1573,18 @@ export class GameRenderer {
       ctx.lineTo(x - 24 + swish, y - 92);
       ctx.stroke();
 
-      // Orange rim
+      // Glowing neon orange rim
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.48)';
+      ctx.lineWidth = 11;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x - 44, y - 132);
+      ctx.lineTo(x + 10, y - 132);
+      ctx.stroke();
+      ctx.restore();
+
       ctx.strokeStyle = INK;
       ctx.lineWidth = 7;
       ctx.lineCap = 'round';
@@ -1335,7 +1593,7 @@ export class GameRenderer {
       ctx.lineTo(x + 10, y - 132);
       ctx.stroke();
 
-      ctx.strokeStyle = '#f97316';
+      ctx.strokeStyle = '#fb923c';
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.moveTo(x - 44, y - 132);
@@ -1351,34 +1609,164 @@ export class GameRenderer {
         ctx.stroke();
       }
     } else {
-      // Iconic Australian Rules (AFL) 4 White Goalposts!
+      // Iconic Australian Rules (AFL) 4 Goalposts!
+      // Exact positions, heights, widths, hitboxes, and red/blue color coding preserved!
       const posts = [
-        { dx: -44, h: 112, w: 9, pad: '#2563eb' },
-        { dx: -16, h: 174, w: 11, pad: '#ef4444' },
-        { dx: 16, h: 174, w: 11, pad: '#ef4444' },
-        { dx: 44, h: 112, w: 9, pad: '#2563eb' },
+        { dx: -44, h: 112, w: 9, pad: '#2563eb', stripe: '#38bdf8', glow: 'rgba(56, 189, 248, 0.42)', spark: '#7dd3fc' },
+        { dx: -16, h: 174, w: 11, pad: '#ef4444', stripe: '#f43f5e', glow: 'rgba(244, 63, 94, 0.44)', spark: '#fda4af' },
+        { dx: 16, h: 174, w: 11, pad: '#ef4444', stripe: '#f43f5e', glow: 'rgba(244, 63, 94, 0.44)', spark: '#fda4af' },
+        { dx: 44, h: 112, w: 9, pad: '#2563eb', stripe: '#38bdf8', glow: 'rgba(56, 189, 248, 0.42)', spark: '#7dd3fc' },
       ];
 
-      ctx.lineWidth = 3.2;
-      ctx.strokeStyle = INK;
-
+      // 1. Soft additive vertical neon glow aura behind each post (fast, zero shadowBlur!)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       for (const post of posts) {
+        const px = x + post.dx;
+        const auraGrad = ctx.createLinearGradient(px - 16, 0, px + 16, 0);
+        auraGrad.addColorStop(0, 'rgba(0,0,0,0)');
+        auraGrad.addColorStop(0.5, post.glow);
+        auraGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = auraGrad;
+        ctx.fillRect(px - 16, y - post.h - 8, 32, post.h + 8);
+      }
+      ctx.restore();
+
+      // 2. Glossy neon-striped posts + metallic steel base collars
+      for (let i = 0; i < posts.length; i++) {
+        const post = posts[i];
         const px = x + post.dx - post.w * 0.5;
-        // White goalpost
-        ctx.fillStyle = '#ffffff';
+
+        // Post body clipped for glossy diagonal neon barber-stripes!
+        ctx.save();
+        ctx.beginPath();
         roundRect(ctx, px, y - post.h, post.w, post.h, 4);
-        ctx.fill();
+        ctx.clip();
+
+        // Luminous crisp white-silver core
+        const tubeGrad = ctx.createLinearGradient(px, 0, px + post.w, 0);
+        tubeGrad.addColorStop(0, '#cbd5e1');
+        tubeGrad.addColorStop(0.35, '#ffffff');
+        tubeGrad.addColorStop(0.7, '#e2e8f0');
+        tubeGrad.addColorStop(1, '#94a3b8');
+        ctx.fillStyle = tubeGrad;
+        ctx.fillRect(px, y - post.h, post.w, post.h);
+
+        // Glossy diagonal red / cyan-blue neon accent stripes
+        ctx.fillStyle = post.stripe;
+        const stripeStep = 18;
+        for (let sy = y - post.h - 14; sy < y - 28; sy += stripeStep) {
+          ctx.beginPath();
+          ctx.moveTo(px - 2, sy + 7);
+          ctx.lineTo(px + post.w + 2, sy - 1);
+          ctx.lineTo(px + post.w + 2, sy + 7.5);
+          ctx.lineTo(px - 2, sy + 15.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Crisp vertical glossy specular sheen ridge
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+        ctx.fillRect(px + post.w * 0.22, y - post.h + 2, post.w * 0.24, post.h - 34);
+        ctx.restore();
+
+        // Crisp dark outline around post tube
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = INK;
+        roundRect(ctx, px, y - post.h, post.w, post.h, 4);
         ctx.stroke();
-        // Protective base pad
+
+        // Industrial cylindrical metallic steel base + color-coded neon collar band
+        const baseW = post.w + 6;
+        const baseX = x + post.dx - baseW * 0.5;
+        const baseGrad = ctx.createLinearGradient(baseX, 0, baseX + baseW, 0);
+        baseGrad.addColorStop(0, '#1e293b');
+        baseGrad.addColorStop(0.35, '#94a3b8');
+        baseGrad.addColorStop(0.65, '#475569');
+        baseGrad.addColorStop(1, '#0f172a');
+        ctx.fillStyle = baseGrad;
+        roundRect(ctx, baseX, y - 34, baseW, 34, 3.5);
+        ctx.fill();
+        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = INK;
+        ctx.stroke();
+
+        // Color-coded neon power ring around metallic base collar (preserves red/blue coding!)
         ctx.fillStyle = post.pad;
-        roundRect(ctx, px - 2, y - 34, post.w + 4, 34, 4);
+        ctx.fillRect(baseX + 1.5, y - 28, baseW - 3, 7);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.fillRect(baseX + 3, y - 27, baseW * 0.35, 2.2);
+
+        // Bolted deck anchor flange at rooftop level
+        ctx.fillStyle = '#334155';
+        roundRect(ctx, baseX - 2, y - 7, baseW + 4, 7, 2);
         ctx.fill();
         ctx.stroke();
       }
 
-      // Waving white goal flags when scored!
+      // 3. Subtle Animated Crackling Electric Arcs & Sparks around outer & inner posts!
+      const arcTick = Math.floor(time * 13);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      const arcSpecs = [
+        { px: x - 44, topY: y - 110, botY: y - 42, dir: -1, color: '#38bdf8', core: '#e0f2fe', seed: 1.3 },
+        { px: x - 16, topY: y - 168, botY: y - 62, dir: -1, color: '#f43f5e', core: '#ffe4e6', seed: 3.1 },
+        { px: x + 16, topY: y - 168, botY: y - 62, dir: 1, color: '#f43f5e', core: '#ffe4e6', seed: 5.7 },
+        { px: x + 44, topY: y - 110, botY: y - 42, dir: 1, color: '#38bdf8', core: '#e0f2fe', seed: 7.9 },
+      ];
+
+      for (let aIdx = 0; aIdx < arcSpecs.length; aIdx++) {
+        const a = arcSpecs[aIdx];
+        // Stagger arcs so they crackle naturally without overwhelming the frame
+        const pulse = Math.sin(time * 7.5 + a.seed);
+        if (pulse < -0.15) continue;
+
+        const segs = 5;
+        const pts = [];
+        for (let s = 0; s <= segs; s++) {
+          const t = s / segs;
+          const py = a.topY + (a.botY - a.topY) * t;
+          const jitter =
+            s === 0 || s === segs
+              ? 2 * a.dir
+              : (8 + Math.abs(Math.sin(arcTick * 2.7 + s * 4.3 + a.seed)) * 11) *
+                a.dir *
+                (s % 2 === 0 ? 0.55 : 1);
+          pts.push([a.px + jitter, py]);
+        }
+
+        // Colored outer electric halo
+        ctx.strokeStyle = a.color;
+        ctx.lineWidth = 4.2;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let s = 1; s < pts.length; s++) ctx.lineTo(pts[s][0], pts[s][1]);
+        ctx.stroke();
+
+        // Crisp white-hot lightning core
+        ctx.strokeStyle = a.core;
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.92;
+        ctx.stroke();
+
+        // Tiny electric spark fleck popping off midpoint
+        const midPt = pts[2];
+        ctx.fillStyle = a.core;
+        ctx.beginPath();
+        ctx.arc(midPt[0] + a.dir * 5, midPt[1] - 4, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Waving golden goal flags when scored!
       if (goal.scored) {
         const wave = Math.sin(time * 18) * 6;
+        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = INK;
         for (const side of [-1, 1]) {
           const fx = x + side * 16;
           ctx.fillStyle = '#facc15';
@@ -1958,33 +2346,113 @@ export class GameRenderer {
     ctx.save();
     ctx.translate(item.x, item.y);
 
-    // Warm cheerful comic halo
-    ctx.fillStyle = 'rgba(254, 240, 138, 0.36)';
+    const pulse = 0.88 + 0.12 * Math.sin(time * 7 + item.phase);
+
+    // 1. Angled Golden-Orange Flame / Motion Trail + Trailing Spark Embers (no flat backing circle!)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const trailAngle = item.type === 'basketball' ? -0.32 : -0.52;
+    ctx.rotate(trailAngle);
+
+    // Soft layered warm outer flame wake
+    const wakeGrad = ctx.createLinearGradient(6, 0, -54, 0);
+    wakeGrad.addColorStop(0, 'rgba(253, 224, 71, 0.56)');
+    wakeGrad.addColorStop(0.45, 'rgba(249, 115, 22, 0.34)');
+    wakeGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    ctx.fillStyle = wakeGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, item.radius + 7 + Math.sin(time * 7 + item.phase) * 2.5, 0, Math.PI * 2);
+    ctx.moveTo(6, -11);
+    ctx.quadraticCurveTo(-22, -6, -54 - Math.sin(time * 12 + item.phase) * 5, 0);
+    ctx.quadraticCurveTo(-22, 6, 6, 11);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = INK;
+    // Crisp hot flame speed streaks
+    ctx.lineCap = 'round';
+    const streaks = [
+      { y: -6, len: 34, w: 2.2, alpha: 0.72, color: '#fef08a' },
+      { y: 0, len: 46, w: 3.0, alpha: 0.85, color: '#fb923c' },
+      { y: 6.5, len: 30, w: 2.0, alpha: 0.65, color: '#fde047' },
+    ];
+    for (let s = 0; s < streaks.length; s++) {
+      const st = streaks[s];
+      const wobble = Math.sin(time * 14 + item.phase + s * 2.1) * 4;
+      const sg = ctx.createLinearGradient(0, st.y, -(st.len + wobble), st.y);
+      sg.addColorStop(0, st.color);
+      sg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+      ctx.strokeStyle = sg;
+      ctx.globalAlpha = st.alpha;
+      ctx.lineWidth = st.w;
+      ctx.beginPath();
+      ctx.moveTo(-4, st.y);
+      ctx.lineTo(-(st.len + wobble), st.y);
+      ctx.stroke();
+    }
+
+    // Tiny glowing ember sparks trailing behind collectible
+    for (let k = 0; k < 3; k++) {
+      const tSpark = (time * 1.9 + item.phase * 0.4 + k * 0.33) % 1;
+      const spX = -14 - tSpark * 38;
+      const spY = Math.sin(k * 2.4 + item.phase) * 11 * (0.4 + tSpark);
+      ctx.globalAlpha = (1 - tSpark) * 0.9;
+      ctx.fillStyle = k === 0 ? '#ffffff' : '#fde047';
+      ctx.beginPath();
+      ctx.arc(spX, spY, (1 - tSpark) * 2.3 + 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 2. Soft Warm Radial Outer Glow (fades smoothly to 0, zero hard circle!)
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const glowR = (item.radius + 17) * pulse;
+    const outerGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, glowR);
+    if (item.type === 'cupcake') {
+      outerGlow.addColorStop(0, 'rgba(244, 114, 182, 0.46)');
+      outerGlow.addColorStop(0.5, 'rgba(56, 189, 248, 0.20)');
+      outerGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    } else if (item.type === 'gift') {
+      outerGlow.addColorStop(0, 'rgba(251, 191, 36, 0.50)');
+      outerGlow.addColorStop(0.52, 'rgba(244, 63, 94, 0.22)');
+      outerGlow.addColorStop(1, 'rgba(244, 63, 94, 0)');
+    } else {
+      outerGlow.addColorStop(0, 'rgba(253, 224, 71, 0.48)');
+      outerGlow.addColorStop(0.48, 'rgba(249, 115, 22, 0.22)');
+      outerGlow.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    }
+    ctx.fillStyle = outerGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 3. Crisp Glossy Silhouette Render
+    ctx.strokeStyle = '#050812';
     ctx.lineWidth = 3;
 
     if (item.type === 'footy') {
       // Classic Red Sherrin AFL Footy!
       ctx.rotate(-0.35 + Math.sin(time * 4 + item.phase) * 0.14);
-      ctx.fillStyle = '#dc2626';
+      const footyGrad = ctx.createLinearGradient(0, -13, 0, 13);
+      footyGrad.addColorStop(0, '#f87171');
+      footyGrad.addColorStop(0.32, '#dc2626');
+      footyGrad.addColorStop(1, '#7f1d1d');
+      ctx.fillStyle = footyGrad;
       ctx.beginPath();
       ctx.ellipse(0, 0, 21, 13, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Glossy highlight
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      // Glossy top leather specular highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
       ctx.beginPath();
-      ctx.ellipse(-4, -5, 11, 3.5, -0.1, 0, Math.PI * 2);
+      ctx.ellipse(-4, -5.5, 11.5, 3.2, -0.08, 0, Math.PI * 2);
       ctx.fill();
 
       // White AFL laces
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-9, 0);
       ctx.lineTo(9, 0);
@@ -1996,13 +2464,18 @@ export class GameRenderer {
     } else if (item.type === 'basketball') {
       // Bright Orange Basketball!
       ctx.rotate(time * 2 + item.phase);
-      ctx.fillStyle = '#f97316';
+      const bballGrad = ctx.createRadialGradient(-5, -5, 2, 0, 0, 18);
+      bballGrad.addColorStop(0, '#fdba74');
+      bballGrad.addColorStop(0.38, '#f97316');
+      bballGrad.addColorStop(1, '#9a3412');
+      ctx.fillStyle = bballGrad;
       ctx.beginPath();
       ctx.arc(0, 0, 17, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       // Black basketball seams
+      ctx.strokeStyle = '#090d16';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       ctx.moveTo(-17, 0);
@@ -2017,33 +2490,29 @@ export class GameRenderer {
       ctx.arc(15, 0, 13, Math.PI - 0.75, Math.PI + 0.75);
       ctx.stroke();
 
-      // Shine
-      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      // Crisp glossy highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
       ctx.beginPath();
-      ctx.arc(-6, -6, 4.5, 0, Math.PI * 2);
+      ctx.arc(-6, -6, 4.2, 0, Math.PI * 2);
       ctx.fill();
     } else if (item.type === 'gift') {
       // Xavier-Exclusive Wrapped Superhero Birthday Gift Box (+4 pts)!
       ctx.rotate(Math.sin(time * 4.2 + item.phase) * 0.14);
-      // Crimson gift box body
       ctx.fillStyle = '#e11d48';
       roundRect(ctx, -16, -11, 32, 26, 4);
       ctx.fill();
       ctx.stroke();
 
-      // Lid overhanging top
       ctx.fillStyle = '#f43f5e';
       roundRect(ctx, -18, -16, 36, 9, 3);
       ctx.fill();
       ctx.stroke();
 
-      // Bright gold crossed satin ribbons
       ctx.fillStyle = '#fbbf24';
       ctx.fillRect(-4, -15, 8, 29);
       ctx.strokeRect(-4, -15, 8, 29);
       ctx.fillRect(-15, -1, 30, 6.5);
 
-      // Puffy gold bow loops on top
       ctx.fillStyle = '#fde047';
       ctx.beginPath();
       ctx.ellipse(-7, -20, 7.5, 4.8, -0.35, 0, Math.PI * 2);
@@ -2051,7 +2520,6 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Bow knot center
       ctx.fillStyle = '#f59e0b';
       ctx.beginPath();
       ctx.arc(0, -18, 4, 0, Math.PI * 2);
@@ -2060,7 +2528,6 @@ export class GameRenderer {
     } else if (item.type === 'cupcake') {
       // Xavier-Exclusive Frosted Superhero Birthday Cupcake with Lit Candle (+4 pts)!
       ctx.rotate(Math.sin(time * 3.8 + item.phase) * 0.12);
-      // Striped cupcake wrapper
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
       ctx.moveTo(-14, 2);
@@ -2071,7 +2538,6 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Wrapper vertical flutes
       ctx.strokeStyle = '#0284c7';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -2081,8 +2547,7 @@ export class GameRenderer {
       ctx.lineTo(4, 16);
       ctx.stroke();
 
-      // Fluffy crimson/pink frosting swirl
-      ctx.strokeStyle = INK;
+      ctx.strokeStyle = '#050812';
       ctx.lineWidth = 2.8;
       ctx.fillStyle = '#f472b6';
       ctx.beginPath();
@@ -2092,7 +2557,6 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Colorful sprinkles
       const sp = [[-6, -4, '#fde047'], [5, -6, '#38bdf8'], [0, -1, '#ffffff'], [8, 0, '#fde047']];
       for (const [sx, sy, sc] of sp) {
         ctx.fillStyle = sc;
@@ -2101,7 +2565,6 @@ export class GameRenderer {
         ctx.fill();
       }
 
-      // Birthday candle + flickering golden flame!
       ctx.fillStyle = '#fde047';
       roundRect(ctx, -2.5, -24, 5, 13, 1.5);
       ctx.fill();
@@ -2122,8 +2585,11 @@ export class GameRenderer {
     } else {
       // Cheesy Pepperoni Pizza Slice!
       ctx.rotate(Math.sin(time * 4 + item.phase) * 0.16);
-      // Cheese triangle
-      ctx.fillStyle = '#facc15';
+      const cheeseGrad = ctx.createLinearGradient(0, -14, 0, 20);
+      cheeseGrad.addColorStop(0, '#fef08a');
+      cheeseGrad.addColorStop(0.55, '#facc15');
+      cheeseGrad.addColorStop(1, '#eab308');
+      ctx.fillStyle = cheeseGrad;
       ctx.beginPath();
       ctx.moveTo(0, 20);
       ctx.lineTo(-18, -14);
@@ -2132,20 +2598,29 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
 
-      // Golden crust
-      ctx.fillStyle = '#d97706';
+      // Golden toasted crust
+      const crustGrad = ctx.createLinearGradient(0, -20, 0, -10);
+      crustGrad.addColorStop(0, '#fbbf24');
+      crustGrad.addColorStop(0.5, '#d97706');
+      crustGrad.addColorStop(1, '#92400e');
+      ctx.fillStyle = crustGrad;
       roundRect(ctx, -20, -20, 40, 10, 5);
       ctx.fill();
       ctx.stroke();
 
-      // Pepperoni circles
-      ctx.fillStyle = '#ef4444';
+      // Glossy pepperoni circles
+      ctx.fillStyle = '#dc2626';
       ctx.lineWidth = 2;
       for (const [px, py] of [[-6, -4], [6, -3], [0, 7]]) {
         ctx.beginPath();
         ctx.arc(px, py, 4.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.beginPath();
+        ctx.arc(px - 1.3, py - 1.3, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#dc2626';
       }
     }
 
