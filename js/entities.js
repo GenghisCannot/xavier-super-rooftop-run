@@ -17,13 +17,13 @@ const LEVEL_THEMES = [
   {
     name: 'MIDNIGHT METRO',
     theme: 'sunny',
-    targetDistance: 10800,
-    baseSpeed: 335,
-    maxSpeed: 395,
-    gapMin: 125,
-    gapMax: 195,
-    heightSwing: 125,
-    doubleHazardChance: 0.35,
+    targetDistance: 9000,
+    baseSpeed: 290,
+    maxSpeed: 345,
+    gapMin: 100,
+    gapMax: 155,
+    heightSwing: 92,
+    doubleHazardChance: 0.12,
   },
   {
     name: 'CRIMSON DUSK',
@@ -118,7 +118,7 @@ export class Player {
 
     this.grounded = true;
     this.jumpsUsed = 0;
-    this.maxJumps = 2;
+    this.maxJumps = 3;
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
 
@@ -147,9 +147,9 @@ export class Player {
     this.fallingBetweenBuildings = false;
     this.fellIntoGap = false;
 
-    // 3 Hearts (suit acts as extra armor protecting your hearts!)
-    this.maxHearts = 3;
-    this.hearts = 3;
+    // 5 Hearts (suit acts as extra armor protecting your hearts!)
+    this.maxHearts = 5;
+    this.hearts = 5;
   }
 
   get width() {
@@ -274,10 +274,13 @@ export class Player {
       return true;
     }
 
-    // Double-jump in mid-air
+    // Mid-air extra jumps (Double-Jump & Triple-Jump!)
     if (this.jumpsUsed < this.maxJumps) {
-      this.vy = this.hasSuit ? -790 : -755;
-      this.jumpsUsed = 2;
+      const isThirdJump = this.jumpsUsed >= 2;
+      this.vy = this.hasSuit
+        ? (isThirdJump ? -770 : -790)
+        : (isThirdJump ? -735 : -755);
+      this.jumpsUsed++;
       this.jumpBufferTimer = 0;
       this.squashX = 0.84;
       this.squashY = 1.22;
@@ -293,18 +296,22 @@ export class Player {
         const popY = Math.max(108, this.y - this.height - 96);
         if (this.character === 'xavier') {
           spawnSymbioteBurst(particles, this.x + 12, this.y - this.height * 0.65, 12);
-          popups.push(new ComicPopup(this.x + 82, popY, 'SWING!', '#18181b', '#ffffff', 28, -88));
+          popups.push(new ComicPopup(this.x + 82, popY, isThirdJump ? 'SUPER SWING!' : 'SWING!', '#18181b', '#ffffff', 28, -88));
         } else if (this.character === 'kaia') {
           spawnStarBurst(particles, this.x + 22, this.y - this.height * 0.55, 16, '#c084fc');
-          popups.push(new ComicPopup(this.x + 82, popY, 'SLASH!', '#7e22ce', '#fef08a', 28, -88));
+          popups.push(new ComicPopup(this.x + 82, popY, isThirdJump ? 'SUPER SLASH!' : 'SLASH!', '#7e22ce', '#fef08a', 28, -88));
         } else {
           spawnWebBurst(particles, this.x + 12, this.y - this.height * 0.65, 12);
-          popups.push(new ComicPopup(this.x + 82, popY, 'THWIP!', '#ef4444', '#ffffff', 28, -88));
+          popups.push(new ComicPopup(this.x + 82, popY, isThirdJump ? 'MEGA THWIP!' : 'THWIP!', '#ef4444', '#ffffff', 28, -88));
         }
       } else {
         // Playful mid-air spin flip!
         this.spinAngle = 0.01;
-        spawnStarBurst(particles, this.x, this.y - 24, 10, '#facc15');
+        spawnStarBurst(particles, this.x, this.y - 24, isThirdJump ? 14 : 10, isThirdJump ? '#38bdf8' : '#facc15');
+        if (isThirdJump) {
+          const popY = Math.max(108, this.y - this.height - 86);
+          popups.push(new ComicPopup(this.x + 68, popY, 'TRIPLE!', '#38bdf8', '#090d16', 24, -84));
+        }
       }
       return true;
     }
@@ -761,8 +768,8 @@ export class Hazard {
       }
       return { x: this.x - 22, y: this.y - 96, w: 44, h: 96 };
     }
-    if (this.type === 'grandma') {
-      // Generous, fair hitbox slightly narrower than Grandma's pointing finger so jumping over feels crisp!
+    if (this.type === 'grandma' || this.type === 'daniel' || this.type === 'krystina') {
+      // Generous, fair hitbox so jumping over family enemies feels crisp!
       return { x: this.x - 22, y: this.y - 96, w: 44, h: 96 };
     }
     if (this.type === 'cone') {
@@ -817,14 +824,15 @@ export class Hazard {
       return;
     }
 
-    if (this.type === 'grandma') {
-      // Marches briskly left across her rooftop toward the heroes, staying safely on the roof!
+    if (this.type === 'grandma' || this.type === 'daniel' || this.type === 'krystina') {
+      // Marches briskly left across their rooftop toward the heroes, staying safely on the roof!
+      const marchSpeed = this.type === 'daniel' ? 42 : 38;
       if (this.roof) {
-        this.localOffset = Math.max(66, this.localOffset - 38 * dt);
+        this.localOffset = Math.max(66, this.localOffset - marchSpeed * dt);
         this.x = this.roof.x + this.localOffset;
         this.y = this.roof.y;
       } else {
-        this.x -= (speed + 32) * dt;
+        this.x -= (speed + marchSpeed - 6) * dt;
       }
       return;
     }
@@ -1100,7 +1108,9 @@ export class WorldSpawner {
     this.maxBonePowerUps = 1;
     this.goalCooldown = 3;
     this.grandpaCooldown = 3;
-    this.grandmaCooldown = 5;
+    this.grandmaCooldown = 6;
+    this.danielCooldown = 2;
+    this.krystinaCooldown = 4;
   }
 
   createInitialWorld(
@@ -1288,14 +1298,47 @@ export class WorldSpawner {
     const allTypes = ['cone', 'robot', 'puddle', 'barrel', 'barrier', 'drone'];
     const pickHazard = (pool) => pool[Math.floor(Math.random() * pool.length)];
 
+    const isBoysRun = isActiveGameplay && (character === 'xavier' || character === 'isaac');
+
     this.grandpaCooldown--;
     this.grandmaCooldown--;
-    if (this.grandpaCooldown <= 0 && roof.w >= 350 && hazardSpan >= 80) {
+    if (isBoysRun) {
+      this.danielCooldown--;
+      this.krystinaCooldown--;
+    }
+
+    if (isBoysRun && this.danielCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
+      // Daniel marches out exclusively for Xavier & Issac cheering "GO THE TIGERS!"
+      const gx = hazardSafeStart + hazardSpan * 0.68;
+      hazards.push(new Hazard(gx, roof.y, 'daniel', roof));
+      this.danielCooldown = 6 + Math.floor(Math.random() * 2);
+      if (this.krystinaCooldown <= 0) this.krystinaCooldown = 2;
+      if (this.grandpaCooldown <= 0) this.grandpaCooldown = 2;
+      if (this.grandmaCooldown <= 0) this.grandmaCooldown = 2;
+
+      // High footy/pizza reward collectibles arching cleanly above Daniel!
+      collectibles.push(new Collectible(gx - 28, roof.y - 190, 'footy'));
+      collectibles.push(new Collectible(gx + 26, roof.y - 206, isXavier ? 'gift' : 'pizza'));
+    } else if (isBoysRun && this.krystinaCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
+      // Krystina marches out exclusively for Xavier & Issac saying "STOP THAT BOYS!"
+      const gx = hazardSafeStart + hazardSpan * 0.68;
+      hazards.push(new Hazard(gx, roof.y, 'krystina', roof));
+      this.krystinaCooldown = 6 + Math.floor(Math.random() * 2);
+      if (this.danielCooldown <= 0) this.danielCooldown = 2;
+      if (this.grandpaCooldown <= 0) this.grandpaCooldown = 2;
+      if (this.grandmaCooldown <= 0) this.grandmaCooldown = 2;
+
+      // High reward collectibles arching cleanly above Krystina!
+      collectibles.push(new Collectible(gx - 28, roof.y - 190, this._randomCollectible(partyActive, isXavier)));
+      collectibles.push(new Collectible(gx + 26, roof.y - 206, isXavier ? 'cupcake' : 'pizza'));
+    } else if (this.grandpaCooldown <= 0 && roof.w >= 350 && hazardSpan >= 80) {
       // Grandpa (or Kaia's Pa Kim!) marches out as human, then Hulks out green yelling "GEMINI!" as you approach!
       const gx = hazardSafeStart + hazardSpan * 0.72;
       hazards.push(new Hazard(gx, roof.y, 'grandpa', roof, gpVariant));
       this.grandpaCooldown = 5 + Math.floor(Math.random() * 2);
       if (this.grandmaCooldown <= 0) this.grandmaCooldown = 2;
+      if (this.danielCooldown <= 0) this.danielCooldown = 2;
+      if (this.krystinaCooldown <= 0) this.krystinaCooldown = 2;
 
       // High reward collectibles arching cleanly above Hulk Grandpa / Pa Kim!
       collectibles.push(new Collectible(gx - 30, roof.y - 208, this._randomCollectible(partyActive, isXavier)));
@@ -1306,12 +1349,16 @@ export class WorldSpawner {
       hazards.push(new Hazard(gx, roof.y, 'grandma', roof, gpVariant));
       this.grandmaCooldown = 5 + Math.floor(Math.random() * 2);
       if (this.grandpaCooldown <= 0) this.grandpaCooldown = 2;
+      if (this.danielCooldown <= 0) this.danielCooldown = 2;
+      if (this.krystinaCooldown <= 0) this.krystinaCooldown = 2;
 
       // High reward collectibles arching cleanly above Grandma / Ma Linda to encourage jumping over her!
       collectibles.push(new Collectible(gx - 28, roof.y - 188, this._randomCollectible(partyActive, isXavier)));
       collectibles.push(new Collectible(gx + 26, roof.y - 204, isXavier ? 'cupcake' : 'pizza'));
     } else if (hazardSpan >= 50) {
-      const multiChance = Math.min(0.92, 0.45 + levelConfig.doubleHazardChance);
+      const multiChance = levelConfig.level === 1
+        ? levelConfig.doubleHazardChance
+        : Math.min(0.92, 0.45 + levelConfig.doubleHazardChance);
       if (hazardSpan >= 370 && levelConfig.level >= 2 && Math.random() < 0.5) {
         // 3 spaced obstacles on long higher-level rooftops!
         const xs = [hazardSafeStart + 35, hazardSafeStart + hazardSpan * 0.5, hazardSafeEnd - 35];

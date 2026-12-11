@@ -92,4 +92,14 @@ export const VOICE_CONFIG = {
     enabled: true,
     description: 'Gemini 2.5 Flash TTS cheer when Xavier blows out the 4 birthday cake candles',
   },
+  danielTigers: {
+    file: 'daniel_tigers.mp3',
+    enabled: true,
+    description: 'Gemini 2.5 Flash TTS voice for Daniel cheering "Go the Tigers!"',
+  },
+  krystinaStop: {
+    file: 'krystina_stop.mp3',
+    enabled: true,
+    description: 'Gemini 2.5 Flash TTS voice for Krystina calling "Stop that, boys!"',
+  },
 };

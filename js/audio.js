@@ -13,7 +13,7 @@ import {
   VOICE_COOLDOWN_MS,
   VOICE_EVENT_COOLDOWN_MS,
   VOICE_CONFIG,
-} from './voiceConfig.js?v=21';
+} from './voiceConfig.js?v=27';
 
 class SoundEngine {
   constructor() {
@@ -574,6 +574,32 @@ class SoundEngine {
     if (!played && this._preloadPromise) {
       this._preloadPromise.then(() => {
         if (!this.muted) this._playPreloadedClip(clipKey, { volume: 1.24, slot: 'enemy' });
+      });
+    }
+  }
+
+  playDanielTigers() {
+    if (!this._ready()) return;
+    // Quick upbeat footy horn cheer accent + Gemini 2.5 Flash TTS voice ("Go the Tigers!")
+    this._tone('triangle', 392.0, 523.25, 0.11, 0.11, 0);
+    this._tone('triangle', 523.25, 659.25, 0.14, 0.11, 0.08);
+    const played = this._playPreloadedClip('danielTigers', { volume: 1.22, slot: 'enemy' });
+    if (!played && this._preloadPromise) {
+      this._preloadPromise.then(() => {
+        if (!this.muted) this._playPreloadedClip('danielTigers', { volume: 1.22, slot: 'enemy' });
+      });
+    }
+  }
+
+  playKrystinaStop() {
+    if (!this._ready()) return;
+    // Playful mom-calling-out chime accent + Gemini 2.5 Flash TTS voice ("Stop that, boys!")
+    this._tone('sine', 659.25, 587.33, 0.11, 0.1, 0);
+    this._tone('sine', 523.25, 523.25, 0.13, 0.1, 0.09);
+    const played = this._playPreloadedClip('krystinaStop', { volume: 1.2, slot: 'enemy' });
+    if (!played && this._preloadPromise) {
+      this._preloadPromise.then(() => {
+        if (!this.muted) this._playPreloadedClip('krystinaStop', { volume: 1.2, slot: 'enemy' });
       });
     }
   }

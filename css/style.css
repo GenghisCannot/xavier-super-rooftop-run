@@ -1416,37 +1416,42 @@ body {
     right: -5px;
   }
 
+  .hud-left,
+  .hud-right {
+    gap: 5px;
+  }
+
   .hud-icon-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: 11px;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
   }
 
   .hero-status-badge {
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     border-radius: 50%;
   }
 
   .hero-status-badge canvas {
-    width: 34px;
-    height: 34px;
+    width: 30px;
+    height: 30px;
   }
 
   .hud-icon-btn svg {
-    width: 19px;
-    height: 19px;
+    width: 17px;
+    height: 17px;
   }
 
   .level-pill {
-    height: 36px;
-    padding: 0 9px;
-    gap: 5px;
-    border-radius: 11px;
+    height: 32px;
+    padding: 0 7px;
+    gap: 4px;
+    border-radius: 10px;
   }
 
   .level-badge-text {
-    font-size: 1.15rem;
+    font-size: 1.02rem;
   }
 
   .level-mini-track {
@@ -1454,31 +1459,31 @@ body {
   }
 
   .hearts-pill {
-    height: 36px;
-    padding: 0 8px;
-    gap: 3px;
-    border-radius: 11px;
+    height: 32px;
+    padding: 0 6px;
+    gap: 1.5px;
+    border-radius: 10px;
   }
 
   .heart-icon svg {
-    width: 17px;
-    height: 15px;
+    width: 12px;
+    height: 11px;
   }
 
   .score-pill {
-    height: 36px;
-    padding: 0 10px 0 7px;
-    gap: 5px;
-    border-radius: 11px;
+    height: 32px;
+    padding: 0 8px 0 6px;
+    gap: 4px;
+    border-radius: 10px;
   }
 
   .score-star {
-    width: 17px;
-    height: 17px;
+    width: 15px;
+    height: 15px;
   }
 
   .score-value {
-    font-size: 1.4rem;
+    font-size: 1.24rem;
   }
 
   .complete-card {

@@ -32,6 +32,8 @@ const SPRITE_PATHS = {
   kaijuMechaGodzilla: 'assets/sprites/kaiju_mechagodzilla.png?v=26',
   kaijuKong: 'assets/sprites/kaiju_kong.png?v=26',
   kaijuHydra: 'assets/sprites/kaiju_hydra.png?v=26',
+  daniel: 'assets/sprites/daniel.png?v=27',
+  krystina: 'assets/sprites/krystina.png?v=27',
 };
 
 export const SPRITES = {
@@ -58,6 +60,8 @@ export const SPRITES = {
   kaijuMechaGodzilla: { img: null, loaded: false, failed: false },
   kaijuKong: { img: null, loaded: false, failed: false },
   kaijuHydra: { img: null, loaded: false, failed: false },
+  daniel: { img: null, loaded: false, failed: false },
+  krystina: { img: null, loaded: false, failed: false },
 };
 
 const XAVIER_RIG_PARTS = {
@@ -2298,6 +2302,158 @@ export class GameRenderer {
         ctx.fillStyle = '#e0f2fe';
         ctx.fillText(tagText, 0, ty + th * 0.53);
       }
+
+      ctx.restore();
+
+      ctx.restore();
+      return;
+    }
+
+    if (hz.type === 'daniel' || hz.type === 'krystina') {
+      const isDaniel = hz.type === 'daniel';
+      const stride = Math.sin(hz.phase * (isDaniel ? 1.6 : 1.45));
+      const bobY = hz.knockedAway ? 0 : -Math.abs(stride) * (isDaniel ? 7.2 : 6.4);
+      const tilt = hz.knockedAway ? 0 : stride * (isDaniel ? 0.062 : 0.052);
+      const sx = hz.knockedAway ? 1 : 1 + Math.cos(hz.phase * 3.0) * 0.032;
+      const sy = hz.knockedAway ? 1 : 1 - Math.cos(hz.phase * 3.0) * 0.032;
+
+      // Grounded metallic-deck contact shadow + soft colored rim-light halo (zero lighter flush!)
+      if (!hz.knockedAway) {
+        ctx.fillStyle = 'rgba(4, 7, 16, 0.56)';
+        ctx.beginPath();
+        ctx.ellipse(0, 1.5, 32, 7.0, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const rim = ctx.createRadialGradient(0, -64, 10, 0, -64, 68);
+        if (isDaniel) {
+          rim.addColorStop(0, 'rgba(250, 204, 21, 0.30)');
+          rim.addColorStop(0.55, 'rgba(234, 179, 8, 0.12)');
+          rim.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        } else {
+          rim.addColorStop(0, 'rgba(244, 114, 182, 0.28)');
+          rim.addColorStop(0.55, 'rgba(225, 29, 72, 0.11)');
+          rim.addColorStop(1, 'rgba(244, 114, 182, 0)');
+        }
+        ctx.fillStyle = rim;
+        ctx.beginPath();
+        ctx.arc(0, -64, 68, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Draw Daniel or Krystina illustrated sprite
+      const spriteImg = getReadySprite(isDaniel ? 'daniel' : 'krystina');
+      const targetH = isDaniel ? 128 : 122;
+      ctx.save();
+      ctx.translate(0, bobY + 2);
+      ctx.rotate(tilt);
+      ctx.scale(sx, sy);
+      if (spriteImg) {
+        const targetW = targetH * (spriteImg.naturalWidth / spriteImg.naturalHeight);
+        ctx.drawImage(spriteImg, -targetW * 0.5, -targetH, targetW, targetH);
+      } else {
+        ctx.fillStyle = isDaniel ? '#facc15' : '#f472b6';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3;
+        roundRect(ctx, -20, -104, 40, 104, 14);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Upgraded Arcade Speech Bubble above head
+      const bubbleY = -targetH - 26 + bobY * 0.5 + Math.sin(time * 5 + hz.phase) * 2.5;
+      const bubbleText = isDaniel
+        ? (hz.knockedAway ? 'CARN THE TIGES!' : 'GO THE TIGERS!')
+        : (hz.knockedAway ? 'OH YOU BOYS!' : 'STOP THAT BOYS!');
+
+      ctx.save();
+      ctx.translate(0, bubbleY);
+
+      ctx.font = 'italic 900 18px "Barlow Condensed", Impact, sans-serif';
+      const labelW = ctx.measureText(bubbleText).width;
+      const bw = Math.max(122, labelW + 34);
+      const bh = 30;
+
+      // Crisp drop shadow
+      ctx.fillStyle = 'rgba(4, 7, 14, 0.65)';
+      roundRect(ctx, -bw * 0.5 + 3, -bh * 0.5 + 3, bw, bh, 11);
+      ctx.fill();
+
+      // Speech bubble body (Richmond Tigers gold/black for Daniel, crisp warm white/rose for Krystina)
+      if (isDaniel) {
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.6;
+        roundRect(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 11);
+        ctx.fill();
+        ctx.stroke();
+
+        // Diagonal yellow Tigers sash stripe on left accent edge
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-bw * 0.5 + 6, -bh * 0.5 + 4, 5, bh - 8);
+
+        // Pointer tail
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.moveTo(-7, bh * 0.5 - 2);
+        ctx.lineTo(-14, bh * 0.5 + 10);
+        ctx.lineTo(5, bh * 0.5 - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-7, bh * 0.5 - 1);
+        ctx.lineTo(-14, bh * 0.5 + 10);
+        ctx.lineTo(5, bh * 0.5 - 1);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fde047';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(bubbleText, 4, 1);
+      } else {
+        ctx.fillStyle = '#fff1f2';
+        ctx.strokeStyle = '#050812';
+        ctx.lineWidth = 2.6;
+        roundRect(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 11);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pointer tail
+        ctx.fillStyle = '#fff1f2';
+        ctx.beginPath();
+        ctx.moveTo(-7, bh * 0.5 - 2);
+        ctx.lineTo(-14, bh * 0.5 + 10);
+        ctx.lineTo(5, bh * 0.5 - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-7, bh * 0.5 - 1);
+        ctx.lineTo(-14, bh * 0.5 + 10);
+        ctx.lineTo(5, bh * 0.5 - 1);
+        ctx.stroke();
+
+        ctx.fillStyle = '#be123c';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(bubbleText, 0, 1);
+      }
+
+      // Sleek dark-glass nameplate pill tucked neatly above the speech bubble
+      const tagText = isDaniel ? 'DANIEL' : 'KRYSTINA';
+      ctx.font = '800 11px "Space Grotesk", system-ui, sans-serif';
+      const tw = ctx.measureText(tagText).width + 18;
+      const th = 18;
+      const ty = -bh * 0.5 - th - 5;
+      ctx.fillStyle = 'rgba(9, 14, 28, 0.92)';
+      ctx.strokeStyle = isDaniel ? 'rgba(250, 204, 21, 0.90)' : 'rgba(244, 114, 182, 0.90)';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -tw * 0.5, ty, tw, th, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = isDaniel ? '#fef08a' : '#fbcfe8';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tagText, 0, ty + th * 0.53);
 
       ctx.restore();
 

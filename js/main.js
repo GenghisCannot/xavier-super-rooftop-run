@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=26';
+import { soundEngine } from './audio.js?v=27';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,13 +22,13 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=26';
+} from './entities.js?v=27';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=26';
+} from './renderer.js?v=27';
 import {
   loadLeaderboard,
   recordHighScore,
@@ -758,6 +758,10 @@ class SuperRooftopGame {
         ? `HULK PA KIM SMASHED ${heroName}! — LVL ${this.level}`
         : reason === 'grandpa'
         ? `HULK GRANDPA SMASHED ${heroName}! — LVL ${this.level}`
+        : reason === 'daniel'
+        ? `DANIEL CHEERED "GO THE TIGERS!" — LVL ${this.level}`
+        : reason === 'krystina'
+        ? `KRYSTINA SAID "STOP THAT BOYS!" — LVL ${this.level}`
         : `${heroName} RAN OUT OF HEARTS — LVL ${this.level}`;
     this.completeScoreRow.classList.remove('hidden', 'single-stat');
     this.completeBonusBox.classList.remove('hidden', 'stat-bonus');
@@ -993,12 +997,14 @@ class SuperRooftopGame {
   _handleHazardHit(hazard) {
     const isGrandma = hazard.type === 'grandma';
     const isGrandpa = hazard.type === 'grandpa';
+    const isDaniel = hazard.type === 'daniel';
+    const isKrystina = hazard.type === 'krystina';
     const isLindaKim = hazard.variant === 'linda_kim';
 
     // During Birthday Blast or Super Dog Flight, playfully bonk hazards away into stars!
     if (this.partyActive || this.player.ridingDaisy) {
       hazard.knockAway();
-      this.score += isGrandma || isGrandpa ? 5 : 2;
+      this.score += isGrandma || isGrandpa || isDaniel || isKrystina ? 5 : 2;
       soundEngine.playCollect('basketball', this.combo + 2);
       spawnStarBurst(this.particles, hazard.x, hazard.y - 20, 12, isGrandpa ? '#4ade80' : '#facc15');
       this._spawnPopup(
@@ -1012,6 +1018,10 @@ class SuperRooftopGame {
           ? isLindaKim
             ? 'MA LINDA +5'
             : '5 MORE MINS! +5'
+          : isDaniel
+          ? 'GO TIGERS! +5'
+          : isKrystina
+          ? 'NICE TRY! +5'
           : this.player.ridingDaisy
           ? 'WOOF! BONK!'
           : 'BAM!',
@@ -1043,7 +1053,15 @@ class SuperRooftopGame {
 
       soundEngine.playSuitLost(this.player.character);
 
-      const suitText = isGrandpa ? 'GEMINI SMASH!' : isGrandma ? 'NO BEDTIME!' : null;
+      const suitText = isGrandpa
+        ? 'GEMINI SMASH!'
+        : isGrandma
+        ? 'NO BEDTIME!'
+        : isDaniel
+        ? 'GO TIGERS!'
+        : isKrystina
+        ? 'STOP THAT!'
+        : null;
       if (this.player.character === 'xavier') {
         spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 45, 30);
         this._spawnPopup(hitPopupX, hitPopupY, suitText || 'SPLAT!', '#18181b', '#ffffff', 32, -98);
@@ -1056,7 +1074,7 @@ class SuperRooftopGame {
       }
       this._updateHUD(true);
     } else {
-      // Regular boy: loses 1 of 3 hearts! At 0 hearts, triggers the friendly Run Over + Leaderboard screen.
+      // Regular hero: loses 1 of 5 hearts! At 0 hearts, triggers the friendly Run Over + Leaderboard screen.
       this.player.hearts = Math.max(0, this.player.hearts - 1);
       this.combo = 0;
       this.speed = Math.max(this.levelConfig.baseSpeed, this.speed - 38);
@@ -1067,15 +1085,29 @@ class SuperRooftopGame {
       this.player.squashX = 1.3;
       this.player.squashY = 0.74;
 
-      spawnStarBurst(this.particles, this.player.x, this.player.y - 36, 12, isGrandpa ? '#22c55e' : '#ef4444');
+      spawnStarBurst(
+        this.particles,
+        this.player.x,
+        this.player.y - 36,
+        12,
+        isGrandpa ? '#22c55e' : isDaniel ? '#facc15' : '#ef4444'
+      );
 
       if (this.player.hearts <= 0) {
         this._spawnPopup(
           hitPopupX,
           hitPopupY,
-          isGrandpa ? 'GEMINI!!' : isGrandma ? 'BEDTIME!!' : 'OOPS!',
-          isGrandpa ? '#22c55e' : '#ef4444',
-          isGrandpa ? '#052e16' : '#ffffff',
+          isGrandpa
+            ? 'GEMINI!!'
+            : isGrandma
+            ? 'BEDTIME!!'
+            : isDaniel
+            ? 'TIGERS!!'
+            : isKrystina
+            ? 'STOP THAT!!'
+            : 'OOPS!',
+          isGrandpa ? '#22c55e' : isDaniel ? '#facc15' : '#ef4444',
+          isGrandpa ? '#052e16' : isDaniel ? '#090d16' : '#ffffff',
           32,
           -98
         );
@@ -1087,6 +1119,10 @@ class SuperRooftopGame {
           ? isLindaKim
             ? 'ma_linda'
             : 'grandma'
+          : isDaniel
+          ? 'daniel'
+          : isKrystina
+          ? 'krystina'
           : 'hearts';
         this._triggerRunOver(reason);
         return;
@@ -1096,9 +1132,17 @@ class SuperRooftopGame {
       this._spawnPopup(
         hitPopupX,
         hitPopupY,
-        isGrandpa ? 'GEMINI! -1 ❤️' : isGrandma ? 'BEDTIME! -1 ❤️' : 'OUCH! -1 ❤️',
-        isGrandpa ? '#22c55e' : '#ef4444',
-        isGrandpa ? '#052e16' : '#ffffff',
+        isGrandpa
+          ? 'GEMINI! -1 ❤️'
+          : isGrandma
+          ? 'BEDTIME! -1 ❤️'
+          : isDaniel
+          ? 'TIGERS! -1 ❤️'
+          : isKrystina
+          ? 'STOP THAT! -1 ❤️'
+          : 'OUCH! -1 ❤️',
+        isGrandpa ? '#22c55e' : isDaniel ? '#facc15' : '#ef4444',
+        isGrandpa ? '#052e16' : isDaniel ? '#090d16' : '#ffffff',
         32,
         -98
       );
@@ -1338,6 +1382,12 @@ class SuperRooftopGame {
       if (hz.type === 'grandma' && !hz.announced && !hz.knockedAway && hz.x < this.worldWidth - 20) {
         hz.announced = true;
         soundEngine.playGrandmaBedtime(hz.variant);
+      } else if (hz.type === 'daniel' && !hz.announced && !hz.knockedAway && hz.x < this.worldWidth - 20) {
+        hz.announced = true;
+        soundEngine.playDanielTigers();
+      } else if (hz.type === 'krystina' && !hz.announced && !hz.knockedAway && hz.x < this.worldWidth - 20) {
+        hz.announced = true;
+        soundEngine.playKrystinaStop();
       } else if (
         hz.type === 'grandpa' &&
         !hz.isHulk &&
