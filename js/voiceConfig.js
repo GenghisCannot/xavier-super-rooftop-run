@@ -102,4 +102,24 @@ export const VOICE_CONFIG = {
     enabled: true,
     description: 'Gemini 2.5 Flash TTS voice for Krystina calling "Stop that, boys!"',
   },
+  santaHoHoHo: {
+    file: 'santa_hohoho.mp3',
+    enabled: true,
+    description: 'Gemini 2.5 Flash TTS voice for Santa Claus laughing "Ho, ho, ho! Merry Christmas!"',
+  },
+  rudolphMerry: {
+    file: 'rudolph_merry.mp3',
+    enabled: true,
+    description: 'Gemini 2.5 Flash TTS voice for Rudolph cheering "Watch my shiny red nose! Merry Christmas!"',
+  },
+  reindeerDash: {
+    file: 'reindeer_dash.mp3',
+    enabled: true,
+    description: 'Gemini 2.5 Flash TTS voice for festive Reindeer cheering "Dashing through the snow! Jingle all the way!"',
+  },
+  merryChristmasWin: {
+    file: 'merry_christmas_win.mp3',
+    enabled: true,
+    description: 'Gemini 2.5 Flash TTS Merry Christmas victory celebration voice',
+  },
 };

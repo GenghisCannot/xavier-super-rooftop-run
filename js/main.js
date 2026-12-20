@@ -7,7 +7,7 @@
  * - Birthday Party Meter with 6-second BIRTHDAY BLAST! confetti & rainbow mode
  */
 
-import { soundEngine } from './audio.js?v=27';
+import { soundEngine } from './audio.js?v=28';
 import {
   WORLD_HEIGHT,
   Player,
@@ -22,13 +22,13 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=27';
+} from './entities.js?v=28';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=27';
+} from './renderer.js?v=28';
 import {
   loadLeaderboard,
   recordHighScore,
@@ -39,6 +39,52 @@ const BASE_SPEED = 335;
 const PARTY_DURATION = 6.0;
 const DAISY_RIDE_DURATION = 30.0;
 
+/**
+ * Computes a live Countdown to Christmas using the user's local device date/time.
+ */
+function getChristmasCountdownInfo(now = new Date()) {
+  const year = now.getFullYear();
+  const month = now.getMonth(); // 0-indexed (11 = December)
+  const date = now.getDate();
+
+  if (month === 11 && date === 25) {
+    return {
+      isChristmasDay: true,
+      pill: "IT'S CHRISTMAS DAY! MERRY CHRISTMAS!",
+      hud: 'MERRY CHRISTMAS!',
+      banner: '★ MERRY CHRISTMAS! ★',
+    };
+  }
+
+  let target = new Date(year, 11, 25, 0, 0, 0, 0);
+  if (now >= target) {
+    target = new Date(year + 1, 11, 25, 0, 0, 0, 0);
+  }
+  const diffMs = Math.max(0, target.getTime() - now.getTime());
+  const totalMins = Math.floor(diffMs / 60000);
+  const days = Math.floor(totalMins / (60 * 24));
+  const hours = Math.floor((totalMins % (60 * 24)) / 60);
+  const mins = totalMins % 60;
+
+  if (days === 0) {
+    const hrsLabel = hours > 0 ? `${hours}H ${mins}M` : `${Math.max(1, mins)}M`;
+    return {
+      isChristmasDay: false,
+      pill: `CHRISTMAS EVE — ${hrsLabel} TO CHRISTMAS!`,
+      hud: `XMAS EVE · ${hrsLabel}!`,
+      banner: `★ CHRISTMAS EVE — ${hrsLabel}! ★`,
+    };
+  }
+
+  const dayWord = days === 1 ? 'DAY' : 'DAYS';
+  return {
+    isChristmasDay: false,
+    pill: `${days} ${dayWord}, ${hours} HRS TO CHRISTMAS!`,
+    hud: `${days} ${dayWord} TO CHRISTMAS!`,
+    banner: `★ ${days} ${dayWord} TO CHRISTMAS! ★`,
+  };
+}
+
 class SuperRooftopGame {
   constructor() {
     preloadSprites();
@@ -46,7 +92,16 @@ class SuperRooftopGame {
     this.ctx = this.canvas.getContext('2d');
 
     // UI Elements
+    this.gameRoot = document.getElementById('gameRoot');
     this.startOverlay = document.getElementById('startOverlay');
+    this.startRibbonText = document.getElementById('startRibbonText');
+    this.startTitleMain = document.getElementById('startTitleMain');
+    this.btnModeClassic = document.getElementById('btnModeClassic');
+    this.btnModeChristmas = document.getElementById('btnModeChristmas');
+    this.startChristmasCountdown = document.getElementById('startChristmasCountdown');
+    this.startChristmasCountdownText = document.getElementById('startChristmasCountdownText');
+    this.hudChristmasCountdown = document.getElementById('hudChristmasCountdown');
+    this.hudChristmasCountdownText = document.getElementById('hudChristmasCountdownText');
     this.hudOverlay = document.getElementById('hudOverlay');
     this.cardXavier = document.getElementById('cardXavier');
     this.cardIsaac = document.getElementById('cardIsaac');
@@ -83,6 +138,9 @@ class SuperRooftopGame {
     // Level Complete, Game Over & Family Leaderboard UI
     this.btnStartLeaderboard = document.getElementById('btnStartLeaderboard');
     this.levelCompleteOverlay = document.getElementById('levelCompleteOverlay');
+    this.completeCard = this.levelCompleteOverlay
+      ? this.levelCompleteOverlay.querySelector('.complete-card')
+      : null;
     this.completeTitle = document.getElementById('completeTitle');
     this.completeSubtitle = document.getElementById('completeSubtitle');
     this.completeScoreRow = document.getElementById('completeScoreRow');
@@ -139,6 +197,14 @@ class SuperRooftopGame {
     this.completeModalAction = 'next'; // 'next' | 'retry'
     this.selectedCharacter = 'xavier';
     this.grandparentVariant = 'default'; // 'default' (Grandma & Grandpa) | 'linda_kim' (Kaia-only Ma Linda & Pa Kim)
+    try {
+      this.christmasMode = localStorage.getItem('xavier_run_christmas_mode') === '1';
+    } catch {
+      this.christmasMode = false;
+    }
+    this._xmasCountdown = getChristmasCountdownInfo();
+    soundEngine.setChristmasMode(this.christmasMode);
+
     this.level = 1;
     this.levelConfig = getLevelConfig(1);
     this.levelDistance = 0;
@@ -173,8 +239,12 @@ class SuperRooftopGame {
     this._lastTimestamp = performance.now();
     this._setupResize();
     this._setupControls();
+    this._applyChristmasModeUI();
     this._syncMuteIcon();
     this._initStartBackgroundWorld();
+
+    // Keep live Christmas countdown fresh every 30 seconds
+    this._countdownInterval = setInterval(() => this._refreshChristmasCountdown(), 30000);
 
     // Expose safe inspection hook for verification & debugging
     window.__GAME__ = this;
@@ -281,6 +351,22 @@ class SuperRooftopGame {
       this.cardKaia.addEventListener('click', () => pickCharacter('kaia'));
     }
 
+    // Mode Toggle (Classic vs Christmas Mode)
+    if (this.btnModeClassic) {
+      this.btnModeClassic.addEventListener('click', () => {
+        soundEngine.unlock();
+        this.setChristmasMode(false);
+        soundEngine.playSelect('xavier');
+      });
+    }
+    if (this.btnModeChristmas) {
+      this.btnModeChristmas.addEventListener('click', () => {
+        soundEngine.unlock();
+        this.setChristmasMode(true);
+        soundEngine.playSelect('xavier');
+      });
+    }
+
     // Top-corner HUD buttons (stop propagation so tapping them never triggers a jump)
     this.btnHome.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.btnHome.addEventListener('click', (e) => {
@@ -294,6 +380,9 @@ class SuperRooftopGame {
       e.stopPropagation();
       soundEngine.toggleMute();
       this._syncMuteIcon();
+      if (!soundEngine.muted && this.mode === 'PLAYING' && this.christmasMode) {
+        soundEngine.startChristmasMusic();
+      }
     });
 
     this.btnDismissRotate.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -464,6 +553,9 @@ class SuperRooftopGame {
       if (e.code === 'KeyM') {
         soundEngine.toggleMute();
         this._syncMuteIcon();
+        if (!soundEngine.muted && this.mode === 'PLAYING' && this.christmasMode) {
+          soundEngine.startChristmasMusic();
+        }
         return;
       }
 
@@ -531,6 +623,69 @@ class SuperRooftopGame {
     this.btnMute.setAttribute('aria-pressed', String(isMuted));
   }
 
+  setChristmasMode(enabled) {
+    const next = Boolean(enabled);
+    this.christmasMode = next;
+    try {
+      localStorage.setItem('xavier_run_christmas_mode', next ? '1' : '0');
+    } catch {
+      // Ignore storage errors in private browsing
+    }
+    soundEngine.setChristmasMode(next);
+    if (!next) {
+      soundEngine.stopChristmasMusic();
+    } else if (this.mode === 'PLAYING' && !soundEngine.muted) {
+      soundEngine.startChristmasMusic();
+    }
+    this._applyChristmasModeUI();
+    if (this.mode === 'START') {
+      this._initStartBackgroundWorld();
+    } else {
+      this._updateHUD(true);
+    }
+  }
+
+  _refreshChristmasCountdown() {
+    this._xmasCountdown = getChristmasCountdownInfo();
+    if (this.startChristmasCountdownText) {
+      this.startChristmasCountdownText.textContent = this._xmasCountdown.pill;
+    }
+    if (this.hudChristmasCountdownText) {
+      this.hudChristmasCountdownText.textContent = this._xmasCountdown.hud;
+    }
+  }
+
+  _applyChristmasModeUI() {
+    const xmas = this.christmasMode;
+    this._refreshChristmasCountdown();
+
+    if (this.gameRoot) {
+      this.gameRoot.classList.toggle('christmas-mode', xmas);
+    }
+    if (this.btnModeClassic) {
+      this.btnModeClassic.classList.toggle('active', !xmas);
+      this.btnModeClassic.setAttribute('aria-pressed', String(!xmas));
+    }
+    if (this.btnModeChristmas) {
+      this.btnModeChristmas.classList.toggle('active', xmas);
+      this.btnModeChristmas.setAttribute('aria-pressed', String(xmas));
+    }
+    if (this.startRibbonText) {
+      this.startRibbonText.textContent = xmas
+        ? 'MERRY CHRISTMAS, XAVIER!'
+        : 'HAPPY 4TH BIRTHDAY XAVIER';
+    }
+    if (this.startTitleMain) {
+      this.startTitleMain.textContent = xmas ? 'CHRISTMAS ROOFTOP RUN' : 'SUPER ROOFTOP RUN';
+    }
+    if (this.startChristmasCountdown) {
+      this.startChristmasCountdown.classList.toggle('hidden', !xmas);
+    }
+    if (this.partyBlastPill) {
+      this.partyBlastPill.textContent = xmas ? 'CHRISTMAS BLAST!' : 'BIRTHDAY BLAST!';
+    }
+  }
+
   /* ========================================================================
      State Transitions
      ======================================================================== */
@@ -540,7 +695,10 @@ class SuperRooftopGame {
       this.worldWidth,
       this.groundBaseY,
       'xavier',
-      false
+      false,
+      getLevelConfig(1),
+      'default',
+      this.christmasMode
     );
     this.rooftops = rooftops;
     this.collectibles = collectibles;
@@ -616,7 +774,8 @@ class SuperRooftopGame {
       this.selectedCharacter,
       true,
       this.levelConfig,
-      this.grandparentVariant
+      this.grandparentVariant,
+      this.christmasMode
     );
     this.rooftops = rooftops;
     this.collectibles = collectibles;
@@ -638,15 +797,25 @@ class SuperRooftopGame {
     this.daisy = new Daisy(this.player.x, this.groundBaseY, dogType);
 
     // Friendly celebration burst announcing the level!
-    spawnStarBurst(this.particles, this.player.x, this.player.y - 50, 14, '#facc15');
+    spawnStarBurst(this.particles, this.player.x, this.player.y - 50, 14, this.christmasMode ? '#4ade80' : '#facc15');
     const banner =
       this.level === 1
-        ? `GO ${this._getHeroDisplayName(true)}!`
+        ? this.christmasMode
+          ? `HO HO GO ${this._getHeroDisplayName(true)}!`
+          : `GO ${this._getHeroDisplayName(true)}!`
         : `LEVEL ${this.level}: ${this.levelConfig.name}!`;
     this._spawnPopup(this.player.x + 86, this.player.y - this.player.height - 72, banner, '#facc15', '#1a1a2e', 24);
 
-    // Toggle overlays
+    // Toggle overlays & festive music
     soundEngine.stopHappyBirthdaySong();
+    if (this.christmasMode) {
+      soundEngine.startChristmasMusic();
+    } else {
+      soundEngine.stopChristmasMusic();
+    }
+    if (this.completeCard) {
+      this.completeCard.classList.remove('xmas-victory');
+    }
     this.startOverlay.classList.add('hidden');
     this.levelCompleteOverlay.classList.add('hidden');
     if (this.birthdayCakeOverlay) {
@@ -680,24 +849,37 @@ class SuperRooftopGame {
     this.pointerDragY = null;
     this.isFlyUpKeyHeld = false;
     this.isFlyDownKeyHeld = false;
+    soundEngine.stopChristmasMusic();
 
     const bonus = this.levelConfig.finishBonus;
     this.score += bonus;
     this.scoreSavedForScreen = false;
     recordHighScore(this.score);
 
-    const isXavierBirthday = this.selectedCharacter === 'xavier';
+    const isXavierBirthday = !this.christmasMode && this.selectedCharacter === 'xavier';
     spawnConfettiCannon(this.particles, this.worldWidth, this.worldHeight);
     spawnFireworks(this.particles, this.player.x + 60, this.player.y - 110);
 
     // Populate Level Complete & Leaderboard modal
     const nextCfg = getLevelConfig(this.level + 1);
-    this.completeTitle.textContent = `LEVEL ${this.level} COMPLETE!`;
-    this.completeSubtitle.textContent = `${this.levelConfig.name} CLEARED!`;
+    if (this.christmasMode) {
+      this._refreshChristmasCountdown();
+      this.completeTitle.textContent = '🎄 MERRY CHRISTMAS! 🎅';
+      this.completeSubtitle.textContent = `NORTH POLE LVL ${this.level} CLEARED! — ${this._xmasCountdown.hud}`;
+      if (this.completeCard) {
+        this.completeCard.classList.add('xmas-victory');
+      }
+    } else {
+      this.completeTitle.textContent = `LEVEL ${this.level} COMPLETE!`;
+      this.completeSubtitle.textContent = `${this.levelConfig.name} CLEARED!`;
+      if (this.completeCard) {
+        this.completeCard.classList.remove('xmas-victory');
+      }
+    }
     this.completeScoreRow.classList.remove('hidden', 'single-stat');
     this.completeBonusBox.classList.remove('hidden', 'stat-high-score');
     this.completeBonusBox.classList.add('stat-bonus');
-    this.completeBonusLabel.textContent = 'LEVEL BONUS';
+    this.completeBonusLabel.textContent = this.christmasMode ? 'NORTH POLE BONUS' : 'LEVEL BONUS';
     this.completeScoreValue.textContent = String(this.score);
     this.completeBonusValue.textContent = `+${bonus}`;
 
@@ -714,7 +896,10 @@ class SuperRooftopGame {
     this._renderLeaderboardList(loadLeaderboard(), this.lastSavedEntryId);
     this.daisyRidePill.classList.add('hidden');
 
-    if (isXavierBirthday && this.birthdayCakeOverlay) {
+    if (this.christmasMode) {
+      soundEngine.playChristmasVictory();
+      this.levelCompleteOverlay.classList.remove('hidden');
+    } else if (isXavierBirthday && this.birthdayCakeOverlay) {
       // Xavier-Exclusive Special Birthday Cake Popup + Real Human Happy Birthday Song!
       this._resetBirthdayCakeState();
       this.levelCompleteOverlay.classList.add('hidden');
@@ -739,6 +924,11 @@ class SuperRooftopGame {
     this.isFlyUpKeyHeld = false;
     this.isFlyDownKeyHeld = false;
     this.scoreSavedForScreen = false;
+    soundEngine.stopChristmasMusic();
+
+    if (this.completeCard) {
+      this.completeCard.classList.remove('xmas-victory');
+    }
 
     const { highScore, isNewRecord } = recordHighScore(this.score);
 
@@ -762,6 +952,12 @@ class SuperRooftopGame {
         ? `DANIEL CHEERED "GO THE TIGERS!" — LVL ${this.level}`
         : reason === 'krystina'
         ? `KRYSTINA SAID "STOP THAT BOYS!" — LVL ${this.level}`
+        : reason === 'santa'
+        ? `SANTA LAUGHED "HO HO HO!" — LVL ${this.level}`
+        : reason === 'rudolph'
+        ? `RUDOLPH BOOPED ${heroName} WITH HIS RED NOSE! — LVL ${this.level}`
+        : reason === 'reindeer'
+        ? `SANTA'S REINDEER DASHED PAST ${heroName}! — LVL ${this.level}`
         : `${heroName} RAN OUT OF HEARTS — LVL ${this.level}`;
     this.completeScoreRow.classList.remove('hidden', 'single-stat');
     this.completeBonusBox.classList.remove('hidden', 'stat-bonus');
@@ -788,6 +984,9 @@ class SuperRooftopGame {
   }
 
   _openLeaderboardOnly() {
+    if (this.completeCard) {
+      this.completeCard.classList.remove('xmas-victory');
+    }
     this.completeTitle.textContent = 'FAMILY LEADERBOARD';
     this.completeSubtitle.textContent = 'TOP ROOFTOP SUPERHEROES!';
     this.completeScoreRow.classList.add('hidden');
@@ -838,6 +1037,10 @@ class SuperRooftopGame {
 
   returnToStart() {
     soundEngine.stopHappyBirthdaySong();
+    soundEngine.stopChristmasMusic();
+    if (this.completeCard) {
+      this.completeCard.classList.remove('xmas-victory');
+    }
     this.mode = 'START';
     this.partyActive = false;
     this.partyTimer = 0;
@@ -856,6 +1059,7 @@ class SuperRooftopGame {
     }
     this.hudOverlay.classList.add('hidden');
     this.startOverlay.classList.remove('hidden');
+    this._applyChristmasModeUI();
     this._syncRotateHint();
     this._initStartBackgroundWorld();
   }
@@ -999,14 +1203,25 @@ class SuperRooftopGame {
     const isGrandpa = hazard.type === 'grandpa';
     const isDaniel = hazard.type === 'daniel';
     const isKrystina = hazard.type === 'krystina';
+    const isSanta = hazard.type === 'santa';
+    const isRudolph = hazard.type === 'rudolph';
+    const isReindeer = hazard.type === 'reindeer';
+    const isCharacterHazard =
+      isGrandma || isGrandpa || isDaniel || isKrystina || isSanta || isRudolph || isReindeer;
     const isLindaKim = hazard.variant === 'linda_kim';
 
-    // During Birthday Blast or Super Dog Flight, playfully bonk hazards away into stars!
+    // During Birthday/Christmas Blast or Super Dog Flight, playfully bonk hazards away into stars!
     if (this.partyActive || this.player.ridingDaisy) {
       hazard.knockAway();
-      this.score += isGrandma || isGrandpa || isDaniel || isKrystina ? 5 : 2;
+      this.score += isCharacterHazard ? 5 : 2;
       soundEngine.playCollect('basketball', this.combo + 2);
-      spawnStarBurst(this.particles, hazard.x, hazard.y - 20, 12, isGrandpa ? '#4ade80' : '#facc15');
+      spawnStarBurst(
+        this.particles,
+        hazard.x,
+        hazard.y - 20,
+        12,
+        isGrandpa ? '#4ade80' : isSanta || isRudolph ? '#ef4444' : isReindeer ? '#22c55e' : '#facc15'
+      );
       this._spawnPopup(
         hazard.x + 56,
         hazard.y - 112,
@@ -1022,11 +1237,17 @@ class SuperRooftopGame {
           ? 'GO TIGERS! +5'
           : isKrystina
           ? 'NICE TRY! +5'
+          : isSanta
+          ? 'HO HO BONK! +5'
+          : isRudolph
+          ? 'RUDOLPH +5'
+          : isReindeer
+          ? 'JINGLE BONK! +5'
           : this.player.ridingDaisy
           ? 'WOOF! BONK!'
           : 'BAM!',
-        isGrandpa ? '#22c55e' : '#facc15',
-        '#1a1a2e',
+        isGrandpa ? '#22c55e' : isSanta ? '#dc2626' : isRudolph ? '#ef4444' : isReindeer ? '#16a34a' : '#facc15',
+        isSanta || isRudolph || isReindeer ? '#ffffff' : '#1a1a2e',
         26,
         -88
       );
@@ -1061,6 +1282,12 @@ class SuperRooftopGame {
         ? 'GO TIGERS!'
         : isKrystina
         ? 'STOP THAT!'
+        : isSanta
+        ? 'HO HO HO!'
+        : isRudolph
+        ? 'RED NOSE!'
+        : isReindeer
+        ? 'JINGLE BELLS!'
         : null;
       if (this.player.character === 'xavier') {
         spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 45, 30);
@@ -1090,7 +1317,7 @@ class SuperRooftopGame {
         this.player.x,
         this.player.y - 36,
         12,
-        isGrandpa ? '#22c55e' : isDaniel ? '#facc15' : '#ef4444'
+        isGrandpa ? '#22c55e' : isDaniel ? '#facc15' : isReindeer ? '#16a34a' : '#ef4444'
       );
 
       if (this.player.hearts <= 0) {
@@ -1105,8 +1332,14 @@ class SuperRooftopGame {
             ? 'TIGERS!!'
             : isKrystina
             ? 'STOP THAT!!'
+            : isSanta
+            ? 'HO HO HO!!'
+            : isRudolph
+            ? 'RED NOSE!!'
+            : isReindeer
+            ? 'JINGLE!!'
             : 'OOPS!',
-          isGrandpa ? '#22c55e' : isDaniel ? '#facc15' : '#ef4444',
+          isGrandpa ? '#22c55e' : isDaniel ? '#facc15' : isReindeer ? '#16a34a' : '#ef4444',
           isGrandpa ? '#052e16' : isDaniel ? '#090d16' : '#ffffff',
           32,
           -98
@@ -1123,6 +1356,12 @@ class SuperRooftopGame {
           ? 'daniel'
           : isKrystina
           ? 'krystina'
+          : isSanta
+          ? 'santa'
+          : isRudolph
+          ? 'rudolph'
+          : isReindeer
+          ? 'reindeer'
           : 'hearts';
         this._triggerRunOver(reason);
         return;
@@ -1140,8 +1379,14 @@ class SuperRooftopGame {
           ? 'TIGERS! -1 ❤️'
           : isKrystina
           ? 'STOP THAT! -1 ❤️'
+          : isSanta
+          ? 'HO HO HO! -1 ❤️'
+          : isRudolph
+          ? 'RED NOSE! -1 ❤️'
+          : isReindeer
+          ? 'JINGLE! -1 ❤️'
           : 'OUCH! -1 ❤️',
-        isGrandpa ? '#22c55e' : isDaniel ? '#facc15' : '#ef4444',
+        isGrandpa ? '#22c55e' : isDaniel ? '#facc15' : isReindeer ? '#16a34a' : '#ef4444',
         isGrandpa ? '#052e16' : isDaniel ? '#090d16' : '#ffffff',
         32,
         -98
@@ -1193,8 +1438,8 @@ class SuperRooftopGame {
       new ComicPopup(
         this.worldWidth * 0.5,
         this.worldHeight * 0.34,
-        'BIRTHDAY BLAST!!',
-        '#ef4444',
+        this.christmasMode ? 'CHRISTMAS BLAST!!' : 'BIRTHDAY BLAST!!',
+        this.christmasMode ? '#16a34a' : '#ef4444',
         '#fef08a'
       )
     );
@@ -1262,7 +1507,9 @@ class SuperRooftopGame {
         false,
         false,
         this.levelConfig,
-        false
+        false,
+        'default',
+        this.christmasMode
       );
     }
 
@@ -1369,7 +1616,8 @@ class SuperRooftopGame {
           this.player.ridingDaisy,
           this.levelConfig,
           true,
-          this.grandparentVariant
+          this.grandparentVariant,
+          this.christmasMode
         );
       }
     }
@@ -1388,6 +1636,15 @@ class SuperRooftopGame {
       } else if (hz.type === 'krystina' && !hz.announced && !hz.knockedAway && hz.x < this.worldWidth - 20) {
         hz.announced = true;
         soundEngine.playKrystinaStop();
+      } else if (hz.type === 'santa' && !hz.announced && !hz.knockedAway && hz.x < this.worldWidth - 20) {
+        hz.announced = true;
+        soundEngine.playSantaHoHoHo();
+      } else if (hz.type === 'rudolph' && !hz.announced && !hz.knockedAway && hz.x < this.worldWidth - 20) {
+        hz.announced = true;
+        soundEngine.playRudolphMerry();
+      } else if (hz.type === 'reindeer' && !hz.announced && !hz.knockedAway && hz.x < this.worldWidth - 20) {
+        hz.announced = true;
+        soundEngine.playReindeerDash();
       } else if (
         hz.type === 'grandpa' &&
         !hz.isHulk &&
@@ -1603,6 +1860,12 @@ class SuperRooftopGame {
         cache.rideEnding = false;
       }
 
+      const showXmasHud = this.christmasMode && !this.partyActive && !riding;
+      if (this.hudChristmasCountdown && (forceBadgeRedraw || cache.showXmasHud !== showXmasHud)) {
+        cache.showXmasHud = showXmasHud;
+        this.hudChristmasCountdown.classList.toggle('hidden', !showXmasHud);
+      }
+
       if (forceBadgeRedraw || cache.hasSuit !== this.player.hasSuit) {
         cache.hasSuit = this.player.hasSuit;
         this.heroStatusBadge.classList.toggle('powered', this.player.hasSuit);
@@ -1634,6 +1897,10 @@ class SuperRooftopGame {
       time: this.time,
       scrollDistance: this.scrollDistance,
       partyActive: this.partyActive,
+      christmasMode: this.christmasMode,
+      christmasBannerText: this._xmasCountdown
+        ? this._xmasCountdown.banner
+        : '★ MERRY CHRISTMAS! ★',
       levelTheme: this.mode === 'START' ? 'sunny' : this.levelConfig.theme,
       finishGate: this.finishGate,
       rooftops: this.rooftops,

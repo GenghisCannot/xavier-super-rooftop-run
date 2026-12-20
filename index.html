@@ -32,7 +32,7 @@
     rel="stylesheet"
   />
 
-  <link rel="stylesheet" href="css/style.css?v=27" />
+  <link rel="stylesheet" href="css/style.css?v=28" />
 </head>
 <body>
   <main id="gameRoot" class="game-root">
@@ -138,6 +138,11 @@
           <span id="daisyRideLabel">SUPER DAISY</span>
           <strong id="daisyRideTime">30s</strong>
         </div>
+        <!-- Live Christmas Countdown Pill (Christmas Mode only!) -->
+        <div id="hudChristmasCountdown" class="xmas-hud-countdown hidden" aria-label="Countdown to Christmas">
+          <span aria-hidden="true">🎄</span>
+          <span id="hudChristmasCountdownText">5 DAYS TO CHRISTMAS!</span>
+        </div>
       </div>
 
       <!-- Hearts, Hero Status & Score -->
@@ -206,9 +211,9 @@
     <section id="startOverlay" class="start-overlay" aria-label="Choose your hero">
       <!-- Top Utility Bar (Zero overlap in portrait or landscape) -->
       <div class="start-topbar">
-        <div class="birthday-ribbon">
+        <div id="startRibbon" class="birthday-ribbon">
           <span class="sparkle-star" aria-hidden="true">★</span>
-          <span class="birthday-text">HAPPY 4TH BIRTHDAY XAVIER</span>
+          <span id="startRibbonText" class="birthday-text">HAPPY 4TH BIRTHDAY XAVIER</span>
           <span class="sparkle-star" aria-hidden="true">★</span>
         </div>
 
@@ -228,8 +233,25 @@
 
       <header class="start-header">
         <h1 class="game-title">
-          <span class="title-accent">XAVIER'S</span> SUPER ROOFTOP RUN
+          <span id="startTitleAccent" class="title-accent">XAVIER'S</span>
+          <span id="startTitleMain">SUPER ROOFTOP RUN</span>
         </h1>
+        <!-- Mode Toggle (Classic vs Christmas Mode) + Live Christmas Countdown -->
+        <div class="mode-bar">
+          <div class="mode-toggle-group" role="group" aria-label="Game Mode">
+            <button id="btnModeClassic" class="mode-toggle-btn active" type="button" aria-pressed="true">
+              <span aria-hidden="true">🎂</span> CLASSIC
+            </button>
+            <button id="btnModeChristmas" class="mode-toggle-btn" type="button" aria-pressed="false">
+              <span aria-hidden="true">🎄</span> CHRISTMAS
+            </button>
+          </div>
+          <div id="startChristmasCountdown" class="xmas-countdown-pill hidden" aria-live="polite">
+            <span aria-hidden="true">🎅</span>
+            <span id="startChristmasCountdownText">5 DAYS TO CHRISTMAS!</span>
+            <span aria-hidden="true">❄️</span>
+          </div>
+        </div>
       </header>
 
       <!-- Three Hero Selection Dossier Cards -->
@@ -466,6 +488,6 @@
     </div>
   </main>
 
-  <script type="module" src="js/main.js?v=27"></script>
+  <script type="module" src="js/main.js?v=28"></script>
 </body>
 </html>

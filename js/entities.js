@@ -768,9 +768,13 @@ export class Hazard {
       }
       return { x: this.x - 22, y: this.y - 96, w: 44, h: 96 };
     }
-    if (this.type === 'grandma' || this.type === 'daniel' || this.type === 'krystina') {
-      // Generous, fair hitbox so jumping over family enemies feels crisp!
+    if (this.type === 'grandma' || this.type === 'daniel' || this.type === 'krystina' || this.type === 'santa') {
+      // Generous, fair hitbox so jumping over family / Santa enemies feels crisp!
       return { x: this.x - 22, y: this.y - 96, w: 44, h: 96 };
+    }
+    if (this.type === 'rudolph' || this.type === 'reindeer') {
+      // Prancing reindeer hitbox (fair & jumpable!)
+      return { x: this.x - 24, y: this.y - 84, w: 48, h: 84 };
     }
     if (this.type === 'cone') {
       return { x: this.x - 16, y: this.y - 40, w: 32, h: 40 };
@@ -824,9 +828,21 @@ export class Hazard {
       return;
     }
 
-    if (this.type === 'grandma' || this.type === 'daniel' || this.type === 'krystina') {
-      // Marches briskly left across their rooftop toward the heroes, staying safely on the roof!
-      const marchSpeed = this.type === 'daniel' ? 42 : 38;
+    if (
+      this.type === 'grandma' ||
+      this.type === 'daniel' ||
+      this.type === 'krystina' ||
+      this.type === 'santa' ||
+      this.type === 'rudolph' ||
+      this.type === 'reindeer'
+    ) {
+      // Marches / prances briskly left across their rooftop toward the heroes, staying safely on the roof!
+      const marchSpeed =
+        this.type === 'rudolph' || this.type === 'reindeer'
+          ? 52
+          : this.type === 'daniel'
+          ? 42
+          : 38;
       if (this.roof) {
         this.localOffset = Math.max(66, this.localOffset - marchSpeed * dt);
         this.x = this.roof.x + this.localOffset;
@@ -1111,6 +1127,10 @@ export class WorldSpawner {
     this.grandmaCooldown = 6;
     this.danielCooldown = 2;
     this.krystinaCooldown = 4;
+    this.santaCooldown = 2;
+    this.rudolphCooldown = 4;
+    this.reindeerCooldown = 6;
+    this.reindeerNameIdx = 0;
   }
 
   createInitialWorld(
@@ -1119,7 +1139,8 @@ export class WorldSpawner {
     character = 'xavier',
     includeGameplayObjects = true,
     levelConfig = getLevelConfig(1),
-    grandparentVariant = 'default'
+    grandparentVariant = 'default',
+    christmasMode = false
   ) {
     this.reset();
     const isXavier = includeGameplayObjects && character === 'xavier';
@@ -1173,7 +1194,8 @@ export class WorldSpawner {
         false,
         levelConfig,
         includeGameplayObjects,
-        grandparentVariant
+        grandparentVariant,
+        christmasMode
       );
     }
     return { rooftops, collectibles, powerUps, hazards, goals };
@@ -1212,7 +1234,8 @@ export class WorldSpawner {
     ridingDaisy = false,
     levelConfig = getLevelConfig(1),
     isActiveGameplay = true,
-    grandparentVariant = 'default'
+    grandparentVariant = 'default',
+    christmasMode = false
   ) {
     const isXavier = isActiveGameplay && character === 'xavier';
     const gpVariant = character === 'kaia' && grandparentVariant === 'linda_kim' ? 'linda_kim' : 'default';
@@ -1299,62 +1322,107 @@ export class WorldSpawner {
     const pickHazard = (pool) => pool[Math.floor(Math.random() * pool.length)];
 
     const isBoysRun = isActiveGameplay && (character === 'xavier' || character === 'isaac');
+    let spawnedSpecialEnemy = false;
 
-    this.grandpaCooldown--;
-    this.grandmaCooldown--;
-    if (isBoysRun) {
-      this.danielCooldown--;
-      this.krystinaCooldown--;
+    if (christmasMode && isActiveGameplay) {
+      this.santaCooldown--;
+      this.rudolphCooldown--;
+      this.reindeerCooldown--;
+
+      if (this.santaCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
+        // Jolly Santa Claus marches out cheering "HO HO HO!"
+        const gx = hazardSafeStart + hazardSpan * 0.68;
+        hazards.push(new Hazard(gx, roof.y, 'santa', roof));
+        this.santaCooldown = 5 + Math.floor(Math.random() * 2);
+        if (this.rudolphCooldown <= 0) this.rudolphCooldown = 2;
+        if (this.reindeerCooldown <= 0) this.reindeerCooldown = 2;
+        collectibles.push(new Collectible(gx - 28, roof.y - 194, 'gift'));
+        collectibles.push(new Collectible(gx + 26, roof.y - 210, 'cupcake'));
+        spawnedSpecialEnemy = true;
+      } else if (this.rudolphCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
+        // Rudolph the Red-Nosed Reindeer prances out with glowing red nose!
+        const gx = hazardSafeStart + hazardSpan * 0.68;
+        hazards.push(new Hazard(gx, roof.y, 'rudolph', roof));
+        this.rudolphCooldown = 5 + Math.floor(Math.random() * 2);
+        if (this.santaCooldown <= 0) this.santaCooldown = 2;
+        if (this.reindeerCooldown <= 0) this.reindeerCooldown = 2;
+        collectibles.push(new Collectible(gx - 28, roof.y - 186, 'footy'));
+        collectibles.push(new Collectible(gx + 26, roof.y - 202, 'gift'));
+        spawnedSpecialEnemy = true;
+      } else if (this.reindeerCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
+        // Santa's other reindeer (Dasher, Prancer, Comet, Blitzen, Vixen) prance across snowy rooftops!
+        const team = ['DASHER', 'PRANCER', 'COMET', 'BLITZEN', 'VIXEN'];
+        const rName = team[this.reindeerNameIdx++ % team.length];
+        const gx = hazardSafeStart + hazardSpan * 0.68;
+        hazards.push(new Hazard(gx, roof.y, 'reindeer', roof, rName));
+        this.reindeerCooldown = 4 + Math.floor(Math.random() * 2);
+        if (this.santaCooldown <= 0) this.santaCooldown = 2;
+        if (this.rudolphCooldown <= 0) this.rudolphCooldown = 2;
+        collectibles.push(new Collectible(gx - 28, roof.y - 186, 'basketball'));
+        collectibles.push(new Collectible(gx + 26, roof.y - 202, 'pizza'));
+        spawnedSpecialEnemy = true;
+      }
+    } else {
+      this.grandpaCooldown--;
+      this.grandmaCooldown--;
+      if (isBoysRun) {
+        this.danielCooldown--;
+        this.krystinaCooldown--;
+      }
+
+      if (isBoysRun && this.danielCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
+        // Daniel marches out exclusively for Xavier & Issac cheering "GO THE TIGERS!"
+        const gx = hazardSafeStart + hazardSpan * 0.68;
+        hazards.push(new Hazard(gx, roof.y, 'daniel', roof));
+        this.danielCooldown = 6 + Math.floor(Math.random() * 2);
+        if (this.krystinaCooldown <= 0) this.krystinaCooldown = 2;
+        if (this.grandpaCooldown <= 0) this.grandpaCooldown = 2;
+        if (this.grandmaCooldown <= 0) this.grandmaCooldown = 2;
+
+        collectibles.push(new Collectible(gx - 28, roof.y - 190, 'footy'));
+        collectibles.push(new Collectible(gx + 26, roof.y - 206, isXavier ? 'gift' : 'pizza'));
+        spawnedSpecialEnemy = true;
+      } else if (isBoysRun && this.krystinaCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
+        // Krystina marches out exclusively for Xavier & Issac saying "STOP THAT BOYS!"
+        const gx = hazardSafeStart + hazardSpan * 0.68;
+        hazards.push(new Hazard(gx, roof.y, 'krystina', roof));
+        this.krystinaCooldown = 6 + Math.floor(Math.random() * 2);
+        if (this.danielCooldown <= 0) this.danielCooldown = 2;
+        if (this.grandpaCooldown <= 0) this.grandpaCooldown = 2;
+        if (this.grandmaCooldown <= 0) this.grandmaCooldown = 2;
+
+        collectibles.push(new Collectible(gx - 28, roof.y - 190, this._randomCollectible(partyActive, isXavier)));
+        collectibles.push(new Collectible(gx + 26, roof.y - 206, isXavier ? 'cupcake' : 'pizza'));
+        spawnedSpecialEnemy = true;
+      } else if (this.grandpaCooldown <= 0 && roof.w >= 350 && hazardSpan >= 80) {
+        // Grandpa (or Kaia's Pa Kim!) marches out as human, then Hulks out green yelling "GEMINI!" as you approach!
+        const gx = hazardSafeStart + hazardSpan * 0.72;
+        hazards.push(new Hazard(gx, roof.y, 'grandpa', roof, gpVariant));
+        this.grandpaCooldown = 5 + Math.floor(Math.random() * 2);
+        if (this.grandmaCooldown <= 0) this.grandmaCooldown = 2;
+        if (this.danielCooldown <= 0) this.danielCooldown = 2;
+        if (this.krystinaCooldown <= 0) this.krystinaCooldown = 2;
+
+        collectibles.push(new Collectible(gx - 30, roof.y - 208, this._randomCollectible(partyActive, isXavier)));
+        collectibles.push(new Collectible(gx + 26, roof.y - 224, isXavier ? 'gift' : 'pizza'));
+        spawnedSpecialEnemy = true;
+      } else if (this.grandmaCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
+        // Grandma (or Kaia's Ma Linda!) marches out on her rooftop telling the kids "TIME FOR BED!"
+        const gx = hazardSafeStart + hazardSpan * 0.68;
+        hazards.push(new Hazard(gx, roof.y, 'grandma', roof, gpVariant));
+        this.grandmaCooldown = 5 + Math.floor(Math.random() * 2);
+        if (this.grandpaCooldown <= 0) this.grandpaCooldown = 2;
+        if (this.danielCooldown <= 0) this.danielCooldown = 2;
+        if (this.krystinaCooldown <= 0) this.krystinaCooldown = 2;
+
+        collectibles.push(new Collectible(gx - 28, roof.y - 188, this._randomCollectible(partyActive, isXavier)));
+        collectibles.push(new Collectible(gx + 26, roof.y - 204, isXavier ? 'cupcake' : 'pizza'));
+        spawnedSpecialEnemy = true;
+      }
     }
 
-    if (isBoysRun && this.danielCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
-      // Daniel marches out exclusively for Xavier & Issac cheering "GO THE TIGERS!"
-      const gx = hazardSafeStart + hazardSpan * 0.68;
-      hazards.push(new Hazard(gx, roof.y, 'daniel', roof));
-      this.danielCooldown = 6 + Math.floor(Math.random() * 2);
-      if (this.krystinaCooldown <= 0) this.krystinaCooldown = 2;
-      if (this.grandpaCooldown <= 0) this.grandpaCooldown = 2;
-      if (this.grandmaCooldown <= 0) this.grandmaCooldown = 2;
-
-      // High footy/pizza reward collectibles arching cleanly above Daniel!
-      collectibles.push(new Collectible(gx - 28, roof.y - 190, 'footy'));
-      collectibles.push(new Collectible(gx + 26, roof.y - 206, isXavier ? 'gift' : 'pizza'));
-    } else if (isBoysRun && this.krystinaCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
-      // Krystina marches out exclusively for Xavier & Issac saying "STOP THAT BOYS!"
-      const gx = hazardSafeStart + hazardSpan * 0.68;
-      hazards.push(new Hazard(gx, roof.y, 'krystina', roof));
-      this.krystinaCooldown = 6 + Math.floor(Math.random() * 2);
-      if (this.danielCooldown <= 0) this.danielCooldown = 2;
-      if (this.grandpaCooldown <= 0) this.grandpaCooldown = 2;
-      if (this.grandmaCooldown <= 0) this.grandmaCooldown = 2;
-
-      // High reward collectibles arching cleanly above Krystina!
-      collectibles.push(new Collectible(gx - 28, roof.y - 190, this._randomCollectible(partyActive, isXavier)));
-      collectibles.push(new Collectible(gx + 26, roof.y - 206, isXavier ? 'cupcake' : 'pizza'));
-    } else if (this.grandpaCooldown <= 0 && roof.w >= 350 && hazardSpan >= 80) {
-      // Grandpa (or Kaia's Pa Kim!) marches out as human, then Hulks out green yelling "GEMINI!" as you approach!
-      const gx = hazardSafeStart + hazardSpan * 0.72;
-      hazards.push(new Hazard(gx, roof.y, 'grandpa', roof, gpVariant));
-      this.grandpaCooldown = 5 + Math.floor(Math.random() * 2);
-      if (this.grandmaCooldown <= 0) this.grandmaCooldown = 2;
-      if (this.danielCooldown <= 0) this.danielCooldown = 2;
-      if (this.krystinaCooldown <= 0) this.krystinaCooldown = 2;
-
-      // High reward collectibles arching cleanly above Hulk Grandpa / Pa Kim!
-      collectibles.push(new Collectible(gx - 30, roof.y - 208, this._randomCollectible(partyActive, isXavier)));
-      collectibles.push(new Collectible(gx + 26, roof.y - 224, isXavier ? 'gift' : 'pizza'));
-    } else if (this.grandmaCooldown <= 0 && roof.w >= 340 && hazardSpan >= 80) {
-      // Grandma (or Kaia's Ma Linda!) marches out on her rooftop telling the kids "TIME FOR BED!"
-      const gx = hazardSafeStart + hazardSpan * 0.68;
-      hazards.push(new Hazard(gx, roof.y, 'grandma', roof, gpVariant));
-      this.grandmaCooldown = 5 + Math.floor(Math.random() * 2);
-      if (this.grandpaCooldown <= 0) this.grandpaCooldown = 2;
-      if (this.danielCooldown <= 0) this.danielCooldown = 2;
-      if (this.krystinaCooldown <= 0) this.krystinaCooldown = 2;
-
-      // High reward collectibles arching cleanly above Grandma / Ma Linda to encourage jumping over her!
-      collectibles.push(new Collectible(gx - 28, roof.y - 188, this._randomCollectible(partyActive, isXavier)));
-      collectibles.push(new Collectible(gx + 26, roof.y - 204, isXavier ? 'cupcake' : 'pizza'));
+    if (spawnedSpecialEnemy) {
+      // Special character enemy spawned with high jump-reward collectibles
     } else if (hazardSpan >= 50) {
       const multiChance = levelConfig.level === 1
         ? levelConfig.doubleHazardChance

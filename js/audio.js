@@ -13,7 +13,7 @@ import {
   VOICE_COOLDOWN_MS,
   VOICE_EVENT_COOLDOWN_MS,
   VOICE_CONFIG,
-} from './voiceConfig.js?v=27';
+} from './voiceConfig.js?v=28';
 
 class SoundEngine {
   constructor() {
@@ -22,6 +22,10 @@ class SoundEngine {
     this.noiseBuffer = null;
     this.muted = false;
     this.unlocked = false;
+    this.christmasMode = false;
+    this._xmasMusicTimer = null;
+    this._xmasMusicStep = 0;
+    this._xmasMusicPlaying = false;
 
     /** @type {Map<string, AudioBuffer>} */
     this.voiceBuffers = new Map();
@@ -42,6 +46,13 @@ class SoundEngine {
       if (saved === '1') this.muted = true;
     } catch {
       // Ignore storage restrictions
+    }
+  }
+
+  setChristmasMode(enabled) {
+    this.christmasMode = Boolean(enabled);
+    if (!this.christmasMode) {
+      this.stopChristmasMusic();
     }
   }
 
@@ -91,6 +102,7 @@ class SoundEngine {
       );
     }
     if (this.muted) {
+      this.stopChristmasMusic();
       for (const prop of ['activeVoiceSource', 'activeEnemyVoiceSource', 'activeBirthdaySource']) {
         if (this[prop]) {
           try {
@@ -346,13 +358,27 @@ class SoundEngine {
     this._tone('triangle', 783.99 * mul, 1046.5 * mul, 0.22, 0.24, 0.13);
   }
 
+  _sleighBell(delay = 0, vol = 0.085) {
+    // Crisp high festive sleigh-bell shimmer (only used in Christmas Mode!)
+    this._noise('highpass', 5400, 7200, 1.8, 0.085, vol, delay);
+    this._tone('sine', 2637.02, 2637.02, 0.08, vol * 0.65, delay);
+    this._tone('sine', 3135.96, 3135.96, 0.09, vol * 0.55, delay + 0.025);
+  }
+
   playJump() {
     // Bouncy cartoon spring "boing!"
     this._tone('sine', 240, 590, 0.16, 0.28, 0);
     this._tone('triangle', 320, 680, 0.12, 0.16, 0.02);
+    if (this.christmasMode) {
+      this._sleighBell(0.01, 0.07);
+    }
   }
 
   playDoubleJump(character, hasSuit) {
+    if (this.christmasMode) {
+      this._sleighBell(0, 0.085);
+      this._sleighBell(0.06, 0.065);
+    }
     if (hasSuit && (character === 'isaac' || character === 'kaia')) {
       // Iconic web-sling "THWIP!" (brighter sparkle pitch for Super Kaia!)
       const pitch = character === 'kaia' ? 1.15 : 1;
@@ -377,6 +403,10 @@ class SoundEngine {
   playPowerUp(character) {
     const isVenom = character === 'xavier';
     this.playVoiceEvent(isVenom ? 'powerUpVenom' : 'powerUpSpider');
+    if (this.christmasMode) {
+      this._sleighBell(0, 0.1);
+      this._sleighBell(0.09, 0.1);
+    }
 
     if (isVenom) {
       // Friendly cartoon Venom symbiote roar/whoosh + power chord!
@@ -432,6 +462,16 @@ class SoundEngine {
       return;
     }
     this._lastCollectSfxMs = nowMs;
+
+    if (this.christmasMode) {
+      // Sparkling Christmas glockenspiel & sleigh-bell chime!
+      const boost = Math.min(combo, 10);
+      const base = (type === 'gift' || type === 'cupcake' ? 659.25 : 587.33) * Math.pow(2, boost / 20);
+      this._tone('sine', base * 2, base * 2.01, 0.15, 0.16, 0);
+      this._tone('triangle', base * 1.5, base * 1.51, 0.14, 0.14, 0.035);
+      this._sleighBell(0.01, 0.065);
+      return;
+    }
 
     if (type === 'gift' || type === 'cupcake') {
       // Extra festive birthday present / cupcake sparkle chord!
@@ -660,6 +700,168 @@ class SoundEngine {
         }
       });
     }
+  }
+
+  /* ========================================================================
+     Christmas Mode Music, Voices & Festive Victory Fanfare
+     ======================================================================== */
+
+  startChristmasMusic() {
+    if (!this.christmasMode || this.muted || this._xmasMusicPlaying) return;
+    this.unlock();
+    if (!this._ready()) return;
+    this._xmasMusicPlaying = true;
+    this._xmasMusicStep = 0;
+
+    // Cheerful Jingle Bells + We Wish You a Merry Christmas celesta music-box loop!
+    // [freqHz, durBeats] where 0 = rest; gentle low volume so gameplay & voices shine clearly
+    const E5 = 659.25, F5 = 698.46, G5 = 783.99, C5 = 523.25, D5 = 587.33, A5 = 880.0, B4 = 493.88, A4 = 440.0, G4 = 392.0;
+    const melody = [
+      // "Jingle bells, jingle bells, jingle all the way!"
+      [E5, 1], [E5, 1], [E5, 2],
+      [E5, 1], [E5, 1], [E5, 2],
+      [E5, 1], [G5, 1], [C5, 1.5], [D5, 0.5],
+      [E5, 3], [0, 1],
+      // "Oh what fun it is to ride in a one-horse open sleigh!"
+      [F5, 1], [F5, 1], [F5, 1.5], [F5, 0.5],
+      [F5, 1], [E5, 1], [E5, 1], [E5, 1],
+      [E5, 1], [D5, 1], [D5, 1], [E5, 1],
+      [D5, 2], [G5, 2],
+      // "Jingle bells, jingle bells, jingle all the way!"
+      [E5, 1], [E5, 1], [E5, 2],
+      [E5, 1], [E5, 1], [E5, 2],
+      [E5, 1], [G5, 1], [C5, 1.5], [D5, 0.5],
+      [E5, 3], [0, 1],
+      // "Oh what fun it is to ride in a one-horse open sleigh!"
+      [F5, 1], [F5, 1], [F5, 1.5], [F5, 0.5],
+      [F5, 1], [E5, 1], [E5, 1], [E5, 1],
+      [G5, 1], [G5, 1], [F5, 1], [D5, 1],
+      [C5, 3], [0, 1],
+      // Gentle bass sparkle turnaround
+      [G4, 1], [C5, 1], [E5, 1], [G5, 1],
+      [A5, 1], [G5, 1], [F5, 1], [D5, 1],
+      [B4, 1], [A4, 1], [G4, 2],
+    ];
+    const beatMs = 235;
+
+    const tick = () => {
+      if (!this._xmasMusicPlaying || !this.christmasMode || this.muted) {
+        this.stopChristmasMusic();
+        return;
+      }
+      if (!this._ready()) {
+        this._xmasMusicTimer = setTimeout(tick, 350);
+        return;
+      }
+      const [freq, beats] = melody[this._xmasMusicStep % melody.length];
+      this._xmasMusicStep++;
+      if (freq > 0) {
+        // Warm music-box chime + soft harmonic sparkle
+        this._tone('triangle', freq, freq, Math.min(0.42, beats * 0.2), 0.055, 0);
+        this._tone('sine', freq * 2, freq * 2, Math.min(0.28, beats * 0.14), 0.022, 0.01);
+        // Subtle gentle sleigh-bell pulse every other note
+        if (this._xmasMusicStep % 2 === 1) {
+          this._noise('highpass', 5800, 7400, 1.6, 0.05, 0.022, 0);
+        }
+      }
+      this._xmasMusicTimer = setTimeout(tick, Math.round(beats * beatMs));
+    };
+
+    tick();
+  }
+
+  stopChristmasMusic() {
+    this._xmasMusicPlaying = false;
+    if (this._xmasMusicTimer) {
+      clearTimeout(this._xmasMusicTimer);
+      this._xmasMusicTimer = null;
+    }
+  }
+
+  playSantaHoHoHo() {
+    if (!this._ready()) return;
+    this._sleighBell(0, 0.11);
+    this._sleighBell(0.11, 0.09);
+    const played = this._playPreloadedClip('santaHoHoHo', { volume: 1.24, slot: 'enemy' });
+    if (!played && this._preloadPromise) {
+      this._preloadPromise.then(() => {
+        if (!this.muted) this._playPreloadedClip('santaHoHoHo', { volume: 1.24, slot: 'enemy' });
+      });
+    }
+  }
+
+  playRudolphMerry() {
+    if (!this._ready()) return;
+    this._sleighBell(0, 0.1);
+    this._tone('sine', 880, 1174.66, 0.14, 0.1, 0.02);
+    const played = this._playPreloadedClip('rudolphMerry', { volume: 1.2, slot: 'enemy' });
+    if (!played && this._preloadPromise) {
+      this._preloadPromise.then(() => {
+        if (!this.muted) this._playPreloadedClip('rudolphMerry', { volume: 1.2, slot: 'enemy' });
+      });
+    }
+  }
+
+  playReindeerDash() {
+    if (!this._ready()) return;
+    this._sleighBell(0, 0.1);
+    this._sleighBell(0.08, 0.09);
+    const played = this._playPreloadedClip('reindeerDash', { volume: 1.18, slot: 'enemy' });
+    if (!played && this._preloadPromise) {
+      this._preloadPromise.then(() => {
+        if (!this.muted) this._playPreloadedClip('reindeerDash', { volume: 1.18, slot: 'enemy' });
+      });
+    }
+  }
+
+  playChristmasVictory() {
+    this.unlock();
+    if (!this._ready()) return;
+    this.stopChristmasMusic();
+    this.stopHappyBirthdaySong();
+    // Celebratory "We Wish You a Merry Christmas!" sparkling bell fanfare + sleigh bells!
+    const fanfare = [
+      [392.0, 0.0, 0.18],   // G4
+      [523.25, 0.18, 0.22], // C5
+      [523.25, 0.40, 0.12], // C5
+      [587.33, 0.52, 0.12], // D5
+      [523.25, 0.64, 0.12], // C5
+      [493.88, 0.76, 0.12], // B4
+      [440.0, 0.88, 0.22],  // A4
+      [440.0, 1.10, 0.22],  // A4
+      [587.33, 1.32, 0.22], // D5
+      [659.25, 1.54, 0.14], // E5
+      [587.33, 1.68, 0.14], // D5
+      [523.25, 1.82, 0.14], // C5
+      [493.88, 1.96, 0.22], // B4
+      [392.0, 2.18, 0.22],  // G4
+      [783.99, 2.40, 0.36], // G5!
+    ];
+    for (const [f, t, d] of fanfare) {
+      this._tone('triangle', f, f * 1.005, d, 0.22, t);
+      this._tone('sine', f * 2, f * 2, d * 0.85, 0.08, t + 0.01);
+    }
+    this._sleighBell(0.0, 0.12);
+    this._sleighBell(0.4, 0.11);
+    this._sleighBell(0.88, 0.11);
+    this._sleighBell(1.32, 0.12);
+    this._sleighBell(2.4, 0.14);
+
+    // Follow with warm Santa Gemini TTS "Ho ho ho! Merry Christmas!"
+    setTimeout(() => {
+      if (this.muted) return;
+      const played = this._playPreloadedClip('merryChristmasWin', {
+        volume: 1.24,
+        slot: 'birthday',
+      });
+      if (!played && this._preloadPromise) {
+        this._preloadPromise.then(() => {
+          if (!this.muted) {
+            this._playPreloadedClip('merryChristmasWin', { volume: 1.24, slot: 'birthday' });
+          }
+        });
+      }
+    }, 850);
   }
 }
 

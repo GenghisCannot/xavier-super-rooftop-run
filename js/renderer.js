@@ -34,6 +34,9 @@ const SPRITE_PATHS = {
   kaijuHydra: 'assets/sprites/kaiju_hydra.png?v=26',
   daniel: 'assets/sprites/daniel.png?v=27',
   krystina: 'assets/sprites/krystina.png?v=27',
+  santa: 'assets/sprites/santa.png?v=28',
+  rudolph: 'assets/sprites/rudolph.png?v=28',
+  reindeer: 'assets/sprites/reindeer.png?v=28',
 };
 
 export const SPRITES = {
@@ -62,6 +65,9 @@ export const SPRITES = {
   kaijuHydra: { img: null, loaded: false, failed: false },
   daniel: { img: null, loaded: false, failed: false },
   krystina: { img: null, loaded: false, failed: false },
+  santa: { img: null, loaded: false, failed: false },
+  rudolph: { img: null, loaded: false, failed: false },
+  reindeer: { img: null, loaded: false, failed: false },
 };
 
 const XAVIER_RIG_PARTS = {
@@ -297,6 +303,20 @@ export class GameRenderer {
     }));
 
     this.blimpX = 760;
+    this._xmas = false;
+    this._xmasBanner = 'MERRY CHRISTMAS!';
+
+    // Precomputed 2-layer falling snowflakes for Christmas Mode (zero per-frame allocations!)
+    this.snowflakes = Array.from({ length: 54 }, (_, i) => ({
+      xFrac: (i * 0.6180339887) % 1,
+      yFrac: (i * 0.3819660113) % 1,
+      r: i % 3 === 0 ? 3.0 : i % 3 === 1 ? 2.1 : 1.4,
+      speedY: 28 + (i % 6) * 11,
+      driftX: -14 - (i % 4) * 7,
+      swayAmp: 8 + (i % 4) * 4,
+      phase: i * 1.37,
+      fg: i % 3 === 0,
+    }));
   }
 
   render(ctx, state) {
@@ -307,6 +327,8 @@ export class GameRenderer {
       scrollDistance,
       partyActive,
       levelTheme = 'sunny',
+      christmasMode = false,
+      christmasBannerText = 'MERRY CHRISTMAS!',
       finishGate = null,
       rooftops,
       goals,
@@ -320,18 +342,26 @@ export class GameRenderer {
       popups,
     } = state;
 
+    this._xmas = Boolean(christmasMode);
+    this._xmasBanner = christmasBannerText || 'MERRY CHRISTMAS!';
+
     ctx.save();
 
-    // 1. Deep Midnight-to-Indigo Neon Night Sky & Twinkling Stars
+    // 1. Deep Midnight-to-Indigo Neon Night Sky & Twinkling Stars (or Frosty Aurora Winter Sky in Christmas Mode!)
     this._drawSky(ctx, worldWidth, worldHeight, time, partyActive, levelTheme);
 
-    // 2. Glowing Crescent Moon, Layered Night Clouds, 3-Layer Parallax Neon Skyline & Volumetric Blimp
+    // 2. Glowing Crescent Moon, Layered Night Clouds, 3-Layer Parallax Skyline & Blimp / Santa's Sleigh
     const isXavierBirthday = Boolean(player && player.character === 'xavier');
     this._drawSunAndClouds(ctx, worldWidth, worldHeight, time, scrollDistance);
     this._drawParallaxSkyline(ctx, worldWidth, worldHeight, scrollDistance, time, partyActive);
     this._drawBirthdayBlimp(ctx, worldWidth, worldHeight, time, isXavierBirthday);
 
-    // 3. Industrial Metallic Rooftops + Inter-Building Hanging Cables
+    // Gentle mid-layer snowfall behind rooftops in Christmas Mode
+    if (this._xmas) {
+      this._drawSnowfall(ctx, worldWidth, worldHeight, time, scrollDistance, false);
+    }
+
+    // 3. Industrial Metallic Rooftops (with Snow, Icicles & Christmas Fairy Lights in Christmas Mode!)
     for (const roof of rooftops) {
       if (roof.x + roof.w < -120 || roof.x > worldWidth + 120) continue;
       this._drawRooftop(ctx, roof, worldHeight, time);
@@ -347,13 +377,13 @@ export class GameRenderer {
       this._drawFinishGate(ctx, finishGate, time);
     }
 
-    // 5. Hazards (friendly cartoon cones, hovering robots, puddles)
+    // 5. Hazards (family enemies / Santa, Rudolph & Reindeer in Christmas Mode!)
     for (const hz of hazards) {
       if (hz.x < -120 || hz.x > worldWidth + 160) continue;
       this._drawHazard(ctx, hz, time);
     }
 
-    // 6. Collectibles (AFL Footies, Basketballs, Pizza Slices)
+    // 6. Collectibles (AFL Footies/Pizza/Basketball OR Candy Canes/Gingerbread/Ornaments/Gifts in Christmas Mode!)
     for (const item of collectibles) {
       if (item.collected || item.x < -60 || item.x > worldWidth + 60) continue;
       this._drawCollectible(ctx, item, time);
@@ -385,7 +415,7 @@ export class GameRenderer {
       );
     }
 
-    // 10. Player Character (Xavier / Venom-Xavier / Isaac / Spider-Isaac)
+    // 10. Player Character (Xavier / Venom-Xavier / Isaac / Spider-Isaac / Kaia)
     if (player) {
       this._drawPlayer(ctx, player, time, partyActive);
     }
@@ -395,12 +425,17 @@ export class GameRenderer {
       this._drawParticle(ctx, p);
     }
 
-    // 12. Animated Touch / Tap Ripples
+    // 12. Foreground gentle drifting snow in Christmas Mode
+    if (this._xmas) {
+      this._drawSnowfall(ctx, worldWidth, worldHeight, time, scrollDistance, true);
+    }
+
+    // 13. Animated Touch / Tap Ripples
     for (const r of tapRipples) {
       this._drawTapRipple(ctx, r);
     }
 
-    // 13. Floating Comic Action Popups
+    // 14. Floating Comic Action Popups
     for (const pop of popups) {
       this._drawComicPopup(ctx, pop);
     }
@@ -408,9 +443,44 @@ export class GameRenderer {
     ctx.restore();
   }
 
+  _drawSnowfall(ctx, w, h, time, scrollDistance, foreground) {
+    ctx.save();
+    ctx.fillStyle = foreground ? 'rgba(255, 255, 255, 0.84)' : 'rgba(224, 242, 254, 0.56)';
+    const spanX = w + 120;
+    const spanY = h + 40;
+    const parallax = foreground ? 0.34 : 0.14;
+    for (const f of this.snowflakes) {
+      if (f.fg !== foreground) continue;
+      const sx =
+        (((f.xFrac * spanX - scrollDistance * parallax + time * f.driftX + Math.sin(time * 1.7 + f.phase) * f.swayAmp) %
+          spanX) +
+          spanX) %
+          spanX -
+        60;
+      const sy = (((f.yFrac * spanY + time * f.speedY) % spanY) + spanY) % spanY - 20;
+      const d = f.r * 2;
+      ctx.fillRect(sx - f.r, sy - f.r, d, d);
+    }
+    ctx.restore();
+  }
+
   _drawSky(ctx, w, h, time, partyActive, levelTheme = 'sunny') {
     const grad = ctx.createLinearGradient(0, 0, 0, h);
-    if (partyActive) {
+    if (this._xmas) {
+      if (partyActive) {
+        // CHRISTMAS BLAST — magical festive crimson, emerald & aurora gold winter sky!
+        grad.addColorStop(0, '#041224');
+        grad.addColorStop(0.36, '#0d2e3d');
+        grad.addColorStop(0.72, '#1f4e5c');
+        grad.addColorStop(1, '#7a2644');
+      } else {
+        // NORTH POLE WINTER NIGHT — crisp frosty arctic midnight & aurora teal horizon!
+        grad.addColorStop(0, '#030b1d');
+        grad.addColorStop(0.36, '#0b1e3f');
+        grad.addColorStop(0.72, '#163864');
+        grad.addColorStop(1, '#2a5a8c');
+      }
+    } else if (partyActive) {
       grad.addColorStop(0, '#070a1c');
       grad.addColorStop(0.38, '#231342');
       grad.addColorStop(0.75, '#6a2064');
@@ -443,9 +513,31 @@ export class GameRenderer {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, w, h);
 
+    // Subtle shimmering Northern Lights (Aurora Borealis) curtains in Christmas Mode!
+    if (this._xmas) {
+      ctx.save();
+      const wave1 = Math.sin(time * 0.65) * 26;
+      const wave2 = Math.cos(time * 0.5) * 22;
+      const auroraGrad = ctx.createLinearGradient(0, 30, w, h * 0.42);
+      auroraGrad.addColorStop(0, 'rgba(16, 185, 129, 0.04)');
+      auroraGrad.addColorStop(0.32, 'rgba(52, 211, 153, 0.22)');
+      auroraGrad.addColorStop(0.62, 'rgba(56, 189, 248, 0.18)');
+      auroraGrad.addColorStop(0.85, 'rgba(244, 114, 182, 0.14)');
+      auroraGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+      ctx.fillStyle = auroraGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.24 + wave1);
+      ctx.bezierCurveTo(w * 0.28, h * 0.09 - wave2, w * 0.68, h * 0.30 + wave1, w, h * 0.14 - wave2);
+      ctx.lineTo(w, h * 0.36 - wave2);
+      ctx.bezierCurveTo(w * 0.65, h * 0.46 + wave1, w * 0.30, h * 0.25 - wave2, 0, h * 0.40 + wave1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Subtle crisp twinkling stars + tiny 4-point arcade star glints across the upper sky
     ctx.save();
-    const starCount = levelTheme === 'starlight' ? 48 : 34;
+    const starCount = levelTheme === 'starlight' || this._xmas ? 48 : 34;
     const spanW = Math.max(640, w);
     const maxY = Math.min(280, h * 0.44);
     for (let i = 0; i < starCount; i++) {
@@ -480,21 +572,34 @@ export class GameRenderer {
     ctx.strokeStyle = '#060912';
     ctx.lineWidth = 3.5;
 
-    // Two sleek metallic-gold beacon towers
+    // Two sleek metallic-gold beacon towers (or Candy-Cane North Pole pillars in Christmas Mode!)
     for (const side of [-1, 1]) {
       const px = x + side * halfSpan;
-      ctx.fillStyle = '#1e293b';
-      roundRect(ctx, px - 8, y - archH, 16, archH, 5);
-      ctx.fill();
-      ctx.stroke();
+      if (this._xmas) {
+        ctx.fillStyle = '#ffffff';
+        roundRect(ctx, px - 9, y - archH, 18, archH, 6);
+        ctx.fill();
+        ctx.fillStyle = '#dc2626';
+        for (let sy = y - archH + 10; sy < y - 10; sy += 22) {
+          ctx.fillRect(px - 8, sy, 16, 10);
+        }
+        ctx.strokeStyle = '#060912';
+        roundRect(ctx, px - 9, y - archH, 18, archH, 6);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#1e293b';
+        roundRect(ctx, px - 8, y - archH, 16, archH, 5);
+        ctx.fill();
+        ctx.stroke();
 
-      // Gold vertical light strip
-      ctx.fillStyle = '#fbbf24';
-      ctx.fillRect(px - 2.5, y - archH + 14, 5, archH - 22);
+        // Gold vertical light strip
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(px - 2.5, y - archH + 14, 5, archH - 22);
+      }
 
-      // Sharp crimson/amber pennant
+      // Sharp crimson/amber pennant (or holly-green & crimson in Christmas Mode)
       const wave = Math.sin(time * 10 + side) * 5;
-      ctx.fillStyle = side < 0 ? '#e11d48' : '#f59e0b';
+      ctx.fillStyle = this._xmas ? (side < 0 ? '#dc2626' : '#16a34a') : (side < 0 ? '#e11d48' : '#f59e0b');
       ctx.beginPath();
       ctx.moveTo(px + side * 6, y - archH + 4);
       ctx.lineTo(px + side * 44, y - archH + 13 + wave);
@@ -504,12 +609,12 @@ export class GameRenderer {
       ctx.stroke();
     }
 
-    // Modern Obsidian & Gold Finish Banner across the top
+    // Modern Obsidian & Gold Finish Banner (or Festive North Pole Merry Christmas Banner!)
     const bx = x - halfSpan - 14;
     const by = y - archH + 8;
     const bw = (halfSpan + 14) * 2;
     const bh = 46;
-    ctx.fillStyle = '#0b1120';
+    ctx.fillStyle = this._xmas ? '#7f1d1d' : '#0b1120';
     roundRect(ctx, bx, by, bw, bh, 8);
     ctx.fill();
 
@@ -520,24 +625,36 @@ export class GameRenderer {
     ctx.clip();
     const sq = 12;
     for (let col = 0; col < Math.ceil(bw / sq); col++) {
-      ctx.fillStyle = col % 2 === 0 ? '#f59e0b' : '#1e293b';
+      ctx.fillStyle = this._xmas
+        ? (col % 2 === 0 ? '#16a34a' : '#f8fafc')
+        : (col % 2 === 0 ? '#f59e0b' : '#1e293b');
       ctx.fillRect(bx + col * sq, by, sq, 7);
-      ctx.fillStyle = col % 2 === 1 ? '#f59e0b' : '#1e293b';
+      ctx.fillStyle = this._xmas
+        ? (col % 2 === 1 ? '#16a34a' : '#f8fafc')
+        : (col % 2 === 1 ? '#f59e0b' : '#1e293b');
       ctx.fillRect(bx + col * sq, by + bh - 7, sq, 7);
     }
     ctx.restore();
 
-    ctx.strokeStyle = '#fbbf24';
+    ctx.strokeStyle = this._xmas ? '#fde047' : '#fbbf24';
     ctx.lineWidth = 2.5;
     roundRect(ctx, bx, by, bw, bh, 8);
     ctx.stroke();
 
+    if (this._xmas) {
+      // Fluffy snow cap resting along the top of the North Pole arch
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(bx + 2, by - 5, bw - 4, 9, 5);
+      ctx.fill();
+    }
+
     // Bold modern italic FINISH callout
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = 'italic 900 24px "Barlow Condensed", Impact, sans-serif';
+    ctx.fillStyle = this._xmas ? '#fef08a' : '#f8fafc';
+    ctx.font = 'italic 900 22px "Barlow Condensed", Impact, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(`LVL ${gate.level} FINISH`, x, by + bh * 0.52);
+    ctx.fillText(this._xmas ? `★ NORTH POLE ${gate.level} ★` : `LVL ${gate.level} FINISH`, x, by + bh * 0.52);
 
     ctx.restore();
   }
@@ -656,6 +773,157 @@ export class GameRenderer {
   }
 
   _drawBirthdayBlimp(ctx, w, h, time, isXavierBirthday = false) {
+    if (this._xmas) {
+      // Magical Santa's Sleigh & Reindeer Team gliding across the snowy sky pulling a live Christmas Countdown Banner!
+      const isPortrait = h > w * 1.1;
+      const span = w + 560;
+      const bx = ((this.blimpX - time * 32) % span + span) % span - 160;
+      const by = (isPortrait ? 204 : 138) + Math.sin(time * 2.1) * 9;
+
+      ctx.save();
+      ctx.translate(bx, by);
+
+      // Soft golden stardust wake streaming behind sleigh
+      for (let i = 0; i < 6; i++) {
+        const sx = 54 + i * 26 + Math.sin(time * 5 + i) * 4;
+        const sy = 4 + Math.sin(time * 4 + i * 1.3) * 7;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.72)' : 'rgba(186, 230, 253, 0.65)';
+        ctx.fillRect(sx - 2, sy - 2, 4, 4);
+      }
+
+      // Glowing lead Rudolph nose beacon at front of reindeer team!
+      const noseGlow = ctx.createRadialGradient(-72, -10, 1, -72, -10, 16);
+      noseGlow.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      noseGlow.addColorStop(0.4, 'rgba(239, 68, 68, 0.8)');
+      noseGlow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = noseGlow;
+      ctx.beginPath();
+      ctx.arc(-72, -10, 16, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Twin prancing reindeer silhouettes pulling the sleigh (heading left!)
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-64, -5);
+      ctx.lineTo(-10, 2);
+      ctx.stroke();
+
+      for (const [rx, ry, phase] of [[-58, -4, 0], [-34, -1, 1.8]]) {
+        const gallop = Math.sin(time * 8 + phase) * 3;
+        ctx.save();
+        ctx.translate(rx, ry + gallop * 0.4);
+        ctx.fillStyle = '#3b2416';
+        ctx.strokeStyle = '#fde68a';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 11, 5.5, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Neck & head
+        ctx.beginPath();
+        ctx.ellipse(-10, -6, 5.5, 4, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Cute antlers
+        ctx.strokeStyle = '#fcd34d';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-9, -10);
+        ctx.lineTo(-7, -17);
+        ctx.moveTo(-8, -13);
+        ctx.lineTo(-4, -15);
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Bright Rudolph red nose dot
+      ctx.fillStyle = '#ff2a3c';
+      ctx.beginPath();
+      ctx.arc(-72, -10, 3.0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Festive Crimson & Gold Sleigh + Santa silhouette
+      ctx.fillStyle = '#dc2626';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-14, 0);
+      ctx.quadraticCurveTo(-18, 13, 6, 13);
+      ctx.lineTo(30, 13);
+      ctx.quadraticCurveTo(38, 13, 36, -6);
+      ctx.lineTo(24, -6);
+      ctx.lineTo(18, 2);
+      ctx.lineTo(-8, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Curved gold sleigh runner
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-20, 14);
+      ctx.quadraticCurveTo(-15, 19, 34, 18);
+      ctx.stroke();
+
+      // Tiny Santa hat & gift sack inside sleigh
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(8, -4, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(2, -6);
+      ctx.lineTo(10, -16);
+      ctx.lineTo(15, -6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(18, -11, 10, 11);
+
+      // Trailing Glowing Christmas Countdown Banner!
+      const wave = Math.sin(time * 3.8) * 3.5;
+      const bannerX = 56;
+      const bannerText = this._xmasBanner || 'MERRY CHRISTMAS!';
+      ctx.font = 'italic 900 17px "Barlow Condensed", Impact, sans-serif';
+      const bannerW = Math.max(188, ctx.measureText(bannerText).width + 38);
+      const bannerH = 30;
+      const bannerY = -bannerH * 0.5 + wave * 0.5;
+
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.82)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(35, -2);
+      ctx.lineTo(bannerX, bannerY + 5);
+      ctx.moveTo(35, 8);
+      ctx.lineTo(bannerX, bannerY + bannerH - 5);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(127, 29, 29, 0.94)';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(bannerX, bannerY);
+      ctx.lineTo(bannerX + bannerW, bannerY + wave);
+      ctx.lineTo(bannerX + bannerW - 12, bannerY + bannerH * 0.5 + wave);
+      ctx.lineTo(bannerX + bannerW, bannerY + bannerH + wave);
+      ctx.lineTo(bannerX, bannerY + bannerH);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(bannerX + 2, bannerY + 2, bannerW - 18, 3.5);
+
+      ctx.fillStyle = '#fef9c3';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bannerText, bannerX + bannerW * 0.47, bannerY + bannerH * 0.56 + wave * 0.45);
+
+      ctx.restore();
+      return;
+    }
+
     const isPortrait = h > w * 1.1;
     const span = w + (isXavierBirthday ? 580 : 360);
     const bx = ((this.blimpX - time * 24) % span + span) % span - 180;
@@ -952,9 +1220,14 @@ export class GameRenderer {
         ctx.fillStyle = b.color;
         ctx.fillRect(bx, by, b.w, b.h + 36);
 
-        // Cool moonlight top roof rim
-        ctx.fillStyle = 'rgba(147, 197, 253, 0.18)';
-        ctx.fillRect(bx, by, b.w, 2);
+        // Cool moonlight top roof rim (or crisp white snow cap in Christmas Mode!)
+        if (this._xmas) {
+          ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+          ctx.fillRect(bx - 1, by - 2, b.w + 2, 5);
+        } else {
+          ctx.fillStyle = 'rgba(147, 197, 253, 0.18)';
+          ctx.fillRect(bx, by, b.w, 2);
+        }
 
         // Optional antenna + beacon
         if (b.hasAntenna) {
@@ -996,7 +1269,7 @@ export class GameRenderer {
     // Atmospheric Mist Layer 2 (creates crisp depth separation before near silhouettes)
     const mist2 = ctx.createLinearGradient(0, h * 0.56, 0, h);
     mist2.addColorStop(0, 'rgba(46, 68, 128, 0)');
-    mist2.addColorStop(0.55, partyActive ? 'rgba(157, 44, 116, 0.18)' : 'rgba(62, 88, 158, 0.22)');
+    mist2.addColorStop(0.55, partyActive ? 'rgba(157, 44, 116, 0.18)' : this._xmas ? 'rgba(125, 211, 252, 0.18)' : 'rgba(62, 88, 158, 0.22)');
     mist2.addColorStop(1, 'rgba(18, 28, 62, 0.26)');
     ctx.fillStyle = mist2;
     ctx.fillRect(0, h * 0.56, w, h * 0.44);
@@ -1022,8 +1295,20 @@ export class GameRenderer {
           ctx.lineTo(bx, h + 20);
           ctx.closePath();
           ctx.fill();
+          if (this._xmas) {
+            ctx.strokeStyle = 'rgba(240, 249, 255, 0.9)';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(bx, by + 18);
+            ctx.lineTo(bx + b.w, by);
+            ctx.stroke();
+          }
         } else {
           ctx.fillRect(bx, by, b.w, b.h + 20);
+          if (this._xmas) {
+            ctx.fillStyle = 'rgba(240, 249, 255, 0.9)';
+            ctx.fillRect(bx - 1, by - 3, b.w + 2, 6);
+          }
         }
 
         // Subtle dark side shadow plane & crisp cyan rim along building corner
@@ -1294,8 +1579,105 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Xavier-Exclusive Sleek Dark-Modern Illuminated Rooftop Birthday Billboard!
-    if (roof.hasBirthdaySign) {
+    // Christmas Mode Rooftop Seasonal Decor: Decorated Christmas Tree & Cheerful Snowman!
+    if (this._xmas) {
+      if (roof.decorSeed % 2 === 0 && roof.w >= 340) {
+        // Twinkling decorated evergreen Christmas Tree
+        const tx = roof.x + 56;
+        const ty = roof.y;
+        ctx.save();
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(tx - 6, ty - 14, 12, 14);
+        ctx.strokeStyle = '#060912';
+        ctx.lineWidth = 2.2;
+        const tiers = [
+          [ty - 12, 30, 26],
+          [ty - 32, 24, 24],
+          [ty - 50, 17, 22],
+        ];
+        for (const [baseY, halfW, tierH] of tiers) {
+          ctx.fillStyle = '#15803d';
+          ctx.beginPath();
+          ctx.moveTo(tx - halfW, baseY);
+          ctx.lineTo(tx, baseY - tierH);
+          ctx.lineTo(tx + halfW, baseY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Light snow dusting on bough tips
+          ctx.fillStyle = '#f0f9ff';
+          ctx.fillRect(tx - halfW + 4, baseY - 4, 8, 3);
+          ctx.fillRect(tx + halfW - 12, baseY - 4, 8, 3);
+        }
+        // Twinkling tree baubles
+        const treeOrns = [
+          [-12, -20, '#ef4444'], [10, -18, '#facc15'], [0, -32, '#38bdf8'],
+          [-9, -40, '#facc15'], [9, -42, '#ef4444'], [0, -54, '#f472b6'],
+        ];
+        for (let oi = 0; oi < treeOrns.length; oi++) {
+          const [ox, oy, oc] = treeOrns[oi];
+          ctx.fillStyle = oc;
+          ctx.beginPath();
+          ctx.arc(tx + ox, ty + oy, 3.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Shining golden star topper
+        ctx.fillStyle = '#fde047';
+        drawStarShape(ctx, tx, ty - 75, 5, 9, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else if (roof.w >= 320) {
+        // Cheerful Rooftop Snowman with carrot nose, scarf & top hat!
+        const sx = roof.x + 52;
+        const sy = roof.y;
+        ctx.save();
+        ctx.strokeStyle = '#060912';
+        ctx.lineWidth = 2.2;
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(sx, sy - 16, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sx, sy - 38, 12.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sx, sy - 56, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Festive crimson scarf
+        ctx.fillStyle = '#dc2626';
+        roundRect(ctx, sx - 10, sy - 48, 20, 5, 2);
+        ctx.fill();
+        ctx.fillRect(sx + 5, sy - 44, 5, 11);
+        // Coal buttons & eyes
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(sx - 4, sy - 59, 2.5, 2.5);
+        ctx.fillRect(sx + 1.5, sy - 59, 2.5, 2.5);
+        ctx.fillRect(sx - 1.5, sy - 40, 3, 3);
+        ctx.fillRect(sx - 1.5, sy - 33, 3, 3);
+        // Carrot nose
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - 56);
+        ctx.lineTo(sx - 10, sy - 54);
+        ctx.lineTo(sx, sy - 52);
+        ctx.closePath();
+        ctx.fill();
+        // Little black top hat with red ribbon
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(sx - 11, sy - 66, 22, 3.5);
+        ctx.fillRect(sx - 7, sy - 78, 14, 12);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(sx - 7, sy - 69, 14, 3);
+        ctx.restore();
+      }
+    }
+
+    // Xavier-Exclusive Sleek Dark-Modern Illuminated Rooftop Birthday Billboard! (Classic Mode only)
+    if (!this._xmas && roof.hasBirthdaySign) {
       const sx = roof.x + roof.w * 0.34;
       const bw = 204;
       const bh = 44;
@@ -1357,7 +1739,7 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    if (roof.hasBalloons) {
+    if (!this._xmas && roof.hasBalloons) {
       const bx = roof.x + 42;
       const colors = ['#e11d48', '#f59e0b', '#38bdf8'];
       ctx.save();
@@ -1579,8 +1961,8 @@ export class GameRenderer {
       ctx.fillRect(rx, roof.y + 13.5, 2.5, 2.2);
     }
 
-    // Xavier-Exclusive Superhero Birthday Party Bunting draped beneath the ledge!
-    if (roof.hasPartyBunting) {
+    // Xavier-Exclusive Superhero Birthday Party Bunting (Classic Mode) OR Twinkling Christmas Lights + Icicles (Christmas Mode!)
+    if (!this._xmas && roof.hasPartyBunting) {
       const buntingColors = ['#e11d48', '#fbbf24', '#38bdf8', '#10b981'];
       const flagW = 24;
       const startX = roof.x + 12;
@@ -1612,11 +1994,53 @@ export class GameRenderer {
       ctx.restore();
     }
 
-    // Crisp Luminous Cyan-Tinted Highlight along the Running Edge (zero lighter pipeline flush!)
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.44)';
-    ctx.fillRect(deckX + 2, roof.y - 3.5, deckW - 4, 4.5);
-    ctx.fillStyle = '#bae6fd';
-    ctx.fillRect(deckX + 3, roof.y - 2, deckW - 6, 2.4);
+    if (this._xmas) {
+      // Fluffy white snow blanket sitting right along the running deck edge (preserves exact roof.y!)
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(deckX, roof.y - 4, deckW, 9);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(deckX + 2, roof.y - 4.5, deckW - 4, 5.5);
+
+      // Soft billowy snow scallops & glistening ice-blue icicles hanging beneath ledge!
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.88)';
+      ctx.beginPath();
+      let icIdx = 0;
+      for (let ix = deckX + 10; ix < deckX + deckW - 14; ix += 24) {
+        const len = 10 + ((icIdx * 7 + roof.decorSeed * 3) % 13);
+        ctx.moveTo(ix, roof.y + 4);
+        ctx.lineTo(ix + 5.5, roof.y + 4 + len);
+        ctx.lineTo(ix + 11, roof.y + 4);
+        icIdx++;
+      }
+      ctx.fill();
+
+      // Twinkling multi-colored Christmas Fairy String Lights draped below the snowy deck!
+      const bulbColors = ['#ef4444', '#facc15', '#22c55e', '#38bdf8'];
+      const bTick = Math.floor(time * 4);
+      let bi = 0;
+      for (let bx = roof.x + 14; bx < roof.x + roof.w - 14; bx += 26) {
+        const bc = bulbColors[(bi + roof.decorSeed) % bulbColors.length];
+        const bright = (bi + bTick) % 2 === 0;
+        const by = roof.y + 21 + ((bi % 2) * 2.5);
+        ctx.fillStyle = bc;
+        ctx.globalAlpha = bright ? 0.34 : 0.14;
+        ctx.beginPath();
+        ctx.arc(bx, by, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = bright ? 1 : 0.65;
+        ctx.beginPath();
+        ctx.arc(bx, by, 3.1, 0, Math.PI * 2);
+        ctx.fill();
+        bi++;
+      }
+      ctx.globalAlpha = 1;
+    } else {
+      // Crisp Luminous Cyan-Tinted Highlight along the Running Edge (zero lighter pipeline flush!)
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.44)';
+      ctx.fillRect(deckX + 2, roof.y - 3.5, deckW - 4, 4.5);
+      ctx.fillStyle = '#bae6fd';
+      ctx.fillRect(deckX + 3, roof.y - 2, deckW - 6, 2.4);
+    }
 
     ctx.restore();
   }
@@ -1625,6 +2049,8 @@ export class GameRenderer {
     if (!rooftops || rooftops.length < 2) return;
     ctx.save();
     ctx.lineCap = 'round';
+    const xmasBulbs = ['#ef4444', '#facc15', '#22c55e', '#38bdf8'];
+    const blinkTick = Math.floor(time * 4);
     for (let i = 0; i < rooftops.length - 1; i++) {
       const r1 = rooftops[i];
       const r2 = rooftops[i + 1];
@@ -1639,8 +2065,9 @@ export class GameRenderer {
       const baseMidY = (r1.y + r2.y) * 0.5;
 
       // Primary sagging dark utility cables spanning building gap
+      const topSag = Math.min(54, gap * 0.24 + 16);
       const cables = [
-        { yOff1: 24, yOff2: 26, sag: Math.min(54, gap * 0.24 + 16), width: 2.6, color: '#060a14' },
+        { yOff1: 24, yOff2: 26, sag: topSag, width: 2.6, color: '#060a14' },
         { yOff1: 36, yOff2: 40, sag: Math.min(68, gap * 0.3 + 22), width: 2.0, color: '#0b1224' },
         { yOff1: 50, yOff2: 52, sag: Math.min(82, gap * 0.34 + 26), width: 1.5, color: 'rgba(15, 23, 42, 0.85)' },
       ];
@@ -1653,13 +2080,38 @@ export class GameRenderer {
         ctx.stroke();
       }
 
-      // Subtle cool cyan moonlight sheen along the top cable
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(x1, r1.y + 23.2);
-      ctx.quadraticCurveTo(midX, baseMidY + 23.2 + Math.min(54, gap * 0.24 + 16) + sway, x2, r2.y + 25.2);
-      ctx.stroke();
+      if (this._xmas) {
+        // Glowing twinkling Christmas Fairy Lights strung right across the rooftop gap!
+        const y0 = r1.y + 24;
+        const cy = baseMidY + 24 + topSag + sway;
+        const y2 = r2.y + 26;
+        const steps = Math.max(4, Math.min(9, Math.floor(gap / 24)));
+        for (let s = 1; s < steps; s++) {
+          const u = s / steps;
+          const bx = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * midX + u * u * x2;
+          const by = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y2;
+          const bc = xmasBulbs[(s + i) % xmasBulbs.length];
+          const lit = (s + blinkTick) % 2 === 0;
+          ctx.fillStyle = bc;
+          ctx.globalAlpha = lit ? 0.35 : 0.14;
+          ctx.beginPath();
+          ctx.arc(bx, by + 3, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = lit ? 1 : 0.7;
+          ctx.beginPath();
+          ctx.arc(bx, by + 3, 3.0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      } else {
+        // Subtle cool cyan moonlight sheen along the top cable
+        ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(x1, r1.y + 23.2);
+        ctx.quadraticCurveTo(midX, baseMidY + 23.2 + topSag + sway, x2, r2.y + 25.2);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -2461,6 +2913,146 @@ export class GameRenderer {
       return;
     }
 
+    if (hz.type === 'santa' || hz.type === 'rudolph' || hz.type === 'reindeer') {
+      const isSanta = hz.type === 'santa';
+      const isRudolph = hz.type === 'rudolph';
+      const stride = Math.sin(hz.phase * (isSanta ? 1.55 : 2.15));
+      const bobY = hz.knockedAway ? 0 : -Math.abs(stride) * (isSanta ? 7.0 : 10.5);
+      const tilt = hz.knockedAway ? 0 : stride * (isSanta ? 0.055 : 0.085);
+      const sx = hz.knockedAway ? 1 : 1 + Math.cos(hz.phase * 3.1) * 0.032;
+      const sy = hz.knockedAway ? 1 : 1 - Math.cos(hz.phase * 3.1) * 0.032;
+
+      // Grounded snowy-deck contact shadow + festive halo (zero lighter pipeline flush!)
+      if (!hz.knockedAway) {
+        ctx.fillStyle = 'rgba(4, 10, 24, 0.56)';
+        ctx.beginPath();
+        ctx.ellipse(0, 1.5, isSanta ? 35 : 34, 7.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const rim = ctx.createRadialGradient(0, -64, 10, 0, -64, 72);
+        if (isSanta) {
+          rim.addColorStop(0, 'rgba(239, 68, 68, 0.30)');
+          rim.addColorStop(0.55, 'rgba(250, 204, 21, 0.14)');
+          rim.addColorStop(1, 'rgba(239, 68, 68, 0)');
+        } else if (isRudolph) {
+          rim.addColorStop(0, 'rgba(244, 63, 94, 0.30)');
+          rim.addColorStop(0.55, 'rgba(34, 197, 94, 0.12)');
+          rim.addColorStop(1, 'rgba(244, 63, 94, 0)');
+        } else {
+          rim.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+          rim.addColorStop(0.55, 'rgba(250, 204, 21, 0.12)');
+          rim.addColorStop(1, 'rgba(56, 189, 248, 0)');
+        }
+        ctx.fillStyle = rim;
+        ctx.beginPath();
+        ctx.arc(0, -64, 72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const spriteImg = getReadySprite(isSanta ? 'santa' : isRudolph ? 'rudolph' : 'reindeer');
+      const targetH = isSanta ? 128 : 114;
+      ctx.save();
+      ctx.translate(0, bobY + 2);
+      ctx.rotate(tilt);
+      ctx.scale(sx, sy);
+      if (spriteImg) {
+        const targetW = targetH * (spriteImg.naturalWidth / spriteImg.naturalHeight);
+        ctx.drawImage(spriteImg, -targetW * 0.5, -targetH, targetW, targetH);
+
+        // Live pulsing shiny red nose beacon right on Rudolph's nose!
+        if (isRudolph && !hz.knockedAway) {
+          const nosePulse = 0.65 + 0.35 * Math.sin(time * 9 + hz.phase);
+          const nx = -targetW * 0.42;
+          const ny = -targetH * 0.65;
+          const nr = 16 + nosePulse * 7;
+          const ng = ctx.createRadialGradient(nx, ny, 2, nx, ny, nr);
+          ng.addColorStop(0, `rgba(255, 240, 240, ${(0.88 * nosePulse).toFixed(2)})`);
+          ng.addColorStop(0.4, `rgba(239, 68, 68, ${(0.72 * nosePulse).toFixed(2)})`);
+          ng.addColorStop(1, 'rgba(239, 68, 68, 0)');
+          ctx.fillStyle = ng;
+          ctx.beginPath();
+          ctx.arc(nx, ny, nr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = isSanta ? '#dc2626' : '#b45309';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 3;
+        roundRect(ctx, -20, -100, 40, 100, 14);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Festive Christmas Speech Bubble above Santa / Rudolph / Reindeer!
+      const bubbleY = -targetH - 26 + bobY * 0.5 + Math.sin(time * 5 + hz.phase) * 2.5;
+      const bubbleText = isSanta
+        ? (hz.knockedAway ? 'NICE LIST!' : 'HO HO HO!')
+        : isRudolph
+        ? (hz.knockedAway ? 'SO BRIGHT!' : 'MERRY CHRISTMAS!')
+        : (hz.knockedAway ? 'JINGLE BELLS!' : 'JINGLE ALL THE WAY!');
+
+      ctx.save();
+      ctx.translate(0, bubbleY);
+
+      ctx.font = 'italic 900 18px "Barlow Condensed", Impact, sans-serif';
+      const labelW = ctx.measureText(bubbleText).width;
+      const bw = Math.max(114, labelW + 34);
+      const bh = 30;
+
+      ctx.fillStyle = 'rgba(4, 7, 14, 0.65)';
+      roundRect(ctx, -bw * 0.5 + 3, -bh * 0.5 + 3, bw, bh, 11);
+      ctx.fill();
+
+      // Festive red/gold/snow-white speech bubble
+      ctx.fillStyle = isSanta ? '#991b1b' : '#f0fdf4';
+      ctx.strokeStyle = isSanta ? '#fde047' : isRudolph ? '#dc2626' : '#16a34a';
+      ctx.lineWidth = 2.6;
+      roundRect(ctx, -bw * 0.5, -bh * 0.5, bw, bh, 11);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isSanta ? '#991b1b' : '#f0fdf4';
+      ctx.beginPath();
+      ctx.moveTo(-7, bh * 0.5 - 2);
+      ctx.lineTo(-14, bh * 0.5 + 10);
+      ctx.lineTo(5, bh * 0.5 - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-7, bh * 0.5 - 1);
+      ctx.lineTo(-14, bh * 0.5 + 10);
+      ctx.lineTo(5, bh * 0.5 - 1);
+      ctx.stroke();
+
+      ctx.fillStyle = isSanta ? '#fef08a' : isRudolph ? '#b91c1c' : '#15803d';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(bubbleText, 0, 1);
+
+      // Sleek festive nameplate pill tucked above speech bubble!
+      const tagText = isSanta ? 'SANTA' : isRudolph ? 'RUDOLPH' : (hz.variant && hz.variant !== 'default' ? hz.variant : 'DASHER');
+      ctx.font = '800 11px "Space Grotesk", system-ui, sans-serif';
+      const tw = ctx.measureText(tagText).width + 18;
+      const th = 18;
+      const ty = -bh * 0.5 - th - 5;
+      ctx.fillStyle = 'rgba(9, 14, 28, 0.92)';
+      ctx.strokeStyle = isSanta ? 'rgba(253, 224, 71, 0.92)' : isRudolph ? 'rgba(248, 113, 113, 0.92)' : 'rgba(52, 211, 153, 0.92)';
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, -tw * 0.5, ty, tw, th, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = isSanta ? '#fef08a' : isRudolph ? '#fecaca' : '#a7f3d0';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tagText, 0, ty + th * 0.53);
+
+      ctx.restore();
+
+      ctx.restore();
+      return;
+    }
+
     if (hz.type === 'cone') {
       // Bouncy goofy cartoon traffic cone with googly eyes!
       const bounce = 1 + Math.sin(hz.phase) * 0.08;
@@ -2818,6 +3410,130 @@ export class GameRenderer {
     // 3. Crisp Glossy Silhouette Render (zero per-item gradient objects!)
     ctx.strokeStyle = '#050812';
     ctx.lineWidth = 3;
+
+    if (this._xmas) {
+      if (item.type === 'footy') {
+        // Festive Red & White Peppermint Candy Cane!
+        ctx.rotate(-0.28 + Math.sin(time * 4 + item.phase) * 0.14);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#050812';
+        ctx.lineWidth = 11.5;
+        ctx.beginPath();
+        ctx.moveTo(4, 17);
+        ctx.lineTo(4, -7);
+        ctx.arc(-4, -7, 8, 0, Math.PI, true);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 7.2;
+        ctx.stroke();
+
+        ctx.strokeStyle = '#dc2626';
+        ctx.setLineDash([5, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (item.type === 'basketball') {
+        // Glossy Red & Gold Christmas Bauble Ornament!
+        ctx.rotate(Math.sin(time * 3.5 + item.phase) * 0.18);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-5, -21, 10, 6);
+        ctx.strokeRect(-5, -21, 10, 6);
+
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(0, 1, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Gold zig-zag festive band across bauble
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-14, 1);
+        ctx.lineTo(-7, -4);
+        ctx.lineTo(0, 4);
+        ctx.lineTo(7, -4);
+        ctx.lineTo(14, 1);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.beginPath();
+        ctx.arc(-5, -5, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (item.type === 'gift') {
+        // Festive Emerald & Crimson Wrapped Christmas Present!
+        ctx.rotate(Math.sin(time * 4.2 + item.phase) * 0.14);
+        ctx.fillStyle = '#16a34a';
+        roundRect(ctx, -16, -11, 32, 26, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#22c55e';
+        roundRect(ctx, -18, -16, 36, 9, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-4, -15, 8, 29);
+        ctx.strokeRect(-4, -15, 8, 29);
+        ctx.fillRect(-15, -1, 30, 6.5);
+
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.ellipse(-7, -20, 7.5, 4.8, -0.35, 0, Math.PI * 2);
+        ctx.ellipse(7, -20, 7.5, 4.8, 0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (item.type === 'cupcake') {
+        // Shining Frosted Christmas Star Cookie!
+        ctx.rotate(Math.sin(time * 3.8 + item.phase) * 0.18);
+        ctx.fillStyle = '#fde047';
+        drawStarShape(ctx, 0, 0, 5, 19, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Cute Iced Gingerbread Man Cookie!
+        ctx.rotate(Math.sin(time * 4 + item.phase) * 0.16);
+        ctx.fillStyle = '#b45309';
+        // Arms & legs
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#050812';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(-13, -1); ctx.lineTo(13, -1);
+        ctx.moveTo(0, 2); ctx.lineTo(-8, 15);
+        ctx.moveTo(0, 2); ctx.lineTo(8, 15);
+        ctx.stroke();
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        // Body & head
+        ctx.strokeStyle = '#050812';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 8.5, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, -11, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Icing eyes & red/green gumdrop buttons
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-4, -13, 2.4, 2.4);
+        ctx.fillRect(1.6, -13, 2.4, 2.4);
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath(); ctx.arc(0, -1, 2.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath(); ctx.arc(0, 5, 2.3, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
 
     if (item.type === 'footy') {
       // Classic Red Sherrin AFL Footy!
