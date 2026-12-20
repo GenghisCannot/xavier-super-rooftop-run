@@ -42,6 +42,11 @@ const SPRITE_PATHS = {
   kaiaElf: 'assets/sprites/kaia_elf.png?v=29',
   buddyElf: 'assets/sprites/buddy_elf.png?v=29',
   kaiaTroll: 'assets/sprites/kaia_troll.png?v=29',
+  xavierElfRig: 'assets/sprites/xavier_elf_rig.png?v=30',
+  isaacElfRig: 'assets/sprites/isaac_elf_rig.png?v=30',
+  kaiaElfRig: 'assets/sprites/kaia_elf_rig.png?v=30',
+  buddyElfRig: 'assets/sprites/buddy_elf_rig.png?v=30',
+  kaiaTrollRig: 'assets/sprites/kaia_troll_rig.png?v=30',
 };
 
 export const SPRITES = {
@@ -78,6 +83,11 @@ export const SPRITES = {
   kaiaElf: { img: null, loaded: false, failed: false },
   buddyElf: { img: null, loaded: false, failed: false },
   kaiaTroll: { img: null, loaded: false, failed: false },
+  xavierElfRig: { img: null, loaded: false, failed: false },
+  isaacElfRig: { img: null, loaded: false, failed: false },
+  kaiaElfRig: { img: null, loaded: false, failed: false },
+  buddyElfRig: { img: null, loaded: false, failed: false },
+  kaiaTrollRig: { img: null, loaded: false, failed: false },
 };
 
 const XAVIER_RIG_PARTS = {
@@ -154,6 +164,71 @@ const RIG_META = {
     srcH: 512,
     order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
     parts: KAIA_HERO_RIG_PARTS,
+  },
+  xavierElf: {
+    atlasKey: 'xavierElfRig',
+    srcW: 299,
+    srcH: 424,
+    order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
+    parts: {
+      backArm:  { sx: 4,   sy: 4, sw: 93,  sh: 106, ox: 1,   oy: 191, px: 75,  py: 214 },
+      frontArm: { sx: 101, sy: 4, sw: 116, sh: 95,  ox: 182, oy: 132, px: 196, py: 204 },
+      backLeg:  { sx: 221, sy: 4, sw: 98,  sh: 86,  ox: 15,  oy: 337, px: 94,  py: 352 },
+      frontLeg: { sx: 323, sy: 4, sw: 89,  sh: 105, ox: 138, oy: 269, px: 154, py: 298 },
+      body:     { sx: 416, sy: 4, sw: 210, sh: 368, ox: 25,  oy: 1,   px: 145, py: 235 },
+    },
+  },
+  isaacElf: {
+    atlasKey: 'isaacElfRig',
+    srcW: 343,
+    srcH: 444,
+    order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
+    parts: {
+      backArm:  { sx: 4,   sy: 4, sw: 125, sh: 111, ox: 43,  oy: 161, px: 150, py: 190 },
+      frontArm: { sx: 133, sy: 4, sw: 133, sh: 94,  ox: 209, oy: 162, px: 226, py: 218 },
+      backLeg:  { sx: 270, sy: 4, sw: 138, sh: 82,  ox: 1,   oy: 321, px: 122, py: 346 },
+      frontLeg: { sx: 412, sy: 4, sw: 89,  sh: 150, ox: 194, oy: 293, px: 218, py: 320 },
+      body:     { sx: 505, sy: 4, sw: 210, sh: 361, ox: 98,  oy: 1,   px: 195, py: 245 },
+    },
+  },
+  kaiaElf: {
+    atlasKey: 'kaiaElfRig',
+    srcW: 289,
+    srcH: 404,
+    order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
+    parts: {
+      backArm:  { sx: 4,   sy: 4, sw: 120, sh: 109, ox: 1,   oy: 171, px: 104, py: 198 },
+      frontArm: { sx: 128, sy: 4, sw: 121, sh: 96,  ox: 167, oy: 125, px: 182, py: 204 },
+      backLeg:  { sx: 253, sy: 4, sw: 115, sh: 123, ox: 16,  oy: 280, px: 110, py: 296 },
+      frontLeg: { sx: 372, sy: 4, sw: 95,  sh: 90,  ox: 124, oy: 266, px: 144, py: 286 },
+      body:     { sx: 471, sy: 4, sw: 191, sh: 290, ox: 29,  oy: 1,   px: 142, py: 225 },
+    },
+  },
+  buddyElf: {
+    atlasKey: 'buddyElfRig',
+    srcW: 323,
+    srcH: 444,
+    order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
+    parts: {
+      backArm:  { sx: 4,   sy: 4, sw: 129, sh: 122, ox: 27,  oy: 155, px: 138, py: 188 },
+      frontArm: { sx: 137, sy: 4, sw: 123, sh: 100, ox: 199, oy: 149, px: 216, py: 208 },
+      backLeg:  { sx: 264, sy: 4, sw: 153, sh: 85,  ox: 1,   oy: 305, px: 136, py: 322 },
+      frontLeg: { sx: 421, sy: 4, sw: 149, sh: 151, ox: 152, oy: 292, px: 176, py: 310 },
+      body:     { sx: 574, sy: 4, sw: 195, sh: 324, ox: 69,  oy: 1,   px: 180, py: 235 },
+    },
+  },
+  kaiaTroll: {
+    atlasKey: 'kaiaTrollRig',
+    srcW: 237,
+    srcH: 444,
+    order: ['frontArm', 'backLeg', 'frontLeg', 'backArm', 'body'],
+    parts: {
+      backArm:  { sx: 4,   sy: 4, sw: 81,  sh: 73,  ox: 17,  oy: 235, px: 84,  py: 258 },
+      frontArm: { sx: 89,  sy: 4, sw: 85,  sh: 63,  ox: 151, oy: 235, px: 164, py: 270 },
+      backLeg:  { sx: 178, sy: 4, sw: 110, sh: 55,  ox: 1,   oy: 337, px: 96,  py: 358 },
+      frontLeg: { sx: 292, sy: 4, sw: 105, sh: 108, ox: 123, oy: 335, px: 142, py: 350 },
+      body:     { sx: 401, sy: 4, sw: 210, sh: 362, ox: 9,   oy: 1,   px: 126, py: 280 },
+    },
   },
   daisy: {
     atlasKey: 'daisyRig',
@@ -4222,17 +4297,43 @@ export class GameRenderer {
     const riderBounce = Math.sin(time * 9.5 - 0.65) * 2.8;
     const dogH = dogKey === 'winston' ? 80 : 86;
 
-    const riderRigKey = player.hasSuit
-      ? player.character === 'isaac'
-        ? 'isaacSpider'
-        : player.character === 'kaia'
-          ? 'kaiaHero'
-          : 'xavierVenom'
-      : player.character;
+    const riderRigKey = this._xmas
+      ? player.hasSuit
+        ? player.character === 'kaia'
+          ? 'kaiaTroll'
+          : 'buddyElf'
+        : player.character === 'isaac'
+          ? 'isaacElf'
+          : player.character === 'kaia'
+            ? 'kaiaElf'
+            : 'xavierElf'
+      : player.hasSuit
+        ? player.character === 'isaac'
+          ? 'isaacSpider'
+          : player.character === 'kaia'
+            ? 'kaiaHero'
+            : 'xavierVenom'
+        : player.character;
     const riderAtlasKey = RIG_META[riderRigKey] ? RIG_META[riderRigKey].atlasKey : null;
-    const hasRiderRig = !this._xmas && Boolean(riderAtlasKey && getReadySprite(riderAtlasKey));
+    const hasRiderRig = Boolean(riderAtlasKey && getReadySprite(riderAtlasKey));
 
-    const baseHeroH = player.character === 'isaac' ? 114 : player.character === 'kaia' ? 82 : 96;
+    const baseHeroH = this._xmas
+      ? player.hasSuit
+        ? player.character === 'kaia'
+          ? 106
+          : player.character === 'isaac'
+            ? 124
+            : 114
+        : player.character === 'isaac'
+          ? 124
+          : player.character === 'kaia'
+            ? 92
+            : 106
+      : player.character === 'isaac'
+        ? 114
+        : player.character === 'kaia'
+          ? 82
+          : 96;
     const riderH = baseHeroH * 0.8;
     const isHunterSword = !this._xmas && player.character === 'kaia' && player.hasSuit;
     const cheerWave = Math.sin(time * 10.5);
@@ -4478,8 +4579,10 @@ export function drawHeroCharacter(ctx, opts) {
         : character === 'kaia'
           ? 'kaiaElf'
           : 'xavierElf';
+    const xmasRigAtlasKey = RIG_META[xmasKey] ? RIG_META[xmasKey].atlasKey : null;
+    const hasXmasRig = Boolean(xmasRigAtlasKey && getReadySprite(xmasRigAtlasKey));
     const xmasImg = getReadySprite(xmasKey);
-    if (xmasImg) {
+    if (hasXmasRig || xmasImg) {
       // Scale thoughtfully so elf hats / tall pink troll hair sit naturally above true kid proportions!
       const xmasH = hasSuit
         ? character === 'kaia'
@@ -4494,7 +4597,7 @@ export function drawHeroCharacter(ctx, opts) {
             : 106;
       drawAnimatedBoySprite(
         ctx,
-        '__xmas_sprite__',
+        xmasKey,
         xmasImg,
         xmasH,
         runCycle,
@@ -6105,16 +6208,15 @@ export function drawCharacterCardPreview(canvas, character, time, christmasMode 
 
   const xmasElfKey =
     character === 'isaac' ? 'isaacElf' : character === 'kaia' ? 'kaiaElf' : 'xavierElf';
+  const activeRigKey = christmasMode ? xmasElfKey : character;
+  const activeAtlasKey = RIG_META[activeRigKey] ? RIG_META[activeRigKey].atlasKey : null;
+  const hasRig = Boolean(activeAtlasKey && getReadySprite(activeAtlasKey));
   const xmasSpriteImg = christmasMode ? getReadySprite(xmasElfKey) : null;
-
-  const rigAtlasKey =
-    character === 'isaac' ? 'isaacRig' : character === 'kaia' ? 'kaiaRig' : 'xavierRig';
-  const hasRig = !christmasMode && Boolean(getReadySprite(rigAtlasKey));
   const spriteImg = xmasSpriteImg || getReadySprite(character);
   if (hasRig || spriteImg) {
     // True relative kid heights right on the Start Cards: Kaia < Xavier < Issac!
     const baseH = character === 'isaac' ? 226 : character === 'kaia' ? 164 : 192;
-    const targetH = xmasSpriteImg ? Math.round(baseH * 1.07) : baseH;
+    const targetH = christmasMode ? Math.round(baseH * 1.07) : baseH;
     const sx = 1 + Math.cos((time * 3.4 + phaseOffset) * 2) * 0.03;
     const sy = 1 - Math.cos((time * 3.4 + phaseOffset) * 2) * 0.03;
     const tilt = wave * 0.035;
@@ -6142,7 +6244,7 @@ export function drawCharacterCardPreview(canvas, character, time, christmasMode 
     ctx.shadowOffsetX = 6;
     ctx.shadowOffsetY = 7;
 
-    if ((!hasRig || !drawArticulatedRig(ctx, character, targetH, angles)) && spriteImg) {
+    if ((!hasRig || !drawArticulatedRig(ctx, activeRigKey, targetH, angles)) && spriteImg) {
       const targetW = targetH * (spriteImg.naturalWidth / spriteImg.naturalHeight);
       ctx.drawImage(spriteImg, -targetW * 0.5, -targetH, targetW, targetH);
     }

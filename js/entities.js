@@ -252,12 +252,12 @@ export class Player {
     }
   }
 
-  requestJump(audio, particles, popups) {
+  requestJump(audio, particles, popups, christmasMode = false) {
     this.jumpBufferTimer = 0.14;
-    return this.tryConsumeJump(audio, particles, popups);
+    return this.tryConsumeJump(audio, particles, popups, christmasMode);
   }
 
-  tryConsumeJump(audio, particles, popups) {
+  tryConsumeJump(audio, particles, popups, christmasMode = false) {
     if (this.jumpBufferTimer <= 0 || this.fallingBetweenBuildings) return false;
 
     // First jump (grounded or within coyote window)
@@ -274,11 +274,13 @@ export class Player {
       return true;
     }
 
-    // Mid-air extra jumps (Double-Jump & Triple-Jump!)
-    if (this.jumpsUsed < this.maxJumps) {
-      const isThirdJump = this.jumpsUsed >= 2;
+    // Mid-air extra jumps: Double-Jump & Triple-Jump (plus festive extra hop when Buddy the Elf or Pink Troll!)
+    const effectiveMaxJumps = christmasMode && this.hasSuit ? 4 : this.maxJumps;
+    if (this.jumpsUsed < effectiveMaxJumps) {
+      const isThirdJump = this.jumpsUsed === 2;
+      const isFourthJump = this.jumpsUsed >= 3;
       this.vy = this.hasSuit
-        ? (isThirdJump ? -770 : -790)
+        ? (isFourthJump ? -745 : isThirdJump ? -770 : -790)
         : (isThirdJump ? -735 : -755);
       this.jumpsUsed++;
       this.jumpBufferTimer = 0;
@@ -288,13 +290,28 @@ export class Player {
       audio.playDoubleJump(this.character, this.hasSuit);
 
       if (this.hasSuit) {
-        // Trigger smooth pendulum symbiote swing (Xavier), crystal sword slash (Kaia), or web-sling (Issac)
+        // Trigger smooth pendulum swing / glitter arc
         this.swingDuration = 0.5;
         this.swingTimer = this.swingDuration;
         this.swingAnchorX = this.x + 255;
         this.swingAnchorY = -24;
         const popY = Math.max(108, this.y - this.height - 96);
-        if (this.character === 'xavier') {
+
+        if (christmasMode) {
+          // Festive Buddy the Elf & Pink-Haired Troll triple-jump flips & sparkle bursts!
+          if (isThirdJump || isFourthJump) {
+            this.spinAngle = 0.01;
+          }
+          if (this.character === 'kaia') {
+            spawnStarBurst(particles, this.x + 18, this.y - this.height * 0.55, isThirdJump || isFourthJump ? 20 : 14, '#f472b6');
+            const label = isFourthJump ? 'SUPER TROLL!' : isThirdJump ? 'TRIPLE TROLL!' : 'TROLL HOP!';
+            popups.push(new ComicPopup(this.x + 82, popY, label, '#ec4899', '#fef08a', 28, -88));
+          } else {
+            spawnStarBurst(particles, this.x + 14, this.y - this.height * 0.6, isThirdJump || isFourthJump ? 20 : 14, '#22c55e');
+            const label = isFourthJump ? 'SUPER BUDDY!' : isThirdJump ? 'TRIPLE ELF!' : 'ELF LEAP!';
+            popups.push(new ComicPopup(this.x + 82, popY, label, '#15803d', '#fef08a', 28, -88));
+          }
+        } else if (this.character === 'xavier') {
           spawnSymbioteBurst(particles, this.x + 12, this.y - this.height * 0.65, 12);
           popups.push(new ComicPopup(this.x + 82, popY, isThirdJump ? 'SUPER SWING!' : 'SWING!', '#18181b', '#ffffff', 28, -88));
         } else if (this.character === 'kaia') {
@@ -319,7 +336,7 @@ export class Player {
     return false;
   }
 
-  update(dt, rooftops, speed, audio, particles, popups, partyActive, worldHeight) {
+  update(dt, rooftops, speed, audio, particles, popups, partyActive, worldHeight, christmasMode = false) {
     if (this.jumpBufferTimer > 0) this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
     if (this.coyoteTimer > 0) this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
@@ -335,7 +352,7 @@ export class Player {
     this.squashX += (1 - this.squashX) * Math.min(1, dt * 14);
     this.squashY += (1 - this.squashY) * Math.min(1, dt * 14);
 
-    // Fun mid-air flip spin when double-jumping without suit
+    // Fun mid-air flip spin when double/triple-jumping
     if (this.spinAngle > 0) {
       this.spinAngle += dt * 12.5;
       if (this.spinAngle >= Math.PI * 2) {
@@ -359,6 +376,11 @@ export class Player {
     this.vy += gravity * dt;
     this.vy = Math.min(this.vy, 1220);
     this.y += this.vy * dt;
+    // Gentle sky ceiling so chaining Buddy/Troll triple jumps stays clearly below the HUD!
+    if (this.y < 118) {
+      this.y = 118;
+      this.vy = Math.max(this.vy, 0);
+    }
 
     // Check landing on rooftops (only if not already tumbling down between buildings!)
     let landed = false;
@@ -391,7 +413,7 @@ export class Player {
         this.coyoteTimer = 0.11;
       }
     } else if (this.jumpBufferTimer > 0) {
-      this.tryConsumeJump(audio, particles, popups);
+      this.tryConsumeJump(audio, particles, popups, christmasMode);
     }
 
     // Real rooftop gaps: hitting a building's side wall below the ledge sends the hero

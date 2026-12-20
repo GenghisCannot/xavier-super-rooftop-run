@@ -22,13 +22,13 @@ import {
   spawnWebBurst,
   spawnFireworks,
   spawnConfettiCannon,
-} from './entities.js?v=28';
+} from './entities.js?v=30';
 import {
   GameRenderer,
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=29';
+} from './renderer.js?v=30';
 import {
   loadLeaderboard,
   recordHighScore,
@@ -615,7 +615,7 @@ class SuperRooftopGame {
       return;
     }
 
-    this.player.requestJump(soundEngine, this.particles, this.popups);
+    this.player.requestJump(soundEngine, this.particles, this.popups, this.christmasMode);
   }
 
   _syncMuteIcon() {
@@ -1182,6 +1182,10 @@ class SuperRooftopGame {
     this.player.transformTimer = 0.7;
     this.player.squashX = 1.25;
     this.player.squashY = 1.25;
+    if (this.christmasMode) {
+      // Refresh mid-air jumps right on transform so Buddy the Elf / Pink Troll can immediately triple-jump!
+      this.player.jumpsUsed = Math.min(this.player.jumpsUsed, 1);
+    }
 
     this.score += alreadyHadSuit ? 10 : 5;
     soundEngine.playPowerUp(this.player.character);
@@ -1721,7 +1725,8 @@ class SuperRooftopGame {
         this.particles,
         this.popups,
         this.partyActive,
-        this.worldHeight
+        this.worldHeight,
+        this.christmasMode
       );
 
       // Falling between buildings triggers Game Over with High Score!
