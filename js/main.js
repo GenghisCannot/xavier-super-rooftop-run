@@ -28,7 +28,7 @@ import {
   drawCharacterCardPreview,
   drawBadgeCanvas,
   preloadSprites,
-} from './renderer.js?v=28';
+} from './renderer.js?v=29';
 import {
   loadLeaderboard,
   recordHighScore,
@@ -106,6 +106,9 @@ class SuperRooftopGame {
     this.cardXavier = document.getElementById('cardXavier');
     this.cardIsaac = document.getElementById('cardIsaac');
     this.cardKaia = document.getElementById('cardKaia');
+    this.roleXavier = this.cardXavier ? this.cardXavier.querySelector('.char-role') : null;
+    this.roleIsaac = this.cardIsaac ? this.cardIsaac.querySelector('.char-role') : null;
+    this.roleKaia = this.cardKaia ? this.cardKaia.querySelector('.char-role') : null;
     this.previewXavierCanvas = document.getElementById('previewXavierCanvas');
     this.previewIsaacCanvas = document.getElementById('previewIsaacCanvas');
     this.previewKaiaCanvas = document.getElementById('previewKaiaCanvas');
@@ -672,11 +675,20 @@ class SuperRooftopGame {
     }
     if (this.startRibbonText) {
       this.startRibbonText.textContent = xmas
-        ? 'MERRY CHRISTMAS, XAVIER!'
+        ? 'MERRY CHRISTMAS!'
         : 'HAPPY 4TH BIRTHDAY XAVIER';
     }
     if (this.startTitleMain) {
       this.startTitleMain.textContent = xmas ? 'CHRISTMAS ROOFTOP RUN' : 'SUPER ROOFTOP RUN';
+    }
+    if (this.roleXavier) {
+      this.roleXavier.textContent = xmas ? 'BUDDY ELF + DAISY' : 'VENOM + DAISY';
+    }
+    if (this.roleIsaac) {
+      this.roleIsaac.textContent = xmas ? 'BUDDY ELF + DAISY' : 'SPIDER + DAISY';
+    }
+    if (this.roleKaia) {
+      this.roleKaia.textContent = xmas ? 'PINK TROLL + WINSTON' : 'HUNTER + WINSTON';
     }
     if (this.startChristmasCountdown) {
       this.startChristmasCountdown.classList.toggle('hidden', !xmas);
@@ -1175,7 +1187,15 @@ class SuperRooftopGame {
     soundEngine.playPowerUp(this.player.character);
 
     const heroPopupY = this.player.y - this.player.height - 114;
-    if (this.player.character === 'xavier') {
+    if (this.christmasMode) {
+      if (this.player.character === 'kaia') {
+        spawnStarBurst(this.particles, this.player.x, this.player.y - 48, 28, '#f472b6');
+        this._spawnPopup(this.player.x + 86, heroPopupY, 'PINK TROLL KAIA!', '#ec4899', '#fef08a', 28, -88);
+      } else {
+        spawnStarBurst(this.particles, this.player.x, this.player.y - 52, 28, '#22c55e');
+        this._spawnPopup(this.player.x + 86, heroPopupY, 'BUDDY THE ELF!', '#15803d', '#fef08a', 28, -88);
+      }
+    } else if (this.player.character === 'xavier') {
       spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 50, 28);
       this._spawnPopup(this.player.x + 86, heroPopupY, 'VENOM XAVIER!', '#18181b', '#ffffff', 28, -88);
     } else if (this.player.character === 'kaia') {
@@ -1289,7 +1309,15 @@ class SuperRooftopGame {
         : isReindeer
         ? 'JINGLE BELLS!'
         : null;
-      if (this.player.character === 'xavier') {
+      if (this.christmasMode) {
+        if (this.player.character === 'kaia') {
+          spawnStarBurst(this.particles, this.player.x, this.player.y - 45, 24, '#f472b6');
+          this._spawnPopup(hitPopupX, hitPopupY, suitText || 'POOF!', '#ec4899', '#fef08a', 32, -98);
+        } else {
+          spawnStarBurst(this.particles, this.player.x, this.player.y - 45, 24, '#22c55e');
+          this._spawnPopup(hitPopupX, hitPopupY, suitText || 'POOF!', '#15803d', '#fef08a', 32, -98);
+        }
+      } else if (this.player.character === 'xavier') {
         spawnSymbioteBurst(this.particles, this.player.x, this.player.y - 45, 30);
         this._spawnPopup(hitPopupX, hitPopupY, suitText || 'SPLAT!', '#18181b', '#ffffff', 32, -98);
       } else if (this.player.character === 'kaia') {
@@ -1514,12 +1542,12 @@ class SuperRooftopGame {
     }
 
     // Animate the live character cards & superhero emblem badges!
-    drawCharacterCardPreview(this.previewXavierCanvas, 'xavier', this.time);
-    drawCharacterCardPreview(this.previewIsaacCanvas, 'isaac', this.time);
-    drawCharacterCardPreview(this.previewKaiaCanvas, 'kaia', this.time);
-    drawBadgeCanvas(this.badgeVenomCanvas, 'venom', this.time);
-    drawBadgeCanvas(this.badgeSpiderCanvas, 'spider', this.time);
-    drawBadgeCanvas(this.badgeKaiaCanvas, 'ghost', this.time);
+    drawCharacterCardPreview(this.previewXavierCanvas, 'xavier', this.time, this.christmasMode);
+    drawCharacterCardPreview(this.previewIsaacCanvas, 'isaac', this.time, this.christmasMode);
+    drawCharacterCardPreview(this.previewKaiaCanvas, 'kaia', this.time, this.christmasMode);
+    drawBadgeCanvas(this.badgeVenomCanvas, this.christmasMode ? 'buddy' : 'venom', this.time);
+    drawBadgeCanvas(this.badgeSpiderCanvas, this.christmasMode ? 'buddy' : 'spider', this.time);
+    drawBadgeCanvas(this.badgeKaiaCanvas, this.christmasMode ? 'troll' : 'ghost', this.time);
   }
 
   _updateGameplay(dt) {
@@ -1872,11 +1900,15 @@ class SuperRooftopGame {
       }
 
       const badgeType = this.player.hasSuit
-        ? this.player.character === 'xavier'
-          ? 'venom'
-          : this.player.character === 'kaia'
-            ? 'ghost'
-            : 'spider'
+        ? this.christmasMode
+          ? this.player.character === 'kaia'
+            ? 'troll'
+            : 'buddy'
+          : this.player.character === 'xavier'
+            ? 'venom'
+            : this.player.character === 'kaia'
+              ? 'ghost'
+              : 'spider'
         : this.player.character;
       const shouldRedrawVenom = badgeType === 'venom' && this.time - (cache.lastBadgeDraw || 0) >= 0.12;
       if (forceBadgeRedraw || cache.badgeType !== badgeType || shouldRedrawVenom) {

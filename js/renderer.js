@@ -37,6 +37,11 @@ const SPRITE_PATHS = {
   santa: 'assets/sprites/santa.png?v=28',
   rudolph: 'assets/sprites/rudolph.png?v=28',
   reindeer: 'assets/sprites/reindeer.png?v=28',
+  xavierElf: 'assets/sprites/xavier_elf.png?v=29',
+  isaacElf: 'assets/sprites/isaac_elf.png?v=29',
+  kaiaElf: 'assets/sprites/kaia_elf.png?v=29',
+  buddyElf: 'assets/sprites/buddy_elf.png?v=29',
+  kaiaTroll: 'assets/sprites/kaia_troll.png?v=29',
 };
 
 export const SPRITES = {
@@ -68,6 +73,11 @@ export const SPRITES = {
   santa: { img: null, loaded: false, failed: false },
   rudolph: { img: null, loaded: false, failed: false },
   reindeer: { img: null, loaded: false, failed: false },
+  xavierElf: { img: null, loaded: false, failed: false },
+  isaacElf: { img: null, loaded: false, failed: false },
+  kaiaElf: { img: null, loaded: false, failed: false },
+  buddyElf: { img: null, loaded: false, failed: false },
+  kaiaTroll: { img: null, loaded: false, failed: false },
 };
 
 const XAVIER_RIG_PARTS = {
@@ -3742,18 +3752,31 @@ export class GameRenderer {
     // Radiant superhero aura ring
     ctx.save();
     ctx.rotate(time * 2.2);
-    ctx.fillStyle =
-      pu.character === 'xavier'
-        ? 'rgba(56, 189, 248, 0.35)'
-        : pu.character === 'kaia'
-          ? 'rgba(192, 132, 252, 0.52)'
-          : 'rgba(250, 204, 21, 0.42)';
+    if (this._xmas) {
+      ctx.fillStyle =
+        pu.character === 'kaia'
+          ? 'rgba(244, 114, 182, 0.52)'
+          : 'rgba(52, 211, 153, 0.48)';
+    } else {
+      ctx.fillStyle =
+        pu.character === 'xavier'
+          ? 'rgba(56, 189, 248, 0.35)'
+          : pu.character === 'kaia'
+            ? 'rgba(192, 132, 252, 0.52)'
+            : 'rgba(250, 204, 21, 0.42)';
+    }
     drawStarShape(ctx, 0, 0, 8, 42 * pulse, 28 * pulse);
     ctx.fill();
     ctx.restore();
 
     ctx.scale(pulse, pulse);
-    if (pu.character === 'xavier') {
+    if (this._xmas) {
+      if (pu.character === 'kaia') {
+        drawPinkTrollBadgeIcon(ctx, 0, 0, 26);
+      } else {
+        drawBuddyElfBadgeIcon(ctx, 0, 0, 26);
+      }
+    } else if (pu.character === 'xavier') {
       drawVenomIcon(ctx, 0, 0, 26, time);
     } else if (pu.character === 'kaia') {
       drawGhostSpiderIcon(ctx, 0, 0, 26);
@@ -3783,6 +3806,74 @@ export class GameRenderer {
 
     ctx.save();
     ctx.globalAlpha = releaseAlpha;
+
+    if (this._xmas) {
+      if (player.character === 'kaia') {
+        // Pink-Haired Troll sparkling hot-pink & rainbow musical glitter arc!
+        const slashEase = 1 - Math.pow(1 - Math.min(1, p / 0.72), 3);
+        const slashAlpha = p < 0.12 ? p / 0.12 : Math.max(0, (1 - p) / 0.88);
+        ctx.globalAlpha = Math.min(1, slashAlpha * 1.15);
+        ctx.translate(player.x + 18, player.y - player.height * 0.56);
+        ctx.rotate(-0.65 + slashEase * 1.55);
+
+        ctx.strokeStyle = 'rgba(244, 114, 182, 0.42)';
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 0, 48, -Math.PI * 0.52, Math.PI * 0.26);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ec4899';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(0, 0, 48, -Math.PI * 0.48, Math.PI * 0.24);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#67e8f9';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 48, -Math.PI * 0.44, Math.PI * 0.2);
+        ctx.stroke();
+
+        const tipAng = Math.PI * 0.22;
+        ctx.fillStyle = '#fef08a';
+        drawStarShape(ctx, Math.cos(tipAng) * 48, Math.sin(tipAng) * 48, 5, 13, 5);
+        ctx.fill();
+      } else {
+        // Buddy the Elf festive red-and-white candy-cane garland swing rope!
+        const midX = (handX + tipX) * 0.5;
+        const midY = (handY + tipY) * 0.5;
+        const sag = (1 - swingBlend) * 12;
+
+        ctx.beginPath();
+        ctx.moveTo(handX, handY);
+        ctx.quadraticCurveTo(midX, midY + sag, tipX, tipY);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 8.5;
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.30)';
+        ctx.stroke();
+
+        ctx.lineWidth = 5.4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.save();
+        ctx.setLineDash([8, 8]);
+        ctx.lineDashOffset = -time * 48;
+        ctx.lineWidth = 4.6;
+        ctx.strokeStyle = '#dc2626';
+        ctx.stroke();
+        ctx.restore();
+
+        if (p < 0.28) {
+          ctx.fillStyle = '#fef08a';
+          drawStarShape(ctx, handX, handY, 5, 10 + p * 18, 4 + p * 8);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      return;
+    }
 
     if (player.character === 'xavier') {
       // Smooth taut Venom symbiote tendril with cool silver-ice specular highlight (legible on dark night sky!)
@@ -3944,6 +4035,10 @@ export class GameRenderer {
     const auraR = Math.max(52, player.height * 0.62);
     const outerHeroCol = partyActive
       ? 'rgba(244, 114, 182, 0.16)'
+      : this._xmas && player.hasSuit
+      ? player.character === 'kaia'
+        ? 'rgba(244, 114, 182, 0.22)'
+        : 'rgba(52, 211, 153, 0.22)'
       : player.hasSuit
       ? player.character === 'kaia'
         ? 'rgba(192, 132, 252, 0.18)'
@@ -3953,6 +4048,10 @@ export class GameRenderer {
       : 'rgba(56, 189, 248, 0.12)';
     const innerHeroCol = partyActive
       ? 'rgba(56, 189, 248, 0.22)'
+      : this._xmas && player.hasSuit
+      ? player.character === 'kaia'
+        ? 'rgba(251, 207, 232, 0.24)'
+        : 'rgba(254, 240, 138, 0.22)'
       : player.hasSuit
       ? player.character === 'kaia'
         ? 'rgba(56, 189, 248, 0.22)'
@@ -4009,7 +4108,15 @@ export class GameRenderer {
     if (player.transformTimer > 0) {
       ctx.save();
       ctx.globalAlpha = Math.min(1, player.transformTimer * 1.4);
-      ctx.fillStyle = player.character === 'xavier' ? '#38bdf8' : player.character === 'kaia' ? '#c084fc' : '#facc15';
+      ctx.fillStyle = this._xmas
+        ? player.character === 'kaia'
+          ? '#f472b6'
+          : '#22c55e'
+        : player.character === 'xavier'
+          ? '#38bdf8'
+          : player.character === 'kaia'
+            ? '#c084fc'
+            : '#facc15';
       drawStarShape(ctx, 0, -player.height * 0.5, 10, 78, 48);
       ctx.fill();
       ctx.restore();
@@ -4046,6 +4153,7 @@ export class GameRenderer {
     drawHeroCharacter(ctx, {
       character: player.character,
       hasSuit: player.hasSuit,
+      christmasMode: this._xmas,
       runCycle: player.runCycle,
       inAir: !player.grounded,
       swinging: player.swingTimer > 0,
@@ -4122,11 +4230,11 @@ export class GameRenderer {
           : 'xavierVenom'
       : player.character;
     const riderAtlasKey = RIG_META[riderRigKey] ? RIG_META[riderRigKey].atlasKey : null;
-    const hasRiderRig = Boolean(riderAtlasKey && getReadySprite(riderAtlasKey));
+    const hasRiderRig = !this._xmas && Boolean(riderAtlasKey && getReadySprite(riderAtlasKey));
 
     const baseHeroH = player.character === 'isaac' ? 114 : player.character === 'kaia' ? 82 : 96;
     const riderH = baseHeroH * 0.8;
-    const isHunterSword = player.character === 'kaia' && player.hasSuit;
+    const isHunterSword = !this._xmas && player.character === 'kaia' && player.hasSuit;
     const cheerWave = Math.sin(time * 10.5);
 
     const seatedAngles = {
@@ -4213,6 +4321,7 @@ export class GameRenderer {
       drawHeroCharacter(ctx, {
         character: player.character,
         hasSuit: player.hasSuit,
+        christmasMode: this._xmas,
         runCycle: time * 2,
         inAir: true,
         swinging: false,
@@ -4347,6 +4456,7 @@ export function drawHeroCharacter(ctx, opts) {
   const {
     character,
     hasSuit,
+    christmasMode = false,
     runCycle,
     inAir,
     swinging,
@@ -4356,6 +4466,53 @@ export function drawHeroCharacter(ctx, opts) {
     vy = 0,
     riding = false,
   } = opts;
+
+  // Christmas Mode exclusive costumes & power-ups (Classic Mode remains 100% untouched!)
+  if (christmasMode) {
+    const xmasKey = hasSuit
+      ? character === 'kaia'
+        ? 'kaiaTroll'
+        : 'buddyElf'
+      : character === 'isaac'
+        ? 'isaacElf'
+        : character === 'kaia'
+          ? 'kaiaElf'
+          : 'xavierElf';
+    const xmasImg = getReadySprite(xmasKey);
+    if (xmasImg) {
+      // Scale thoughtfully so elf hats / tall pink troll hair sit naturally above true kid proportions!
+      const xmasH = hasSuit
+        ? character === 'kaia'
+          ? 106
+          : character === 'isaac'
+            ? 124
+            : 114
+        : character === 'isaac'
+          ? 124
+          : character === 'kaia'
+            ? 92
+            : 106;
+      drawAnimatedBoySprite(
+        ctx,
+        '__xmas_sprite__',
+        xmasImg,
+        xmasH,
+        runCycle,
+        inAir,
+        vy,
+        stumbling,
+        time,
+        {
+          isIsaac: character === 'isaac',
+          swinging,
+          swingProgress,
+          isKaiaHunter: character === 'kaia' && hasSuit,
+          venomTendrils: false,
+        }
+      );
+      return;
+    }
+  }
 
   // Exact child sprite heights — zero scale change when putting on superhero suits!
   // Kaia (1.5yo) = 82px < Xavier (4yo) = 96px < Issac (7yo) = 114px
@@ -5792,11 +5949,143 @@ export function drawGhostSpiderIcon(ctx, cx, cy, r) {
 }
 
 /**
+ * Iconic Buddy the Elf pointed green hat with yellow band & red feather medallion!
+ */
+export function drawBuddyElfBadgeIcon(ctx, cx, cy, r) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Festive deep emerald coin backdrop with gold rim
+  const bg = ctx.createRadialGradient(-r * 0.2, -r * 0.25, r * 0.1, 0, 0, r);
+  bg.addColorStop(0, '#16a34a');
+  bg.addColorStop(0.7, '#14532d');
+  bg.addColorStop(1, '#052e16');
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = Math.max(2.2, r * 0.12);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Iconic red feather tucked on the left side of Buddy's hat
+  ctx.fillStyle = '#ef4444';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = Math.max(1.8, r * 0.08);
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.28, r * 0.08);
+  ctx.quadraticCurveTo(-r * 0.72, -r * 0.18, -r * 0.62, -r * 0.56);
+  ctx.quadraticCurveTo(-r * 0.25, -r * 0.34, -r * 0.18, r * 0.04);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Tall pointed bright-green Buddy Elf hat
+  ctx.fillStyle = '#22c55e';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.54, r * 0.42);
+  ctx.quadraticCurveTo(-r * 0.26, -r * 0.35, -r * 0.04, -r * 0.68);
+  ctx.quadraticCurveTo(r * 0.34, -r * 0.24, r * 0.56, r * 0.42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Bright yellow folded hat band!
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.58, r * 0.46);
+  ctx.quadraticCurveTo(0, r * 0.18, r * 0.58, r * 0.46);
+  ctx.lineTo(r * 0.52, r * 0.18);
+  ctx.quadraticCurveTo(0, -r * 0.04, -r * 0.52, r * 0.18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute gold sparkle accent
+  ctx.fillStyle = '#fef08a';
+  drawStarShape(ctx, r * 0.44, -r * 0.42, 4, r * 0.2, r * 0.08);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+/**
+ * Iconic Pink-Haired Troll towering magenta hair plume + daisy flower headband medallion!
+ */
+export function drawPinkTrollBadgeIcon(ctx, cx, cy, r) {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Sparkling teal-magenta backdrop
+  const bg = ctx.createRadialGradient(-r * 0.2, -r * 0.25, r * 0.1, 0, 0, r);
+  bg.addColorStop(0, '#38bdf8');
+  bg.addColorStop(0.65, '#0284c7');
+  bg.addColorStop(1, '#312e81');
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = '#f472b6';
+  ctx.lineWidth = Math.max(2.2, r * 0.12);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Towering fluffy bubblegum-pink troll hair plume!
+  ctx.fillStyle = '#f472b6';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = Math.max(1.8, r * 0.08);
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.44, r * 0.48);
+  ctx.quadraticCurveTo(-r * 0.58, -r * 0.12, -r * 0.16, -r * 0.68);
+  ctx.quadraticCurveTo(0, -r * 0.52, r * 0.14, -r * 0.64);
+  ctx.quadraticCurveTo(r * 0.54, -r * 0.12, r * 0.44, r * 0.48);
+  ctx.quadraticCurveTo(0, r * 0.62, -r * 0.44, r * 0.48);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Bright pink highlight swoosh
+  ctx.fillStyle = '#fbcfe8';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.08, -r * 0.2, r * 0.14, r * 0.26, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Teal headband with 3 cute yellow/white daisies!
+  ctx.strokeStyle = '#14b8a6';
+  ctx.lineWidth = Math.max(3, r * 0.16);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, r * 0.48, r * 0.46, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.stroke();
+
+  const flowers = [
+    [-r * 0.28, r * 0.14, '#fef08a'],
+    [0, r * 0.06, '#ffffff'],
+    [r * 0.28, r * 0.14, '#fef08a'],
+  ];
+  for (const [fx, fy, fcol] of flowers) {
+    ctx.fillStyle = fcol;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = Math.max(1.2, r * 0.05);
+    ctx.beginPath();
+    ctx.arc(fx, fy, r * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(fx, fy, r * 0.05, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+/**
  * Draws the live animated character portrait inside the Start Screen cards!
- * Uses xavier.png, isaac.png & kaia.png so the start screen matches the in-game look:
+ * Uses xavier.png, isaac.png & kaia.png (or Christmas Elf sprites in Christmas Mode!)
+ * so the start screen matches the in-game look:
  * Kaia (1.5yo, 164px) < Xavier (4yo, 192px) < Issac (7yo, 226px).
  */
-export function drawCharacterCardPreview(canvas, character, time) {
+export function drawCharacterCardPreview(canvas, character, time, christmasMode = false) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
@@ -5814,13 +6103,18 @@ export function drawCharacterCardPreview(canvas, character, time) {
   ctx.ellipse(w * 0.5, h - 18, 62 * shadowScale, 12 * shadowScale, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  const xmasElfKey =
+    character === 'isaac' ? 'isaacElf' : character === 'kaia' ? 'kaiaElf' : 'xavierElf';
+  const xmasSpriteImg = christmasMode ? getReadySprite(xmasElfKey) : null;
+
   const rigAtlasKey =
     character === 'isaac' ? 'isaacRig' : character === 'kaia' ? 'kaiaRig' : 'xavierRig';
-  const hasRig = Boolean(getReadySprite(rigAtlasKey));
-  const spriteImg = getReadySprite(character);
+  const hasRig = !christmasMode && Boolean(getReadySprite(rigAtlasKey));
+  const spriteImg = xmasSpriteImg || getReadySprite(character);
   if (hasRig || spriteImg) {
     // True relative kid heights right on the Start Cards: Kaia < Xavier < Issac!
-    const targetH = character === 'isaac' ? 226 : character === 'kaia' ? 164 : 192;
+    const baseH = character === 'isaac' ? 226 : character === 'kaia' ? 164 : 192;
+    const targetH = xmasSpriteImg ? Math.round(baseH * 1.07) : baseH;
     const sx = 1 + Math.cos((time * 3.4 + phaseOffset) * 2) * 0.03;
     const sy = 1 - Math.cos((time * 3.4 + phaseOffset) * 2) * 0.03;
     const tilt = wave * 0.035;
@@ -5848,7 +6142,7 @@ export function drawCharacterCardPreview(canvas, character, time) {
     ctx.shadowOffsetX = 6;
     ctx.shadowOffsetY = 7;
 
-    if (!drawArticulatedRig(ctx, character, targetH, angles) && spriteImg) {
+    if ((!hasRig || !drawArticulatedRig(ctx, character, targetH, angles)) && spriteImg) {
       const targetW = targetH * (spriteImg.naturalWidth / spriteImg.naturalHeight);
       ctx.drawImage(spriteImg, -targetW * 0.5, -targetH, targetW, targetH);
     }
@@ -5863,6 +6157,7 @@ export function drawCharacterCardPreview(canvas, character, time) {
   drawHeroCharacter(ctx, {
     character,
     hasSuit: false,
+    christmasMode,
     runCycle: time * 7,
     inAir: bounce > 5,
     swinging: false,
@@ -5886,6 +6181,10 @@ export function drawBadgeCanvas(canvas, type, time = 0) {
     drawSpiderIcon(ctx, w * 0.5, h * 0.5, r);
   } else if (type === 'ghost') {
     drawGhostSpiderIcon(ctx, w * 0.5, h * 0.5, r);
+  } else if (type === 'buddy') {
+    drawBuddyElfBadgeIcon(ctx, w * 0.5, h * 0.5, r);
+  } else if (type === 'troll') {
+    drawPinkTrollBadgeIcon(ctx, w * 0.5, h * 0.5, r);
   } else {
     // Sleek neon arcade initial inside circular frosted-glass hero ring!
     const cx = w * 0.5;
